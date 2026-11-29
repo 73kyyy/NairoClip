@@ -24,11 +24,8 @@ using namespace nairoclip::core;
 namespace {
 
 bool whisperAvailable() {
-    if (!aiEngineAvailable()) return false;
-    FILE* f = std::fopen("/workspace/deps/whisper_tiny_decoder.onnx", "rb");
-    if (f == nullptr) return false;
-    std::fclose(f);
-    return true;
+    // Whisper-tiny assets are retired; replacement inference is not yet wired.
+    return false;
 }
 
 bool tokenizerAvailable() {
