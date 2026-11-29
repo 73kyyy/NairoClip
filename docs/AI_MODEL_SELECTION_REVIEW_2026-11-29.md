@@ -80,3 +80,40 @@ A row cannot move from Candidate to Locked until all of the following are attach
 - cumulative size-budget report for APK (<=500 MiB) and downloaded model set (<=1.3 GiB).
 
 No model binary or production manifest is created by this review. The downloader remains fail-closed until those gates pass.
+
+
+## Feature-to-model binding matrix (engineering gate)
+
+This matrix distinguishes a catalog candidate from an executable feature binding. A candidate model ID is not a promise that an adapter, session, or production artifact exists. Every row remains unavailable to inference until the runtime verifies the complete installed artifact set and opens the platform session.
+
+| Product capability / current task enum | Candidate artifact(s) | Binding decision | Current gate |
+|---|---|---|---|
+| Image super-resolution / `SuperResolution` (3) | `real_esrgan_x4plus_fp16`; optional quality tier `hat_s_x4_fp16` | Image-only SR binding. Select exactly one profile by explicit policy; never silently run both. | Blocked: pending artifacts and no inference adapter. |
+| Video frame interpolation / `FrameInterpolation` (2) | `practical_rife_426_fp16` | Frame interpolation only; validate frame-pair input contract and output timing. | Blocked: pending artifact and no inference adapter. |
+| Video temporal super-resolution | `video_super_resolution_candidate` | No model selected. Per-frame image SR is not an acceptable substitute. | Unavailable. |
+| Speech-to-subtitle / `SpeechToSubtitle` (10) | `whisper_small_multilingual_fp16` | Local Chinese/English ASR; tokenizer and decoder assets must be version/hash-locked with the graph. | Blocked: pending artifact and no inference adapter. |
+| Stem separation / `StemSeparation` (4) | `mini_bs_roformer_v2_5_fp16` | Vocal/instrumental separation; chunk overlap, sample rate and reconstruction contract required. | Blocked: pending artifact and no inference adapter. |
+| Audio denoise | `gtcrn_fp16` | Separate audio-denoise capability; it is not currently represented by `AiFeatureType`. Add a versioned API/UI feature before exposing it. | Unavailable through current AI task enum. |
+| OCR | `pp_ocrv6_small_fp16` (detector + recognizer + dictionary) | Atomic multi-artifact group. All members must share one manifest release and compatible tensor contracts. OCR is not currently represented by `AiFeatureType`. | Unavailable through current AI task enum; artifact group pending. |
+| Video object segmentation / mask propagation | `edgetam_fp16` (encoder + memory encoder + decoder) | Atomic multi-artifact group. This produces object masks, not soft alpha mattes. | Blocked: pending artifacts, shared mobile export/runtime not proven. |
+| Human alpha matting | None approved | Must use a separately licensed matting model with alpha output and temporal validation. EdgeTAM is not a fallback. | Unavailable; do not expose as operational. |
+| Point tracking | `tapnextpp_512_fp16` | Multi-point tracking adapter; selected point coordinates, frame geometry and track IDs need a stable contract. | Unavailable through current AI task enum; artifact pending. |
+| Object detection | `rf_detr_nano_fp16` | Detection adapter only; do not treat detections as point tracks or segmentation masks. | Unavailable through current AI task enum; artifact pending. |
+| Depth map / `DepthMap` (8) | `depth_anything_3_small_fp16` | Monocular depth estimation only. | Blocked: pending artifact and mobile memory gate. |
+| 3D camera tracking / `CameraTracking` (7) | No neural artifact; COLMAP/SfM pipeline is a separate candidate | Requires a separate native pipeline and dependency-license audit. Depth Anything output cannot replace camera pose/SfM. | Unavailable pending pipeline integration and mobile feasibility. |
+| Smart matting / `Matting` (1) | None approved | Do not bind to EdgeTAM or an unapproved PP-Matting/RVM weight. | Unavailable. |
+| Subtitle translation / `SubtitleTranslate` (5) | No local model selected | Existing remote-service integration, if any, must be verified separately; no local-model binding is implied. | Not covered by this local catalog. |
+| TTS / `Tts` (6) | No local model selected | Existing remote-service integration, if any, must be verified separately; no local-model binding is implied. | Not covered by this local catalog. |
+| Reference edit / `ReferenceEdit` (9) | No local model selected | Workflow/service contract is separate from the local model catalog. | Not covered by this local catalog. |
+
+### Required runtime resolution order
+
+1. Resolve the product feature to a stable capability binding. Reject unknown or currently unsupported feature IDs.
+2. Resolve the binding to an explicit model ID list and immutable manifest release. Never select by display name or capability label alone.
+3. Verify every required artifact is installed, has the expected model revision, exact byte count and SHA-256, and belongs to the same compatible release. Multi-artifact groups fail as a whole if any member is missing or mismatched.
+4. Verify the platform execution provider and required operators are available before allocating the session. Android and iOS must load the identical artifact bytes; provider selection may differ.
+5. Create or retrieve a session keyed by model ID, artifact hash, provider and tensor-contract version. A failed session creation must not create a running task.
+6. Only after steps 1–5 succeed may the adapter begin the AI task and report measured inference progress. Only the adapter may mark success after output validation and durable result handoff.
+7. If any gate fails, return a typed unavailable/error result to the UI. Do not call the generic task-begin API and then simulate progress.
+
+The current generic `nc_ai_task_begin` API remains a task ledger, not a capability resolver. This matrix is a binding specification; it does not claim any row is already executable.
