@@ -1,0 +1,146 @@
+# NairoClip AI 模型迁移与原生 UI 接口契约
+
+- 状态：迁移实施基线；不是模型文件已下载或端侧推理验收声明
+- 分支：`work/ai-model-runtime-lock`
+- 容量硬约束：APK（含内置模型）≤500 MB；APK + 安装后模型 + 运行资源总占用≤1.8 GB
+- 精度硬约束：所有正式交付模型均为 FP16；禁止设备档位自动降为 INT8/FP8/INT4 或桌面自动改为 FP32
+- 平台：Android / iOS / Windows / macOS / Linux；Android 与 iOS 必须使用相同模型文件、版本、opset 和 SHA-256
+- UI 约束：本次只建立模型能力与交互契约，不迁移 Compose 页面、不更换正式 Activity、不移除 WebView fallback
+
+## 1. 目标能力目录
+
+下列模型组合是本轮批准的目标筛选方向。标记为“待产物验收”的模型不得出现在可下载/可推理状态；只有固定上游 revision、权重许可、FP16 ONNX 文件大小、SHA-256、端侧算子覆盖和质量测试全部通过后，才进入签名生产 manifest。
+
+| 能力 ID | 用途 | 目标模型/方案 | 部署分配 | 当前门禁 |
+|---|---|---|---|---|
+| `image_super_resolution` | 图片高质量超分 | Real-ESRGAN x4plus FP16；HAT-S x4 FP16 作为高质量增强模型 | APK：Real-ESRGAN；下载区：HAT-S | 两个权重的导出与许可分别验收 |
+| `video_super_resolution` | 视频时序超分 | BasicVSR++ 与 LIF-VSR 同集对比后选定一个 | 下载区 | 未选出胜者前禁止生成生产条目 |
+| `frame_interpolation` | 视频补帧 | Practical-RIFE 4.26 FP16 | APK | 4.26 导出、时序伪影与场景切换测试 |
+| `speech_to_text` | 中英/混合 ASR 自动字幕 | X-ASR-zh-en FP16 | 下载区 | 固定权重版本、tokenizer、WER/CER 和时间戳测试 |
+| `stem_separation` | 人声/伴奏分离 | BS-RoFormer 124 Bands FP16 | 下载区 | 对比 Viperx；体积、推理峰值、SDR 和许可未通过前不替换 |
+| `audio_denoise` | 音频降噪 | GTCRN FP16 | APK | 风噪、音乐、混响、人声保真测试 |
+| `ocr` | 中英文文字识别 | PP-OCRv6 Small FP16（det + rec + 字典） | APK | 两个模型、字典、配置作为一个原子版本包 |
+| `depth_estimation` | 单帧/视频深度估计 | Depth Anything 3 Small FP16 | APK | 转换来源、许可、跨帧稳定性和移动端内存测试 |
+| `video_object_segmentation` | 视频目标分割/对象遮罩 | EdgeTAM FP16 | 下载区 | Android/iOS CPU 基线与硬件 EP 回退测试 |
+| `point_tracking` | 可选择点的物体/人物跟踪 | TAPNext++ 512 FP16 | 下载区 | FP16 转换、遮挡/长序列跟踪测试 |
+| `object_detection` | 人体/目标检测 | RF-DETR Large FP16 | 下载区 | 仅采用许可已确认的 Large 权重；禁止误用 XL/2XL 权重 |
+| `camera_tracking_3d` | 3D 摄像机跟踪 | COLMAP 几何重建 + Depth Anything 3 Small | 下载区/工具链 | COLMAP 不计作神经网络权重；DA3 权重只计一次 |
+
+不新增翻译、TTS、forced-alignment 模型。ASR 只开放中文、英文和中英混合识别。系统媒体 API 负责手机编解码，不随模型迁移引入自带 H.264/H.265 编解码器。
+
+## 2. 模型文件与分发规则
+
+1. Git 仓库只保存模型元数据、转换脚本、测试样例索引、许可证/NOTICE 和签名 manifest；大体积权重不直接提交 Git。
+2. APK 内置模型仅限表中标记为 APK 的小模型，且 APK 最终产物（含 native libs、ORT、资源和模型）必须≤500 MB。
+3. 下载模型与 APK 合并计算；应用、模型、tokenizer、字典、配置和运行资源总占用≤1.8 GB。下载预算是总上限减去 APK 实际大小，不允许将 APK 内置模型重复计入或将下载模型排除。
+4. 共享模型只分发一份，例如 Depth Anything 3 Small 同时供深度估计和 3D 摄像机跟踪使用。
+5. 生产 manifest 每个 artifact 必须包含 model_id、version、upstream_revision、file/path、exact size_bytes、SHA-256、license、license_url、runtime_version、opset、input/output signature、precision=fp16、platforms 和依赖关系。
+6. 未知体积、未知哈希、未知权重许可、未验证 FP16 输出的模型不得写入生产 manifest；估算体积只能用于预算草案。
+7. 安装/更新必须验证 manifest 签名、文件精确字节数和 SHA-256，写临时目录后原子切换；失败回滚到上一个有效版本。
+8. 模型下载需支持用户一次性同意 Wi-Fi/移动数据、断点续传、暂停/取消、进度、校验失败重试和离线推理。缺失模型不得阻止普通剪辑/导出。
+
+## 3. Core 单一事实来源
+
+Core 负责能力 ID、模型版本、模型状态、设备能力、任务状态、错误码与交互状态。平台层不得复制设备分档或模型选择规则。
+
+### 现有可复用 C ABI
+
+- 模型目录/元数据：`nc_model_catalog`、`nc_model_info`、`nc_model_status`、`nc_model_access_allowed`
+- 下载状态机：`nc_model_download_begin/progress/pause/resume/cancel/finish/fail/state`
+- 续传与安装：`nc_model_resume_plan`、`nc_model_install`、`nc_model_remove`、`nc_model_storage_stats`、`nc_model_decrypt`
+- AI 单活动任务状态：`nc_ai_task_begin`、`nc_ai_task_progress`、`nc_ai_task_succeed`、`nc_ai_task_fail`、`nc_ai_task_cancel`、`nc_ai_task_status`、`nc_ai_task_reset`
+
+### 统一任务语义
+
+所有 AI 能力必须走同一任务状态机，不允许 UI 自己维护第二份“假进度”：
+
+`idle → queued → preparing → running → succeeded | failed | cancelling → cancelled`
+
+每个任务至少携带：
+- task_id、capability_id、target_id（素材/片段/工程对象）
+- progress 0..1、stage、started_at、elapsed_ms
+- cancel_requested、retryable、error_code、error_message
+- result_ref（结果文件/缓冲区/结构化结果的稳定引用）
+- model_id、model_version、model_sha256、execution_provider
+
+取消必须等执行器确认停止后才进入最终 cancelled；任务失败不能伪造成功结果。模型缺失、未授权、内存不足、算子不支持必须返回明确错误。
+
+## 4. 推理适配器与接口端口映射
+
+| 能力 | Core 适配器目标 | 现有状态 | 需要接线 |
+|---|---|---|---|
+| 图片超分 | SuperResolutionAdapter | 有旧超分入口 | x4 输入/输出签名、分块 halo、色彩空间、2x/4x 结果语义 |
+| 视频超分 | VideoSuperResolutionAdapter | 未完成 | 帧序列窗口、时序缓存、边界帧、取消和内存卸载 |
+| 补帧 | FrameInterpolationAdapter | 有旧 RIFE 入口 | RIFE 4.26 输入签名、timestep、padding、色彩空间 |
+| ASR | Whisper/ X-ASR Adapter | 当前 Whisper-tiny 专用 | 新模型 tokenizer、动态维度、KV cache、分段、语言限制和时间戳 |
+| 人声分离 | RoFormerAdapter | 当前 UVR-MDX 形状 | STFT/复数谱、归一化、overlap-add、声道和 44.1kHz 适配 |
+| 降噪 | GTCRNAdapter | 当前 DSP 谱减法 | 流式状态、采样率转换、分块/尾块、延迟和人声保真 |
+| OCR | OcrPipeline | 无完整闭环 | detector→旋转/裁切→recognizer→字典解码→坐标映射 |
+| 深度 | DepthAdapter | 有旧模型入口 | DA3 输入签名、归一化、输出尺度和时序一致性 |
+| 视频分割 | ObjectSegmentationAdapter | 旧 matting 入口不等价 | 对象提示、mask传播、遮挡恢复、alpha/mask 输出定义 |
+| 点跟踪 | PointTrackingAdapter | 有旧相机跟踪接口但不等价 | 多点输入、逐帧坐标、遮挡状态、置信度与重置 |
+| 目标检测 | ObjectDetectionAdapter | 未完成 | box/class/score、NMS、坐标映射与置信度 |
+| 3D 相机跟踪 | CameraTracking3D pipeline | 仅有旧 2D tracking 相关接口 | 特征匹配、相机位姿、稀疏点云、深度先验、失败诊断 |
+
+每个 Adapter 只接受 core 定义的统一请求结构，统一输出结构化结果；不得让 JNI/Swift/Compose 直接处理模型张量。模型运行时统一 ONNX Runtime；硬件 EP 只在模型/算子验收通过后启用，失败回退 CPU。
+
+## 5. Android / iOS / Desktop / UI 连接关系
+
+```
+Compose UI / 现有 WebView UI / iOS SwiftUI / Desktop UI
+                  │
+                  ▼
+       Platform AI Facade（类型化请求/状态流）
+                  │
+        Android Kotlin ↔ JNI
+        iOS Swift ↔ C ABI
+        Desktop C++ ↔ C ABI
+                  │
+                  ▼
+           Stable C ABI（capi.h）
+                  │
+                  ▼
+       Core AI Task + Model Manager
+                  │
+                  ▼
+     AI Adapters → ONNX Runtime → EP/CPU
+                  │
+                  ▼
+       Result Store / Project Commands
+```
+
+原生 UI 未来只需调用 Platform AI Facade，不直接链接 ONNX Runtime、不解析模型文件、不重复实现下载/权限/设备分档/任务状态机。现有 WebView fallback 保持不变；这次不切换 Activity，也不改正式入口。
+
+### UI 交互事件契约
+
+- `model_catalog_changed`：模型列表、内置/下载标签、版本和容量。
+- `model_download_progress`：已下载/总字节、速度、阶段、可暂停/取消状态。
+- `model_ready` / `model_unavailable`：能力可用性变化及原因。
+- `ai_task_started` / `ai_task_progress` / `ai_task_succeeded` / `ai_task_failed` / `ai_task_cancelled`：统一任务生命周期。
+- `ai_result_ready`：结果引用、可预览状态、可应用状态。
+- `ai_apply_result`：用户明确确认后，将结果通过项目命令写入工程；模型推理本身不得直接改写工程数据。
+
+UI 必须提供：下载同意/拒绝、下载进度/暂停/继续/取消、模型缺失提示、任务进度、取消确认、失败原因/重试、结果预览、应用/撤销。所有按钮都必须绑定真实动作和状态，不得只做视觉交互。
+
+## 6. 当前已提交的实施项与未完成项
+
+已在本分支完成：
+- Core 设备量化建议已改为所有平台/档位统一 FP16，不再自动给低档设备切 INT8、给桌面切 FP32。
+- 对应单元测试已更新为验证所有档位均返回 FP16。
+- 旧 `tools/fetch_models.sh` 的浮动旧模型下载 URL 已移除，改为只接受签名 manifest、HTTPS、精确字节数和 SHA-256 的下载器。
+
+尚未完成（不得宣称已接通）：
+- 生产模型权重、固定 revision、FP16 ONNX、许可核验、真实文件字节数和哈希。
+- 所有 Adapter 的新模型张量实现和端到端推理。
+- OCR、视频超分、目标检测、点跟踪、3D 相机跟踪的完整实现。
+- Android Kotlin Facade 与 iOS/Desktop 对应 Facade 的完整类型化 API/状态流。
+- 下载同意 UI、断点续传平台实现、签名公钥正式配置、安装回滚和模型空间预算集成。
+- CI、单元测试、Android arm64 真机、iOS 和桌面 CPU/EP 验收。
+
+## 7. 清理与兼容性要求
+
+- 从生产 catalog、下载脚本、打包规则和 UI 能力矩阵中移除旧模型 ID；旧模型资产仅在替代模型完成迁移且无工程兼容依赖后删除。
+- 保留历史 C ABI/枚举/工程序列化编号，旧 ID 只允许映射为 deprecated/unavailable，不得继续触发旧模型下载。
+- 不删除 FFmpeg 容器/码流处理、系统 MediaCodec/AVFoundation 包装、预览与导出所需的非 AI 代码。
+- 删除仓库模型二进制前必须先列出 tracked 文件、LFS 对象、APK assets/jniLibs 打包来源和运行时引用；禁止按目录名粗暴删除。
+- 完成后运行 C++ tests、Android build、manifest 校验测试、模型签名/哈希负向测试和 JNI/C ABI 符号核对；未执行的测试明确标记未执行。
