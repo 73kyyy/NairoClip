@@ -738,26 +738,20 @@ NC_TEST(DeviceTier, ClassificationRules) {
 }
 
 NC_TEST(DeviceTier, QuantizationRecommendation) {
-    // 桌面：恒 FP32
+    // 用户锁定 FP16：所有平台、所有设备档位都不得自动切换 INT8/FP32。
     DeviceProfile desktop;
     desktop.platform = DevicePlatform::Desktop;
     NC_CHECK(recommendedQuantization(desktop, DeviceTier::High) ==
-             QuantizationLevel::Fp32);
-    // 移动 High/Mid：FP16
+             QuantizationLevel::Fp16);
     DeviceProfile mobile;
     NC_CHECK(recommendedQuantization(mobile, DeviceTier::High) ==
              QuantizationLevel::Fp16);
     NC_CHECK(recommendedQuantization(mobile, DeviceTier::Mid) ==
              QuantizationLevel::Fp16);
-    // 移动 Low：INT8
     NC_CHECK(recommendedQuantization(mobile, DeviceTier::Low) ==
-             QuantizationLevel::Int8);
-    // 体积比例（文档 3.2）
-    NC_CHECK(std::fabs(quantizationSizeRatio(QuantizationLevel::Fp32) - 1.0) < 1e-9);
+             QuantizationLevel::Fp16);
     NC_CHECK(std::fabs(quantizationSizeRatio(QuantizationLevel::Fp16) - 0.5) < 1e-9);
-    NC_CHECK(std::fabs(quantizationSizeRatio(QuantizationLevel::Int8) - 0.25) < 1e-9);
 }
-
 NC_TEST(DeviceTier, NamesAndParsing) {
     NC_CHECK_EQ(std::string(deviceTierName(DeviceTier::High)), std::string("high"));
     NC_CHECK_EQ(std::string(quantizationLevelName(QuantizationLevel::Int8)),
