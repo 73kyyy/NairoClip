@@ -15,6 +15,15 @@
 #include <vector>
 
 using namespace nairoclip::core;
+namespace {
+void authorizeForTest(NcEditor* editor) {
+    const auto now = static_cast<std::int64_t>(std::time(nullptr));
+    (void)nc_app_access_set_network_state(editor, 1);
+    (void)nc_heartbeat_handle(editor, now, 0, 0, 0, 1, 3, 1, 0,
+                              "test heartbeat", nullptr, nullptr);
+}
+}  // namespace
+
 NC_TEST(Capi, AbiVersion) {
     NC_CHECK_EQ(nc_abi_version(), NC_ABI_VERSION);
 }
@@ -341,6 +350,7 @@ NC_TEST(Capi, ExportRunEndToEnd) {
     NC_CHECK(editor != nullptr);
     // 空工程导出：主序列存在但无素材 → 导出 0 帧或失败均可接受，但不崩溃
     char* err = nullptr;
+    authorizeForTest(editor);
     const int64_t frames = nc_export_run(editor, "/tmp/media_gen/capi_empty.mp4", 30, 0, 0,
                                          nullptr, nullptr, &err);
     // 空序列：允许成功（0 帧）或失败；重点是健壮性
@@ -363,6 +373,7 @@ NC_TEST(Capi, AiLabelParamPlumbsThrough) {
     NcEditor* editor = nc_editor_create();
     NC_CHECK(editor != nullptr);
     char* err = nullptr;
+    authorizeForTest(editor);
     const int64_t frames = nc_export_run(editor, "/tmp/media_gen/capi_label.mp4", 30, 0, 1,
                                          "AI 生成", nullptr, &err);
     if (frames < 0 && err != nullptr) {
@@ -1795,6 +1806,7 @@ NC_TEST(Capi, WatermarkRealExportEndToEnd) {
            编码器，而软件 H.264 已按合规要求移除，默认 h264 必然失败。
            VP9 有 royalty-free 软件实现（libvpx-vp9），纯 CPU 就能编。
            这也顺带验证了 nc_export_run_ex 的编码格式参数通路。 */
+        authorizeForTest(editor);
         const int64_t frames = nc_export_run_ex(editor, "/tmp/media_gen/capi_wm_export.mp4",
                                                 18, 0, 0, nullptr, "vp9", nullptr, &err);
         NC_CHECK(frames > 0);
