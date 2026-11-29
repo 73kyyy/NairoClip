@@ -145,9 +145,19 @@ bool aiFeatureRequiresNetwork(AiFeatureType feature) {
     // 识别字幕/歌词（whisper.cpp）为**本地模型**，不需联网（文档 Part 4-A 3.2
     // 明确「本期使用模拟占位文本」——但架构上 whisper 为本地推理）。
     switch (feature) {
+        // Local/on-device inference features: no login or network requirement.
+        // Their availability is determined separately by artifact integrity and
+        // platform inference-session readiness.
         case AiFeatureType::SpeechToSubtitle:
+        case AiFeatureType::AudioDenoise:
+        case AiFeatureType::Ocr:
+        case AiFeatureType::ObjectSegmentation:
+        case AiFeatureType::PointTracking:
+        case AiFeatureType::ObjectDetection:
+        case AiFeatureType::VideoSuperResolution:
         case AiFeatureType::None:
             return false;
+        // Preserve the existing cloud-service policy for legacy feature IDs 1..9.
         default:
             return true;
     }
