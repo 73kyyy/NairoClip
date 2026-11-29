@@ -645,8 +645,16 @@ class NativeEngineBridge(
     }
 
     /** Typed model catalog for native settings/model-management UI. */
-    fun modelCatalog(): NativeModelCatalogSnapshot =
-        NativeModelCatalogParser.parse(models())
+    fun modelCatalog(): NativeModelCatalogSnapshot = try {
+        synchronized(stateLock) {
+            NativeModelCatalogParser.parse(nativeModels(ensure()))
+        }
+    } catch (error: Throwable) {
+        NativeModelCatalogSnapshot(
+            emptyList(),
+            "读取模型目录失败：${error.message ?: error.javaClass.simpleName}"
+        )
+    }
 
     private fun renderDataUrl(
         a: Long, width: Int, isThumb: Boolean, thumbIndex: Int
