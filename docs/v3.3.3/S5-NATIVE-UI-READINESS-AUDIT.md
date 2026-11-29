@@ -1290,3 +1290,52 @@ Added `NativePlaybackClockMath` as a pure, tested foundation for the future Andr
 - This helper is not connected to an AudioTrack, decoder, mixer, transport controller, or UI. It must not be represented as continuous playback.
 - Before wiring it, the central C++/JNI ownership contract must define a real-time audio-block producer with deterministic seek/reset semantics, audio format negotiation, track mute/gain/fades, speed/reverse handling, cancellation, and safe editor lifetime. Android then needs a bounded PCM queue and AudioTrack lifecycle (play/pause/flush/release), with playback-head anchoring and video frame scheduling against the audio master clock.
 - Remaining S5-4 acceptance: real-time decode/mix source, AudioTrack output, play/pause/seek/resume, audio-master A/V synchronization, lifecycle/background handling, underrun/error reporting, and device-level validation.
+
+
+## 2026-11-29 scope expansion: complete native UI and service integration
+
+S5 is tracked as a full application migration, not only the editor preview/timeline work. The acceptance surface includes all 14 product pages and their connected services:
+- Home/project list and create-project dialog.
+- Me/account, authentication, phone login, settings.
+- Legal/terms, feedback, FAQ and crash logs.
+- Template selection, template material filling, generation progress.
+- AI reference-edit wizard and its analysis/generation lifecycle.
+- Editor shell, media bin/import, preview, timeline, transport, all toolbars and panels.
+- Shared navigation/back-stack, loading/empty/error states, persistence, process recreation and accessibility.
+
+A page is not considered migrated merely because a Composable exists. Each page must be hosted by the native app shell, receive real repository/service data, expose explicit loading/empty/error states, call a real service or engine command, and read back authoritative state. Placeholder callbacks, hard-coded data, and navigation-only prototypes do not satisfy acceptance. The current production Launcher remains WebView until the existing dependency and approval gates are met; the WebView fallback remains required.
+
+### File/document connection contract (S5-2 / S5-3)
+
+The file integration inventory must cover:
+- SAF document/media selection and cancellation/error handling without broad storage permissions.
+- Persistable URI permission handling where the provider supports it, and a deliberate app-private copy strategy where the C++ reader requires a filesystem path.
+- Stable project references across process restart, provider revocation, rename/move, and missing-file recovery.
+- Media metadata probing, import progress/cancel, thumbnail/waveform generation, and engine asset registration.
+- LUT/document import validation, atomic writes, canonical path confinement and cleanup.
+- No raw provider URI may be assumed to be a POSIX path. The current `NativeEditorAssetSnapshot` accepts a `content://` string, while `nc_import_asset` stores a path string; the Android reader compatibility and grant lifetime must be proven before this is treated as a working import route.
+- `NativeLutFileImporter` is currently a dedicated LUT copy path, not a reusable media/document repository.
+- S5-2 file import remains subject to S1-4A and S1-3 persistence/restore acceptance. Do not modify shared import/serialization owners outside their approved sequence.
+
+### Model catalog, device profile and quantization selection (S5-7 integration)
+
+- The core already defines `ModelInfo`, `DeviceProfile`, `DeviceTier`, `QuantizationLevel`, `classifyDeviceTier`, `recommendedQuantization`, and `buildModelDownloadRequest`. Android UI must not duplicate or drift from those core rules.
+- The existing JNI model catalog emits id/name/version/size/requires_pro/capability/status/allowed, and `NativeEngineBridge.models()` exposes its JSON. It does not currently expose description, download phase/progress, or the platform-collected device profile / recommended quantization through a typed Kotlin contract.
+- Added `NativeModelCatalogParser` and JVM tests to convert the current catalog envelope into typed UI data, reject malformed/duplicate entries, and preserve unknown future status values without inventing a valid state. Commits: `16e3d4c` and `42afa64`.
+- This parser is only the catalog-to-UI boundary. It does not download, install, decrypt, choose a quantization, run inference, or make a model available to a feature.
+- Follow-up required: define a versioned platform-to-core device profile bridge; surface recommended FP16/INT8 for Android using core policy; connect signed-manifest fetch, resumable download, consent and network policy, progress/pause/resume/cancel, SHA-256 verification, encrypted installation, installed-file lifecycle, and per-feature availability/error states. Preserve the product's common feature set and output-quality ceiling across Android/iOS/desktop.
+- The current `nc_model_catalog` JNI serialization also needs central-owner review: it skips null IDs but uses the original index for comma placement, which can produce invalid JSON if a null entry appears before a valid entry. Do not patch `nc_jni.cpp` outside S1-2 ownership.
+
+### Additional S5 acceptance slices
+
+| Slice | Required end-to-end evidence |
+|---|---|
+| Native shell/navigation | All 14 pages reachable through one typed route/back-stack; state survives supported recreation paths |
+| File/media connection | SAF selection → stable app/core asset reference → probe → thumbnail/waveform → edit/export; revoked/missing source handled |
+| Project persistence | Create/edit/save/close/reopen/process-restart restores exact project and asset references |
+| Model selection | Device profile → core tier/quantization recommendation → signed manifest → consented download → verify/install → feature can load model |
+| Feature wiring | Every visible button maps to a real command/service, has progress/error/cancel behavior where applicable, and reflects authoritative readback |
+| UI parity/adaptation | Existing approved design retained across aspect ratios, touch targets and keyboard/gesture/system bars; no unrelated visual redesign |
+| Release fallback | WebView remains available until full parity, regression and explicit exit approval |
+
+The task DAG and approval gates are unchanged: S1-3 + S3-1 precede S5-0B; S1-8D is serialized with S5-1; S5-6 depends on S5-3 + S1-2; S5-8/S5-9 remain last. The latest acceptance register still lists S1-3, S1-8D and S3-1 acceptance as pending; no gate is inferred as complete from source presence.
