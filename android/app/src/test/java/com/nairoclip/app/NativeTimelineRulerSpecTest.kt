@@ -66,6 +66,28 @@ class NativeTimelineRulerSpecTest {
     }
 
     @Test
+    fun coordinateConversionsRejectNonFiniteInputsWithoutPropagatingNan() {
+        assertEquals(0f, NativeTimelineViewportSpec.originX(Float.NaN), 0f)
+        assertEquals(
+            300.0,
+            NativeTimelineViewportSpec.xForTime(600f, Double.NaN, 40.0, 0.0),
+            0.0
+        )
+        assertEquals(
+            300.0,
+            NativeTimelineViewportSpec.xForTime(600f, 2.0, Double.POSITIVE_INFINITY, 0.0),
+            0.0
+        )
+        assertEquals(0.0, NativeTimelineViewportSpec.timeAtX(Float.NaN, 600f, 40.0, 0.0), 0.0)
+        assertEquals(0.0, NativeTimelineViewportSpec.timeAtX(400f, 600f, 40.0, Double.NaN), 0.0)
+        assertEquals(
+            42f,
+            NativeTimelineViewportSpec.fitPixelsPerSecond(0f, Float.NaN, 12_000_000L),
+            0f
+        )
+    }
+
+    @Test
     fun pinchZoomPreservesTimeUnderFocusAndDoesNotRequirePlayheadMutation() {
         val oldOffset = 240.0
         val focusOffset = 120.0
