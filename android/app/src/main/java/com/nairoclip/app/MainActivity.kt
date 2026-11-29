@@ -246,7 +246,7 @@ class MainActivity : AppCompatActivity() {
         val eng = NativeEngineBridge(applicationContext, ::updatePanelDepth)
         engine = eng
         membershipVerifier = MembershipVerifier(applicationContext, eng) {
-            refreshAppAccessGate(triggerVerify = false)
+            if (!isFinishing && !isDestroyed) refreshAppAccessGate(triggerVerify = false)
         }
         webView.addJavascriptInterface(eng, "NCEngine")
         /* 登记实例供 Surface 相关 companion 方法转发（P6）。
