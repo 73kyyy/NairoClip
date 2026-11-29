@@ -96,7 +96,11 @@ final class ModelRuntimeFacade {
     }
 
     func remove(modelId: String) -> NativeModelOperationResult {
-        action("nc_model_remove", ["model_id": modelId])
+        parse(bridge.modelRemoveJSON(modelId: modelId))
+    }
+
+    func modelsDirectory() -> String {
+        bridge.modelDirectoryPath()
     }
 
     func aiTaskBegin(feature: Int, targetId: Int64 = 0) -> NativeModelOperationResult {
