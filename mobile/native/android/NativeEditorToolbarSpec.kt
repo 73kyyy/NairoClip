@@ -40,5 +40,8 @@ internal object NativeEditorToolbarSpec {
         Category("ai", "更多", "i-ai", listOf("参考仿剪", "深度图"))
     )
 
+    fun nextExpandedTool(current: String?, clicked: String): String? =
+        if (current == clicked) null else clicked
+
     val categoryNames: List<String> = categories.map { it.name }
 }
