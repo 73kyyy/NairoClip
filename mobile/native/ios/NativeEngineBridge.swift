@@ -87,7 +87,7 @@ final class NativeEngineBridge: NSObject {
         lock.lock()
         defer { lock.unlock() }
         guard let ed = ensure() else { return errJSON("引擎未初始化") }
-        guard operation.hasPrefix("nc_model_") else { return errJSON("非法模型操作") }
+        guard operation.hasPrefix("nc_model_") || operation.hasPrefix("nc_ai_task_") else { return errJSON("非法 AI/模型操作") }
         return dispatchEdit(ed, fn: operation, args: argsJSON)
     }
 
