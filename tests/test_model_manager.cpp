@@ -46,7 +46,7 @@ NC_TEST(ModelManager, CatalogHasExpandedTargetCapabilities) {
         "edgetam_fp16", "tapnextpp_512_fp16", "rf_detr_large_fp16"};
     for (const char* id : expected) NC_CHECK(findBuiltinModel(id) != nullptr);
     NC_CHECK(findBuiltinModel("whisper_zh") == nullptr);
-    NC_CHECK(findBuiltinModel("flow_interp") == nullptr);
+    NC_CHECK(findBuiltinModel("practical_rife_426_fp16") == nullptr);
     NC_CHECK(findBuiltinModel("super_res_2x4x") == nullptr);
     NC_CHECK(findBuiltinModel("stem_sep") == nullptr);
     NC_CHECK(findBuiltinModel("dpdfnet8_48khz_hr") == nullptr);
@@ -99,7 +99,7 @@ NC_TEST(ModelManager, CapabilityNameRoundTrip) {
 // =============================================================================
 
 NC_TEST(ModelManager, ProModelRequiresEntitlement) {
-    const ModelInfo* info = findBuiltinModel("flow_interp");
+    const ModelInfo* info = findBuiltinModel("practical_rife_426_fp16");
     NC_CHECK(info != nullptr);
     if (info == nullptr) return;
     const std::int64_t now = 1000;
@@ -109,7 +109,7 @@ NC_TEST(ModelManager, ProModelRequiresEntitlement) {
 }
 
 NC_TEST(ModelManager, FrameInterpolationRequiresPro) {
-    const ModelInfo* info = findBuiltinModel("flow_interp");
+    const ModelInfo* info = findBuiltinModel("practical_rife_426_fp16");
     NC_CHECK(info != nullptr);
     if (info == nullptr) return;
     const std::int64_t now = 1000;
