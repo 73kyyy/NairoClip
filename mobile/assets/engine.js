@@ -303,13 +303,15 @@ const Engine = {
   modelRemove(modelId) {
     return this.modelAction('nc_model_remove', { model_id: modelId });
   },
-  modelInstall(modelId, bytes, path, sha256, nowUnix) {
+  modelInstall(modelId, filePath) {
     const b = this.bridge;
     if (!b || typeof b.installModel !== 'function') {
       return { ok: false, message: '平台未提供模型安装入口' };
     }
     try {
-      return parseBridge(b.installModel(modelId, bytes, path, sha256, nowUnix));
+      // Android bridge owns file reading + SHA-256; iOS/desktop facades
+      // implement the same semantic contract with their platform file APIs.
+      return parseBridge(b.installModel(modelId, filePath));
     } catch (e) {
       return { ok: false, message: String((e && e.message) || e) };
     }
