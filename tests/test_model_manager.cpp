@@ -38,20 +38,17 @@ std::uint8_t testKey[kAes256KeySize] = {
 
 NC_TEST(ModelManager, CatalogHasExpectedEntries) {
     const auto& catalog = builtinModelCatalog();
-    // 文档第 5 部分列举：抠像（高精度）、Whisper、光流补帧；第 7 部分补充超分/TTS/人声分离/翻译。
-    /* 7 个（tts_zh 移除后）。见 model_manager.cpp 里 tts_zh 的移除说明。 */
-    NC_CHECK(catalog.size() >= 7);
-    NC_CHECK(findBuiltinModel("matting_basic") != nullptr);
+    NC_CHECK_EQ(catalog.size(), std::size_t(6));
     NC_CHECK(findBuiltinModel("whisper_zh") != nullptr);
     NC_CHECK(findBuiltinModel("flow_interp") != nullptr);
     NC_CHECK(findBuiltinModel("super_res_2x4x") != nullptr);
-    /* tts_zh 已移除：模型缺符号表 + 无 tts_ai.cpp，是假功能。
-       它是「有模型但用户点了没反应」的典型，比不提供更糟。 */
-    NC_CHECK(findBuiltinModel("tts_zh") == nullptr);
     NC_CHECK(findBuiltinModel("stem_sep") != nullptr);
-    /* 翻译只剩 m2m100（OPUS-MT 因复读退化已移除，2026-11-05） */
-    NC_CHECK(findBuiltinModel("translate_zh_en_m2m") != nullptr);
-    NC_CHECK(findBuiltinModel("translate_zh_en") == nullptr);
+    NC_CHECK(findBuiltinModel("dpdfnet8_48khz_hr") != nullptr);
+    NC_CHECK(findBuiltinModel("pp_ocrv6_small") != nullptr);
+    NC_CHECK(findBuiltinModel("matting_basic") == nullptr);
+    NC_CHECK(findBuiltinModel("translate_zh_en_m2m") == nullptr);
+    NC_CHECK(findBuiltinModel("depth_midas") == nullptr);
+    NC_CHECK(findBuiltinModel("tts_zh") == nullptr);
     NC_CHECK(findBuiltinModel("not_exist") == nullptr);
 }
 
@@ -60,28 +57,29 @@ NC_TEST(ModelManager, CatalogEntriesAreValid) {
         NC_CHECK(info.valid());
         NC_CHECK(!info.name.empty());
         NC_CHECK(info.sizeBytes > 0);
+        NC_CHECK(!info.sizeExact);
     }
 }
 
-NC_TEST(ModelManager, CatalogSizesMatchDocument) {
-    // 文档第 5 部分展示：高精度抠像 120MB、Whisper 240MB、光流补帧 85MB。
-    /* matting_basic 标称 60MB（原用例写 120MB —— 那是 matting_hq 的值，
-       matting_hq 于 2026-11-05 移除后此处失配）。 */
-    const ModelInfo* matting = findBuiltinModel("matting_basic");
-    NC_CHECK(matting != nullptr);
-    if (matting != nullptr) {
-        NC_CHECK_EQ(matting->sizeBytes, std::int64_t(60) * 1024 * 1024);
-    }
+NC_TEST(ModelManager, CatalogSizesMatchLockedModels) {
     const ModelInfo* whisper = findBuiltinModel("whisper_zh");
-    NC_CHECK(whisper != nullptr);
-    if (whisper != nullptr) {
-        NC_CHECK_EQ(whisper->sizeBytes, std::int64_t(240) * 1024 * 1024);
-    }
     const ModelInfo* flow = findBuiltinModel("flow_interp");
+    const ModelInfo* superres = findBuiltinModel("super_res_2x4x");
+    const ModelInfo* stem = findBuiltinModel("stem_sep");
+    const ModelInfo* denoise = findBuiltinModel("dpdfnet8_48khz_hr");
+    const ModelInfo* ocr = findBuiltinModel("pp_ocrv6_small");
+    NC_CHECK(whisper != nullptr);
     NC_CHECK(flow != nullptr);
-    if (flow != nullptr) {
-        NC_CHECK_EQ(flow->sizeBytes, std::int64_t(85) * 1024 * 1024);
-    }
+    NC_CHECK(superres != nullptr);
+    NC_CHECK(stem != nullptr);
+    NC_CHECK(denoise != nullptr);
+    NC_CHECK(ocr != nullptr);
+    if (whisper) NC_CHECK_EQ(whisper->sizeBytes, std::int64_t(245) * 1024 * 1024);
+    if (flow) NC_CHECK_EQ(flow->sizeBytes, std::int64_t(26) * 1024 * 1024);
+    if (superres) NC_CHECK_EQ(superres->sizeBytes, std::int64_t(34) * 1024 * 1024);
+    if (stem) NC_CHECK_EQ(stem->sizeBytes, std::int64_t(93) * 1024 * 1024);
+    if (denoise) NC_CHECK_EQ(denoise->sizeBytes, std::int64_t(15) * 1024 * 1024);
+    if (ocr) NC_CHECK_EQ(ocr->sizeBytes, std::int64_t(32) * 1024 * 1024);
 }
 
 NC_TEST(ModelManager, CapabilityNameRoundTrip) {
@@ -94,7 +92,10 @@ NC_TEST(ModelManager, CapabilityNameRoundTrip) {
         ModelCapability::SuperResolution,
         ModelCapability::Tts,
         ModelCapability::StemSeparation,
-        ModelCapability::Translation};
+        ModelCapability::Translation,
+        ModelCapability::Depth,
+        ModelCapability::AudioDenoise,
+        ModelCapability::Ocr};
     for (ModelCapability capability : all) {
         ModelCapability parsed = ModelCapability::None;
         NC_CHECK(modelCapabilityFromString(modelCapabilityName(capability), parsed));
@@ -109,18 +110,13 @@ NC_TEST(ModelManager, CapabilityNameRoundTrip) {
 // =============================================================================
 
 NC_TEST(ModelManager, ProModelRequiresEntitlement) {
-    /* matting_hq 移除后，Pro 能力的代表改用 translate_zh_en_m2m
-       （1.9GB，必须 Pro —— 理由不是功能收费，而是「下载 1.9GB
-       要用户主动同意」，不能静默消耗流量）。
-       原用例叫 HighPrecisionMattingRequiresPro，改名的原因：
-       它测的是「Pro 模型的门控语义」，不该绑定某个具体模型。 */
-    const ModelInfo* info = findBuiltinModel("translate_zh_en_m2m");
+    const ModelInfo* info = findBuiltinModel("flow_interp");
     NC_CHECK(info != nullptr);
     if (info == nullptr) return;
     const std::int64_t now = 1000;
-    NC_CHECK(!modelAccessAllowed(*info, Entitlement{}, now));            // 免费版不可用
-    NC_CHECK(modelAccessAllowed(*info, proEntitlement(), now));          // Pro 可用
-    NC_CHECK(!modelAccessAllowed(*info, proEntitlement(500), now));      // 已过期不可用
+    NC_CHECK(!modelAccessAllowed(*info, Entitlement{}, now));
+    NC_CHECK(modelAccessAllowed(*info, proEntitlement(), now));
+    NC_CHECK(!modelAccessAllowed(*info, proEntitlement(500), now));
 }
 
 NC_TEST(ModelManager, FrameInterpolationRequiresPro) {
@@ -133,15 +129,13 @@ NC_TEST(ModelManager, FrameInterpolationRequiresPro) {
 }
 
 NC_TEST(ModelManager, FreeCapabilitiesAllowedLocally) {
-    // 免费能力本地放行（配额由服务端计数裁决）。
-    /* translate 是 Pro（1.9GB 需用户主动同意），故不在此列 */
-    const char* freeIds[] = {"matting_basic", "whisper_zh", "super_res_2x4x", "stem_sep"};
+    const char* freeIds[] = {
+        "whisper_zh", "super_res_2x4x", "stem_sep",
+        "dpdfnet8_48khz_hr", "pp_ocrv6_small"};
     for (const char* id : freeIds) {
         const ModelInfo* info = findBuiltinModel(id);
         NC_CHECK(info != nullptr);
-        if (info != nullptr) {
-            NC_CHECK(modelAccessAllowed(*info, Entitlement{}, 1000));
-        }
+        if (info != nullptr) NC_CHECK(modelAccessAllowed(*info, Entitlement{}, 1000));
     }
 }
 
