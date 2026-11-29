@@ -48,6 +48,27 @@ jobs:
           echo "NDK root: ${{ steps.ndk.outputs.ndk-path }}"
           ls "${{ steps.ndk.outputs.ndk-path }}" | head -5
 
+      - name: Download and prepare ONNX Runtime Android AAR
+        env:
+          ORT_VERSION: 1.22.0
+        run: |
+          set -euo pipefail
+          ABI="${{ matrix.abi }}"
+          AAR="$RUNNER_TEMP/onnxruntime-android-${ORT_VERSION}.aar"
+          ROOT="$RUNNER_TEMP/ort-android"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/${ORT_VERSION}/onnxruntime-android-${ORT_VERSION}.aar" \
+            -o "$AAR"
+          mkdir -p "$ROOT/include" "$ROOT/lib"
+          unzip -q "$AAR" -d "$RUNNER_TEMP/ort-aar"
+          test -f "$RUNNER_TEMP/ort-aar/headers/onnxruntime_cxx_api.h"
+          test -f "$RUNNER_TEMP/ort-aar/jni/$ABI/libonnxruntime.so"
+          cp "$RUNNER_TEMP/ort-aar/headers/"* "$ROOT/include/"
+          cp "$RUNNER_TEMP/ort-aar/jni/$ABI/libonnxruntime.so" "$ROOT/lib/"
+          echo "ORT_ROOT=$ROOT" >> "$GITHUB_ENV"
+          echo "ORT AAR version=${ORT_VERSION} ABI=$ABI"
+          sha256sum "$AAR" "$ROOT/lib/libonnxruntime.so"
+
       - name: Configure (CMake + Android toolchain)
         run: |
           set -euo pipefail
