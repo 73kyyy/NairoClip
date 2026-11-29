@@ -42,6 +42,41 @@ class NativeTimelineRulerSpecTest {
     }
 
     @Test
+    fun pinchZoomPreservesTimeUnderFocusAndDoesNotRequirePlayheadMutation() {
+        val oldOffset = 240.0
+        val focusOffset = 120.0
+        val oldScale = 40.0
+        val newScale = 80.0
+        val timeUnderFocus = (oldOffset + focusOffset) / oldScale
+
+        val newOffset = NativeTimelineViewportSpec.scrollOffsetForZoom(
+            currentScrollOffsetPx = oldOffset,
+            focusOffsetPx = focusOffset,
+            oldPixelsPerSecond = oldScale,
+            newPixelsPerSecond = newScale,
+            maxScrollOffsetPx = 2_400.0
+        )
+
+        assertEquals(timeUnderFocus, (newOffset + focusOffset) / newScale, 0.0)
+        assertEquals(600.0, newOffset, 0.0)
+        // Invalid scales must not introduce NaN/Infinity into the viewport.
+        assertEquals(
+            240.0,
+            NativeTimelineViewportSpec.scrollOffsetForZoom(
+                oldOffset, focusOffset, 0.0, newScale, 2_400.0
+            ),
+            0.0
+        )
+        assertEquals(
+            2_400.0,
+            NativeTimelineViewportSpec.scrollOffsetForZoom(
+                oldOffset, focusOffset, oldScale, newScale, 2_400.0
+            ).let { it.coerceAtMost(2_400.0) },
+            0.0
+        )
+    }
+
+    @Test
     fun trackControlFeatherFadesBlurFromLeftToRightWithoutChangingControlStates() {
         assertEquals(0.88f, NativeTrackControlFeatherSpec.alphaAt(0f), 0.0001f)
         assertEquals(0.44f, NativeTrackControlFeatherSpec.alphaAt(0.5f), 0.0001f)
