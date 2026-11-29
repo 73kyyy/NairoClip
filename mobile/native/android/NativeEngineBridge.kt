@@ -460,6 +460,7 @@ class NativeEngineBridge(
     private fun renderDataUrl(
         a: Long, width: Int, isThumb: Boolean, thumbIndex: Int
     ): String {
+        if (!synchronized(stateLock) { appAccessAllowedLocked() }) return ""
         val raw: ByteArray = try {
             if (isThumb) nativeThumb(ensure(), a, thumbIndex, width.coerceIn(16, 1024))
             else nativeFrame(ensure(), a, width.coerceIn(16, 2048))
