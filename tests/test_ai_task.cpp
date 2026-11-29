@@ -67,6 +67,37 @@ NC_TEST(AiTask, FeatureParse) {
     NC_CHECK(!aiFeatureFromInt(-1, feature));
 }
 
+NC_TEST(AiTask, CandidateModelMappingIsExplicitAndFailClosed) {
+    std::vector<std::string> modelIds;
+
+    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::FrameInterpolation, modelIds));
+    NC_CHECK_EQ(modelIds.size(), std::size_t(1));
+    NC_CHECK_EQ(modelIds[0], std::string("practical_rife_426_fp16"));
+
+    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::SuperResolution, modelIds));
+    NC_CHECK_EQ(modelIds.size(), std::size_t(1));
+    NC_CHECK_EQ(modelIds[0], std::string("real_esrgan_x4plus_fp16"));
+
+    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::StemSeparation, modelIds));
+    NC_CHECK_EQ(modelIds[0], std::string("mini_bs_roformer_v2_5_fp16"));
+
+    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::DepthMap, modelIds));
+    NC_CHECK_EQ(modelIds[0], std::string("depth_anything_3_small_fp16"));
+
+    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::SpeechToSubtitle, modelIds));
+    NC_CHECK_EQ(modelIds[0], std::string("whisper_small_multilingual_fp16"));
+
+    // No approved local candidate: clear any previous result and fail closed.
+    const AiFeatureType unsupported[] = {
+        AiFeatureType::None, AiFeatureType::Matting, AiFeatureType::SubtitleTranslate,
+        AiFeatureType::Tts, AiFeatureType::CameraTracking, AiFeatureType::ReferenceEdit};
+    for (AiFeatureType feature : unsupported) {
+        modelIds.emplace_back("stale-value");
+        NC_CHECK(!aiFeatureCandidateModelIds(feature, modelIds));
+        NC_CHECK(modelIds.empty());
+    }
+}
+
 NC_TEST(AiTask, NetworkRequirementMatchesDocument) {
     // 文档 Part 6 第 41.3 节：9 项联网 AI 需要登录
     NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::Matting));
