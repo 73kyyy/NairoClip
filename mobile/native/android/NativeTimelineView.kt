@@ -261,10 +261,9 @@ class NativeTimelineView(context: Context) : View(context) {
                 // the legal scroll range at the new zoom level.
                 val requestedOffset = focusTimeSeconds * pixelsPerSecond.toDouble() - focusOffset
                 scrollOffset = requestedOffset.coerceIn(0.0, maxScrollOffset().toDouble()).toFloat()
-                playheadUs = (
-                    scrollOffset.toDouble() / pixelsPerSecond.toDouble() * 1_000_000.0
-                ).toLong().coerceIn(0L, durationUs)
-                onPlayheadChanged?.invoke(playheadUs)
+                // Pinch zoom changes only the viewport. The playhead is an
+                // independent project timestamp and must not jump to the
+                // viewport's left edge as a side effect of changing scale.
                 invalidate()
                 return true
             }
