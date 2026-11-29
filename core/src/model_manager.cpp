@@ -104,35 +104,49 @@ namespace {
 std::vector<ModelInfo> makeCatalog() {
     std::vector<ModelInfo> catalog;
 
-    auto add = [&catalog](const char* id, const char* name, const char* description,
-                          std::int64_t sizeBytes, const char* version,
-                          ModelCapability capability, bool requiresPro) {
+    auto addPending = [&catalog](const char* id, const char* name, const char* description,
+                                 ModelCapability capability) {
         ModelInfo info;
         info.id = id;
         info.name = name;
         info.description = description;
-        info.sizeBytes = sizeBytes;
-        info.version = version;
+        // 0 表示模型产物尚未通过固定版本/FP16/许可/哈希验收。
+        // 不用估算值伪装可下载体积；正式 manifest 生成后再填精确字节数。
+        info.sizeBytes = 0;
+        info.version = "pending-artifact-validation";
         info.capability = capability;
-        info.requiresPro = requiresPro;
-        info.sizeExact = false;   // 内置清单：参考体积，非精确校验值
+        info.requiresPro = false;
+        info.sizeExact = false;
         catalog.push_back(std::move(info));
     };
 
-    // 六项正式 AI 能力；体积为转换产物估算值，正式安装完整性以签名 manifest
-    // 的精确字节数与 SHA-256 为准。历史 ID 保留以兼容既有平台调用。
-    add("whisper_zh", "Whisper small 中英语音识别", "中文/英文自动字幕（Whisper small multilingual，FP16）",
-        490 * kMB, "3.0.0", ModelCapability::SpeechToText, false);
-    add("flow_interp", "Practical-RIFE 4.25 补帧", "逐帧光流插值（FP16 ONNX）",
-        13 * kMB, "4.25.0", ModelCapability::FrameInterpolation, true);
-    add("super_res_2x4x", "Real-ESRGAN x4plus 超分", "高质量 4× 视频超分（FP16 ONNX）",
-        34 * kMB, "0.1.0", ModelCapability::SuperResolution, false);
-    add("stem_sep", "Mini-BS-RoFormer V2.5 人声分离", "46.2M 参数；人声/伴奏分离（FP16 ONNX）",
-        93 * kMB, "2.5.0", ModelCapability::StemSeparation, false);
-    add("dpdfnet8_48khz_hr", "DPDFNet8 48 kHz HR 降噪", "高质量流式语音降噪（ONNX）",
-        15 * kMB, "1.0.0", ModelCapability::AudioDenoise, false);
-    add("pp_ocrv6_small", "PP-OCRv6 Small OCR", "中英文文字检测与识别（det + rec + 字典）",
-        32 * kMB, "6.0.0", ModelCapability::Ocr, false);
+    // 新模型目录只登记目标能力，不代表权重已下载或可推理。
+    // 所有旧模型 ID 从生产目录移除；待模型文件/签名 manifest 验收后再开放下载。
+    addPending("real_esrgan_x4plus_fp16", "Real-ESRGAN x4plus", "图片超分；计划 APK 内置；FP16 ONNX 待验收",
+               ModelCapability::SuperResolution);
+    addPending("hat_s_x4_fp16", "HAT-S x4", "高质量图片超分增强；安装后下载；FP16 ONNX 待验收",
+               ModelCapability::SuperResolution);
+    addPending("video_super_resolution_candidate", "视频时序超分", "BasicVSR++ / LIF-VSR 对比选型未完成，暂不可下载",
+               ModelCapability::VideoSuperResolution);
+    addPending("practical_rife_426_fp16", "Practical-RIFE 4.26", "视频补帧；计划 APK 内置；FP16 ONNX 待验收",
+               ModelCapability::FrameInterpolation);
+    addPending("x_asr_zh_en_fp16", "X-ASR zh-en", "中文、英文及中英混合自动字幕；安装后下载；FP16 待验收",
+               ModelCapability::SpeechToText);
+    addPending("bs_roformer_124_fp16", "BS-RoFormer 124 Bands", "高质量人声/伴奏分离；安装后下载；FP16/体积待验收",
+               ModelCapability::StemSeparation);
+    addPending("gtcrn_fp16", "GTCRN", "音频降噪；计划 APK 内置；FP16 ONNX 待验收",
+               ModelCapability::AudioDenoise);
+    addPending("pp_ocrv6_small_fp16", "PP-OCRv6 Small", "中英文 OCR（det + rec + 字典）；计划 APK 内置；FP16 待验收",
+               ModelCapability::Ocr);
+    addPending("depth_anything_3_small_fp16", "Depth Anything 3 Small", "深度估计；计划 APK 内置；FP16/许可/转换待验收",
+               ModelCapability::Depth);
+    addPending("edgetam_fp16", "EdgeTAM", "视频目标分割与遮罩传播；安装后下载；FP16 待验收",
+               ModelCapability::ObjectSegmentation);
+    addPending("tapnextpp_512_fp16", "TAPNext++ 512", "高分辨率点跟踪；安装后下载；FP16 待验收",
+               ModelCapability::PointTracking);
+    addPending("rf_detr_large_fp16", "RF-DETR Large", "人体/通用目标检测；安装后下载；FP16 权重与许可待验收",
+               ModelCapability::ObjectDetection);
+
     return catalog;
 }
 
@@ -166,6 +180,11 @@ const char* modelCapabilityName(ModelCapability capability) {
         case ModelCapability::Depth: return "depth";
         case ModelCapability::AudioDenoise: return "audio_denoise";
         case ModelCapability::Ocr: return "ocr";
+        case ModelCapability::VideoSuperResolution: return "video_super_resolution";
+        case ModelCapability::ObjectSegmentation: return "object_segmentation";
+        case ModelCapability::PointTracking: return "point_tracking";
+        case ModelCapability::ObjectDetection: return "object_detection";
+        case ModelCapability::CameraTracking3D: return "camera_tracking_3d";
     }
     return "none";
 }
@@ -177,7 +196,10 @@ bool modelCapabilityFromString(const char* text, ModelCapability& out) {
         ModelCapability::MattingHighPrecision, ModelCapability::SpeechToText,
         ModelCapability::FrameInterpolation,   ModelCapability::SuperResolution,
         ModelCapability::Tts,                  ModelCapability::StemSeparation,
-        ModelCapability::Translation, ModelCapability::AudioDenoise, ModelCapability::Ocr};
+        ModelCapability::Translation, ModelCapability::AudioDenoise, ModelCapability::Ocr,
+        ModelCapability::VideoSuperResolution, ModelCapability::ObjectSegmentation,
+        ModelCapability::PointTracking, ModelCapability::ObjectDetection,
+        ModelCapability::CameraTracking3D};
     for (ModelCapability capability : all) {
         if (equalsIgnoreCase(text, modelCapabilityName(capability))) {
             out = capability;
