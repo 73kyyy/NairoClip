@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [ main, development/v3.3.3, work/ai-model-runtime-lock ]
+    branches: [ main, development/v3.3.3 ]
   pull_request:
     branches: [ main, development/v3.3.3 ]
   workflow_dispatch:
