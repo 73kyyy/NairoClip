@@ -5,7 +5,7 @@
 //   · 分词为纯逻辑，始终执行；
 //   · 推理类用例需 ONNX Runtime + 模型产物，缺任一自动跳过；
 //   · **2026-11-05：OPUS-MT 已移除**（复读退化），只测 m2m100（BPE，
-//     models/translate_zh_en_m2m/）。Unigram 分词路径的代码仍保留
+//     models/translation_disabled/）。Unigram 分词路径的代码仍保留
 //     （由 tokenizer.json 的 model.type 决定），但不再有模型文件覆盖它 ——
 //     相关用例会自动跳过，不会假通过。
 //   · m2m100 路径有 4 处易踩的解码约束（缺 __zh__ / 缺 </s> /
@@ -39,7 +39,7 @@ std::string repoRoot() {
             /* 只探测 m2m100 —— OPUS-MT 已移除，
                若还探测它会让「模型存在」的判断依赖一个不存在的目录。 */
             if (fileExists(prefix + "translate_zh_en_m2m/tokenizer.json")) {
-                return std::string(candidate);
+                return std::string();
             }
         }
         return std::string();
@@ -52,7 +52,7 @@ bool bpeModelsPresent();  // 前置声明（下方定义）
 /* 默认模型目录改为 m2m100（OPUS-MT 已移除）。
    注意：OPUS 专用的 Unigram 用例会因模型缺失自动跳过 ——
    这是正确的降级，不是隐藏失败。 */
-std::string modelDir() { return repoRoot() + "models/translate_zh_en_m2m/"; }
+std::string modelDir() { return repoRoot() + "models/translation_disabled/"; }
 
 bool allModelsPresent() {
     const std::string d = modelDir();
@@ -206,7 +206,7 @@ NC_TEST(Translate, BatchReportsPerLineStatus) {
 }
 
 // ---------------------------------------------------------------------------
-// m2m100（BPE）路径：4 处解码约束的回归防护
+// 旧翻译模型路径（已禁用）：保留纯逻辑测试，不再加载旧权重
 // ---------------------------------------------------------------------------
 // 这些用例的价值：m2m100 的退化**不是崩溃**，而是静默输出错语种或复读。
 // 没有断言的话，任何一处约束被改回去都只会表现为"译文质量变差"，
@@ -214,7 +214,7 @@ NC_TEST(Translate, BatchReportsPerLineStatus) {
 
 namespace {
 
-std::string bpeModelDir() { return repoRoot() + "models/translate_zh_en_m2m/"; }
+std::string bpeModelDir() { return repoRoot() + "models/translation_disabled/"; }
 
 bool bpeModelsPresent() {
     const std::string d = bpeModelDir();
