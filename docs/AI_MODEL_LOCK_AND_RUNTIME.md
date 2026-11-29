@@ -27,7 +27,7 @@
 
 - 超分选择 x4plus，不选择体积极小但质量取向不同的 General-x4v3 作为主模型。必须做 FP32/FP16 画质对照和视频连续帧闪烁测试。
 - 补帧选择 Practical-RIFE 4.25，不选择 FILM；上游将 4.25 作为多数场景默认推荐版本。模型转换不是官方现成 ONNX 包，必须自行导出并逐层/端到端对照，导出未验收前不得标为已可用。
-- ASR 选择 Whisper small multilingual，而不是继续沿用仓库当前 Whisper-tiny 专用实现。small 的 244M 参数级别，FP16 预计约 244 MB；官方模型可中英识别并产生时间戳 token。应用只开放中文和英文，禁止调用其翻译任务。
+- ASR 选择 Whisper small multilingual，而不是继续沿用仓库当前 Whisper-tiny 专用实现。small 的 244M 参数级别，FP16 权重理论量约 488 MB，按模型包预留约 490 MB；官方模型可中英识别并产生时间戳 token。应用只开放中文和英文，禁止调用其翻译任务。
 - 人声分离锁定 Mini-BS-RoFormer V2.5 46.2M；上游模型卡给出 46.2M 参数、44.1 kHz、8 秒分块和 MIT 标识。转换 BF16→FP16 后必须以原始 BF16/FP32 参考推理验证 SDR 与波形误差。
 - 降噪选择 DPDFNet8 48 kHz HR；当前 core 中的谱减法仅作为非 AI 兼容/回退算法，不能显示为已完成 AI 推理。
 - OCR 选择 PP-OCRv6 Small，不用 Tiny 降低识别质量；检测与识别模型、字典、配置必须作为一个不可拆分版本包安装。
