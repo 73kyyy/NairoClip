@@ -47,6 +47,15 @@ while IFS= read -r item; do
   expected_sha="$(jq -r '.sha256 // empty' <<<"$item")"
   precision="$(jq -r '.precision // empty' <<<"$item")"
   license="$(jq -r '.license // empty' <<<"$item")"
+  license_url="$(jq -r '.license_url // empty' <<<"$item")"
+  version="$(jq -r '.version // empty' <<<"$item")"
+  revision="$(jq -r '.upstream_revision // empty' <<<"$item")"
+  runtime_version="$(jq -r '.runtime_version // empty' <<<"$item")"
+  opset="$(jq -r '.opset // 0' <<<"$item")"
+  input_count="$(jq -r '.input_signature | length' <<<"$item")"
+  output_count="$(jq -r '.output_signature | length' <<<"$item")"
+  delivery="$(jq -r '.delivery // empty' <<<"$item")"
+  mobile_platforms_ok="$(jq -r '(.platforms | index("android-arm64") != null) and (.platforms | index("ios-arm64") != null)' <<<"$item")"
 
   [[ "$model_id" =~ ^[a-z0-9][a-z0-9_.-]{1,63}$ ]] || die "非法 model_id：$model_id"
   [[ -z "$ONLY" || "$ONLY" == "$model_id" ]] || continue
@@ -55,7 +64,13 @@ while IFS= read -r item; do
   [[ "$expected_size" =~ ^[0-9]+$ ]] && (( expected_size > 0 )) || die "无效 size_bytes：$model_id"
   [[ "$expected_sha" =~ ^[a-fA-F0-9]{64}$ ]] || die "无效 SHA-256：$model_id/$rel"
   [[ "$precision" == "fp16" ]] || die "生产模型只允许 FP16：$model_id/$rel"
-  [[ -n "$license" ]] || die "模型缺少许可证标识：$model_id/$rel"
+  [[ -n "$license" && "$license_url" == https://* ]] || die "模型许可证标识/链接缺失：$model_id/$rel"
+  [[ -n "$version" && -n "$revision" && -n "$runtime_version" ]] || die "模型版本/上游 revision/运行时版本缺失：$model_id/$rel"
+  [[ "$opset" =~ ^[0-9]+$ ]] && (( opset > 0 )) || die "ONNX opset 无效：$model_id/$rel"
+  [[ "$input_count" =~ ^[0-9]+$ ]] && (( input_count > 0 )) || die "模型输入签名缺失：$model_id/$rel"
+  [[ "$output_count" =~ ^[0-9]+$ ]] && (( output_count > 0 )) || die "模型输出签名缺失：$model_id/$rel"
+  [[ "$mobile_platforms_ok" == "true" ]] || die "同一模型必须同时声明 Android arm64 和 iOS arm64：$model_id"
+  [[ "$delivery" == "apk" || "$delivery" == "download" ]] || die "模型 delivery 字段无效：$model_id/$rel"
 
   dest="$OUT/$model_id/$rel"
   mkdir -p "$(dirname "$dest")"
@@ -74,11 +89,28 @@ while IFS= read -r item; do
   [[ -f "$tmp" ]] || : > "$tmp"
   partial_size="$(bytes "$tmp")"
   if (( partial_size > expected_size )); then rm -f "$tmp"; : > "$tmp"; partial_size=0; fi
-  printf 'Downloading/resuming %s/%s at %s/%s bytes\\n' "$model_id" "$rel" "$partial_size" "$expected_size"
-  if ! curl --fail --location --retry 3 --retry-delay 2 --connect-timeout 20 \\
-      --max-time 7200 --continue-at - --output "$tmp" "$url"; then
-    printf 'Download interrupted; partial data retained for resume: %s\\n' "$tmp" >&2
-    die "下载失败：$model_id/$rel"
+  if (( partial_size == expected_size )); then
+    actual_sha="$(sha256_file "$tmp")"
+    actual_sha_lower="$(printf '%s' "$actual_sha" | tr 'A-F' 'a-f')"
+    expected_sha_lower="$(printf '%s' "$expected_sha" | tr 'A-F' 'a-f')"
+    if [[ "$actual_sha_lower" == "$expected_sha_lower" ]]; then
+      mv "$tmp" "$dest"
+      total=$((total + expected_size)); count=$((count + 1)); continue
+    fi
+    rm -f "$tmp"; : > "$tmp"; partial_size=0
+  fi
+  printf 'Downloading/resuming %s/%s at %s/%s bytes\n' "$model_id" "$rel" "$partial_size" "$expected_size"
+  if curl --fail --location --retry 3 --retry-delay 2 --connect-timeout 20 --max-time 7200 --continue-at - --output "$tmp" "$url"; then
+    :
+  else
+    curl_rc=$?
+    if [[ "$curl_rc" == "33" ]]; then
+      rm -f "$tmp"; : > "$tmp"
+      curl --fail --location --retry 3 --retry-delay 2 --connect-timeout 20 --max-time 7200 --output "$tmp" "$url" || die "服务器不支持续传且重新下载失败：$model_id/$rel"
+    else
+      printf 'Download interrupted; partial data retained for resume: %s\n' "$tmp" >&2
+      die "下载失败：$model_id/$rel"
+    fi
   fi
 
   actual_size="$(bytes "$tmp")"
@@ -93,6 +125,5 @@ while IFS= read -r item; do
   count=$((count + 1))
   (( total <= max_models_bytes )) || die "模型总量超过签名清单预算"
 done < <(jq -c '.artifacts[]' "$MANIFEST")
-
 (( count > 0 )) || die "没有匹配到可下载模型；检查清单或 model_id 参数"
 printf 'Verified model artifacts: %s; downloaded/verified bytes: %s\n' "$count" "$total"
