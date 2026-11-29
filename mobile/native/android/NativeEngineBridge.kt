@@ -644,6 +644,10 @@ class NativeEngineBridge(
         """{"models":[]}"""
     }
 
+    /** Typed model catalog for native settings/model-management UI. */
+    fun modelCatalog(): NativeModelCatalogSnapshot =
+        NativeModelCatalogParser.parse(models())
+
     private fun renderDataUrl(
         a: Long, width: Int, isThumb: Boolean, thumbIndex: Int
     ): String {
