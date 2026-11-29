@@ -29,10 +29,8 @@ bool whisperAvailable() {
 }
 
 bool tokenizerAvailable() {
-    FILE* f = std::fopen("/workspace/deps/whisper_tiny_tokenizer.json", "rb");
-    if (f == nullptr) return false;
-    std::fclose(f);
-    return true;
+    // Never load the retired Whisper-tiny tokenizer during migration.
+    return false;
 }
 
 bool isValidUtf8(const std::string& text) {
