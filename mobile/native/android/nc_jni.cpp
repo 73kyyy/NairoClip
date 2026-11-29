@@ -2108,11 +2108,11 @@ bool DispatchEdit(NcEditor* ed, const std::string& op, const std::string& a,
             *out = Err("读取模型下载状态失败");
             return true;
         }
-        std::string j = "{\\"found\\":" + std::string(found == 1 ? "true" : "false");
-        j += ",\\"phase\\":" + std::to_string(phase);
-        j += ",\\"total_bytes\\":" + std::to_string(total);
-        j += ",\\"downloaded_bytes\\":" + std::to_string(downloaded);
-        j += ",\\"message\\":\\"" + JEsc(message ? message : "") + "\\"}";
+        std::string j = "{\"found\":" + std::string(found == 1 ? "true" : "false");
+        j += ",\"phase\":" + std::to_string(phase);
+        j += ",\"total_bytes\":" + std::to_string(total);
+        j += ",\"downloaded_bytes\":" + std::to_string(downloaded);
+        j += ",\"message\":\"" + JEsc(message ? message : "") + "\"}";
         if (message) nc_free_string(message);
         *out = Ok(j);
         return true;
@@ -2135,9 +2135,9 @@ bool DispatchEdit(NcEditor* ed, const std::string& op, const std::string& a,
             counterHex.push_back(kHex[(byte >> 4) & 0x0f]);
             counterHex.push_back(kHex[byte & 0x0f]);
         }
-        std::string j = "{\\"offset_bytes\\":" + std::to_string(offset);
-        j += ",\\"counter_hex\\":\\"" + counterHex + "\\"";
-        j += ",\\"intra_block_skip\\":" + std::to_string(skip) + "}";
+        std::string j = "{\"offset_bytes\":" + std::to_string(offset);
+        j += ",\"counter_hex\":\"" + counterHex + "\"";
+        j += ",\"intra_block_skip\":" + std::to_string(skip) + "}";
         *out = Ok(j);
         return true;
     }
@@ -2155,11 +2155,11 @@ bool DispatchEdit(NcEditor* ed, const std::string& op, const std::string& a,
             *out = Err("读取模型存储统计失败，错误码 " + std::to_string(rc));
             return true;
         }
-        std::string j = "{\\"model_bytes\\":" + std::to_string(modelBytes);
-        j += ",\\"installed_count\\":" + std::to_string(installed);
-        j += ",\\"corrupt_count\\":" + std::to_string(corrupt);
-        j += ",\\"usage_text\\":\\"" + JEsc(usage ? usage : "") + "\\"";
-        j += ",\\"model_text\\":\\"" + JEsc(models ? models : "") + "\\"}";
+        std::string j = "{\"model_bytes\":" + std::to_string(modelBytes);
+        j += ",\"installed_count\":" + std::to_string(installed);
+        j += ",\"corrupt_count\":" + std::to_string(corrupt);
+        j += ",\"usage_text\":\"" + JEsc(usage ? usage : "") + "\"";
+        j += ",\"model_text\":\"" + JEsc(models ? models : "") + "\"}";
         if (usage) nc_free_string(usage);
         if (models) nc_free_string(models);
         *out = Ok(j);
