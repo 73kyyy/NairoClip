@@ -14,7 +14,7 @@ name: Android Cross-Compile
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, work/ai-model-runtime-lock ]
     paths:
       - 'core/**'
       - 'CMakeLists.txt'
@@ -56,9 +56,11 @@ jobs:
           ABI="${{ matrix.abi }}"
           AAR="$RUNNER_TEMP/onnxruntime-android-${ORT_VERSION}.aar"
           ROOT="$RUNNER_TEMP/ort-android"
+          EXPECTED_AAR_SHA256="04a4617a9c797cf49225595e45b5546081cb34c86ac817581141577d3b7dbfe2"
           curl -fL --retry 3 --retry-delay 2 \
             "https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/${ORT_VERSION}/onnxruntime-android-${ORT_VERSION}.aar" \
             -o "$AAR"
+          echo "$EXPECTED_AAR_SHA256  $AAR" | sha256sum -c -
           mkdir -p "$ROOT/include" "$ROOT/lib"
           unzip -q "$AAR" -d "$RUNNER_TEMP/ort-aar"
           test -f "$RUNNER_TEMP/ort-aar/headers/onnxruntime_cxx_api.h"
