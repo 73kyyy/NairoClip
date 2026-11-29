@@ -140,14 +140,14 @@ bool aiFeatureCandidateModelIds(AiFeatureType feature,
 }
 
 bool aiFeatureRequiresNetwork(AiFeatureType feature) {
-    // 文档 Part 6 第 41.3 节：智能抠像/光流补帧/超分辨率/人声分离/镜头追踪/
-    // 字幕翻译/TTS/参考仿剪/深度图 共 9 项需登录（联网算力）。
-    // 识别字幕/歌词（whisper.cpp）为**本地模型**，不需联网（文档 Part 4-A 3.2
-    // 明确「本期使用模拟占位文本」——但架构上 whisper 为本地推理）。
+    // Local model-backed features do not require login/network for inference.
+    // Model download may require connectivity, but that is a separate lifecycle
+    // concern and must not be conflated with runtime authentication.
     switch (feature) {
-        // Local/on-device inference features: no login or network requirement.
-        // Their availability is determined separately by artifact integrity and
-        // platform inference-session readiness.
+        case AiFeatureType::FrameInterpolation:
+        case AiFeatureType::SuperResolution:
+        case AiFeatureType::StemSeparation:
+        case AiFeatureType::DepthMap:
         case AiFeatureType::SpeechToSubtitle:
         case AiFeatureType::AudioDenoise:
         case AiFeatureType::Ocr:
@@ -157,10 +157,16 @@ bool aiFeatureRequiresNetwork(AiFeatureType feature) {
         case AiFeatureType::VideoSuperResolution:
         case AiFeatureType::None:
             return false;
-        // Preserve the existing cloud-service policy for legacy feature IDs 1..9.
-        default:
+        // No approved on-device model binding: keep the existing network/login
+        // policy for matting, translation, TTS, camera tracking and reference edit.
+        case AiFeatureType::Matting:
+        case AiFeatureType::SubtitleTranslate:
+        case AiFeatureType::Tts:
+        case AiFeatureType::CameraTracking:
+        case AiFeatureType::ReferenceEdit:
             return true;
     }
+    return true;
 }
 
 bool aiFeatureCountsTowardUndo(AiFeatureType feature) {
