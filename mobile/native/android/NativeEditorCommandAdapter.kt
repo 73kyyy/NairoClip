@@ -1,5 +1,6 @@
 package com.nairoclip.app
 
+import java.io.File
 import org.json.JSONObject
 
 /**
@@ -268,6 +269,40 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                 val rawId = payload.opt("value") as? Number
                     ?: throw IllegalArgumentException("引擎未返回图片素材 ID")
                 rawId.toLong().also { require(it > 0L) { "图片素材导入失败" } }
+            }
+        }
+    }
+
+    fun importMediaAsset(
+        name: String,
+        absolutePath: String,
+        mediaType: NativeImportedMediaType,
+        durationUs: Long
+    ): Result<Long> {
+        val safeName = name.trim()
+        val safePath = absolutePath.trim()
+        if (safeName.isEmpty() || safeName.length > 1024 ||
+            safePath.isEmpty() || durationUs < 0L
+        ) {
+            return Result(false, error = "素材名称、路径或时长无效")
+        }
+        val canonicalFile = runCatching { File(safePath).canonicalFile }.getOrNull()
+            ?: return Result(false, error = "素材文件路径无效")
+        if (!canonicalFile.isAbsolute || !canonicalFile.isFile || !canonicalFile.canRead()) {
+            return Result(false, error = "应用私有素材副本不存在或不可读取")
+        }
+        return bridge.withEditorStateLock {
+            invoke(
+                "nc_import_asset",
+                JSONObject()
+                    .put("name", safeName)
+                    .put("path", canonicalFile.absolutePath)
+                    .put("type", mediaType.wireValue)
+                    .put("duration_us", durationUs)
+            ) { payload ->
+                val rawId = payload.opt("value") as? Number
+                    ?: throw IllegalArgumentException("引擎未返回素材 ID")
+                rawId.toLong().also { require(it > 0L) { "素材导入失败" } }
             }
         }
     }
