@@ -77,6 +77,7 @@ class NativeAuthBridge(
         val uid: String? = null,
         val nickname: String? = null,
         val avatar: String? = null,
+        val sessionToken: String? = null,
         val error: String? = null
     )
 
@@ -194,6 +195,10 @@ class NativeAuthBridge(
 
     // ---------------------------------------------------------------- 回调前端
     private fun finish(provider: String, r: Result) {
+        if (r.ok && !r.sessionToken.isNullOrBlank()) {
+            runCatching { AuthSessionStore.save(activity.applicationContext, r.sessionToken) }
+                .onFailure { Log.e(tag, "服务端会话令牌安全存储失败", it) }
+        }
         val payload = JSONObject().apply {
             put("ok", r.ok)
             r.uid?.let { put("uid", it) }
