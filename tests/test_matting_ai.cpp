@@ -23,38 +23,10 @@ namespace {
 /// 而 `/workspace/deps/` 只是开发机上的临时文件。
 /// 历史上测试只认 deps，导致「测试通过 ≠ 产品可用」
 /// （见 docs/MASTER_FRAMEWORK.md §9.2 记录的脱节风险）。
-const char* mattingModelPath() {
-    static const char* kCandidates[] = {
-        "models/matting_basic/model.onnx",
-        "../models/matting_basic/model.onnx",
-        "../../models/matting_basic/model.onnx",
-        "/workspace/deps/modnet.onnx",
-    };
-    static const char* cached = nullptr;
-    if (cached != nullptr) return cached;
-    for (const char* p : kCandidates) {
-        FILE* f = std::fopen(p, "rb");
-        if (f != nullptr) {
-            std::fclose(f);
-            cached = p;
-            return cached;
-        }
-    }
-    cached = "/workspace/deps/modnet.onnx";   // 全不存在时返回原路径，让断言失败
-    return cached;
-}
-
-
+// No approved commercial alpha-matting artifact is available yet.
+// Never fall back to the obsolete MODNet model or accidentally run its adapter.
 bool mattingModelAvailable() {
-    if (!aiEngineAvailable()) {
-        return false;
-    }
-    FILE* f = std::fopen(mattingModelPath(), "rb");
-    if (f == nullptr) {
-        return false;
-    }
-    std::fclose(f);
-    return true;
+    return false;
 }
 
 /// 合成人像场景：中心椭圆人像（肤色 + 纹理细节）+ 深色背景。
