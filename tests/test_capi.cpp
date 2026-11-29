@@ -952,6 +952,40 @@ NC_TEST(Capi, ModelCatalogAndInfo) {
     }
     nc_free_string_array(ids, got);
 
+    // 全目录元数据验收：每个候选必须可展示，但均明确保持 pending / 0 bytes。
+    const struct {
+        const char* id;
+        int32_t capability;
+    } catalogExpected[] = {
+        {"real_esrgan_x4plus_fp16", 5}, {"hat_s_x4_fp16", 5},
+        {"video_super_resolution_candidate", 12}, {"practical_rife_426_fp16", 4},
+        {"whisper_small_multilingual_fp16", 3}, {"mini_bs_roformer_v2_5_fp16", 7},
+        {"gtcrn_fp16", 10}, {"pp_ocrv6_small_fp16", 11},
+        {"depth_anything_3_small_fp16", 9}, {"edgetam_fp16", 13},
+        {"tapnextpp_512_fp16", 14}, {"rf_detr_nano_fp16", 15},
+    };
+    for (const auto& entry : catalogExpected) {
+        char* entryName = nullptr;
+        char* entryDescription = nullptr;
+        char* entryVersion = nullptr;
+        int32_t entrySize = -1;
+        int32_t entryPro = -1;
+        int32_t entryCapability = -1;
+        NC_CHECK_EQ(nc_model_info(entry.id, &entryName, &entryDescription, &entrySize,
+                                  &entryVersion, &entryPro, &entryCapability), NC_OK);
+        NC_CHECK(entryName != nullptr && std::strlen(entryName) > 0);
+        NC_CHECK(entryDescription != nullptr && std::strlen(entryDescription) > 0);
+        NC_CHECK_EQ(entrySize, 0);
+        NC_CHECK(entryVersion != nullptr);
+        NC_CHECK(entryVersion != nullptr &&
+                 std::strcmp(entryVersion, "pending-artifact-validation") == 0);
+        NC_CHECK_EQ(entryPro, 0);
+        NC_CHECK_EQ(entryCapability, entry.capability);
+        nc_free_string(entryName);
+        nc_free_string(entryDescription);
+        nc_free_string(entryVersion);
+    }
+
     char* name = nullptr;
     char* description = nullptr;
     char* version = nullptr;
