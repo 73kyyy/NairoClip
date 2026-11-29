@@ -4927,7 +4927,11 @@ int32_t nc_model_resume_plan(const NcEditor* editor, const char* model_id,
     }
     const ModelInfo* info = findBuiltinModel(model_id);
     if (info == nullptr) {
-        return failNc(NC_ERROR_NOT_FOUND, "info 为空");
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (info->sizeBytes <= 0 || info->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型尚未通过 FP16 产物与签名 manifest 验收");
     }
     const DownloadResumePlan plan =
         planDownloadResume(info->id, info->version, downloaded_bytes);
