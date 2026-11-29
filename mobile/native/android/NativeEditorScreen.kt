@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -2102,9 +2101,7 @@ private fun PreviewStage(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 6.dp, bottom = 6.dp)
-                // A required square prevents parent height constraints from
-                // measuring this control as an oval on compact editor layouts.
-                .requiredSize(NativeEditorLayoutSpec.PREVIEW_EXPAND_DIAMETER_DP.dp)
+                .size(NativeEditorLayoutSpec.PREVIEW_EXPAND_DIAMETER_DP.dp)
                 .clip(CircleShape)
                 .background(Color(0xCC101112))
                 .border(1.dp, NcColors.line, CircleShape)
