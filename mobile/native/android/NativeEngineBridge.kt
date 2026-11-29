@@ -356,8 +356,22 @@ class NativeEngineBridge(
     @JavascriptInterface
         fun installModel(modelId: String, filePath: String): String {
         synchronized(stateLock) {
-        val f = java.io.File(filePath)
-        if (!f.isFile) return err("文件不存在：$filePath")
+        if (!modelId.matches(Regex("^[a-z0-9][a-z0-9_.-]{1,63}$"))) return err("非法模型 ID")
+        val root = modelRoot() ?: return err("模型目录不可用")
+        val rootCanonical = try { root.canonicalFile } catch (e: Throwable) {
+            return err("解析模型根目录失败：${e.message}")
+        }
+        val modelDir = try { java.io.File(rootCanonical, modelId).canonicalFile } catch (e: Throwable) {
+            return err("解析模型目录失败：${e.message}")
+        }
+        if (modelDir.parentFile != rootCanonical) return err("模型目录路径越界")
+        val f = try { java.io.File(filePath).canonicalFile } catch (e: Throwable) {
+            return err("解析模型文件路径失败：${e.message}")
+        }
+        if (!f.path.startsWith(modelDir.path + java.io.File.separator)) {
+            return err("模型文件必须位于对应 model_id 的私有目录中")
+        }
+        if (!f.isFile) return err("模型文件不存在：$filePath")
 
         val bytes: ByteArray = try {
             f.readBytes()
