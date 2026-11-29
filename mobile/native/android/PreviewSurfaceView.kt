@@ -89,16 +89,19 @@ class PreviewSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder
         width: Int,
         height: Int
     ) {
-        if (width <= 0 || height <= 0) return
-
         currentFormat = format
-        bufferWidth = width
-        bufferHeight = height
+        bufferWidth = width.takeIf { NativePreviewSurfaceSizeSpec.isUsable(it, height) } ?: 0
+        bufferHeight = height.takeIf { NativePreviewSurfaceSizeSpec.isUsable(width, it) } ?: 0
 
         val surface = currentSurface ?: holder.surface
         if (surface.isValid) {
             currentSurface = surface
-            surfaceSizeChangedListener?.invoke(surface, format, width, height)
+            // Report zero-sized buffers too: the controller must detach the
+            // old native window configuration instead of rendering into stale
+            // dimensions while Android temporarily resizes/recreates it.
+            surfaceSizeChangedListener?.invoke(
+                surface, format, bufferWidth, bufferHeight
+            )
         }
     }
 
