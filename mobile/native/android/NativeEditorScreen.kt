@@ -16,7 +16,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.relocation.rememberBringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -3561,6 +3560,7 @@ private fun nativeEditorToolbarIcon(iconId: String): Int = when (iconId) {
     else -> R.drawable.ic_editor_clip
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NativeToolBar(
     activeTool: String,
@@ -3591,7 +3591,7 @@ private fun NativeToolBar(
             val tool = category.name
             val subTools = category.subTools
             val selected = activeTool == tool
-            val groupRequester = rememberBringIntoViewRequester()
+            val groupRequester = remember { BringIntoViewRequester() }
             Column(
                 modifier = Modifier
                     .width(NativeEditorToolbarSpec.ITEM_WIDTH_DP.dp)
