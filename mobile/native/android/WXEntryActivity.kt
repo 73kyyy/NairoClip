@@ -108,8 +108,8 @@ class WXEntryActivity : Activity(), IWXAPIEventHandler {
         state: String?,
         callback: ((NativeAuthBridge.Result) -> Unit)?
     ) {
-        val backend = BuildConfig.AUTH_BACKEND
-        if (backend.isBlank()) {
+        val backend = BuildConfig.AUTH_BACKEND.trim().trimEnd('/')
+        if (!backend.startsWith("https://")) {
             Log.w("WXEntry", "AUTH_BACKEND 未配置，无法用 code 换 token")
             callback?.invoke(NativeAuthBridge.Result(
                 ok = false,
@@ -121,7 +121,8 @@ class WXEntryActivity : Activity(), IWXAPIEventHandler {
         Thread {
             val r = runCatching {
                 val conn = java.net.URL("$backend/auth/wechat").openConnection()
-                        as java.net.HttpURLConnection
+                        as javax.net.ssl.HttpsURLConnection
+                conn.instanceFollowRedirects = false
                 conn.requestMethod = "POST"
                 conn.doOutput = true
                 conn.setRequestProperty("Content-Type", "application/json")
