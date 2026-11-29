@@ -801,20 +801,24 @@ uint64_t nc_detach_audio(NcEditor* editor, int32_t video_track_index, uint64_t v
 // 设计：core 提供**任务簿记状态机**（进度/失败原因/重试标记/结果载荷），
 //       真实推理由平台层执行并回填进度；core 不伪造任何进度。
 // UI 契约：
-//   ① 点击联网 AI 功能图标 → nc_ai_feature_access 检查（登录态由平台层传入）；
+//   ① 应用级 AppAccessGate 必须先确认网络在线且服务端授权会话有效；
+//      此门禁覆盖全部软件功能，不能由 nc_ai_feature_access 代替；
+//   ② 点击 AI 功能图标 → nc_ai_feature_access 只检查该 AI 功能自身的登录/网络分类；
 //   ② 展开面板 → nc_ai_task_begin 开始 → 平台层执行推理并周期调用
 //      nc_ai_task_progress 回填进度（UI 显示进度条 + 置灰其他参数）；
 //   ③ 完成 → nc_ai_task_succeed（结果载荷 JSON）；失败 → nc_ai_task_fail
 //      （原因非空；UI 弹「✕ 处理失败」+ 重试/取消）；
 //   ④ 关闭提示 → nc_ai_task_reset。
 
-/// 查询 AI 功能可用性（登录态门控；文档 Part 6 第 41.3 节"点击图标时检测"）。
+/// 查询 AI 功能自身的访问分类（不是全软件联网门禁，也不是会员权益权威校验）。
+/// 调用前必须已通过应用级在线授权门禁；服务端会员校验与 Pro 权益校验由授权会话单独完成。
 /// - feature：功能类型（0..16；见 core::AiFeatureType；0..10 原值保持兼容）；
-/// - logged_in：平台层传入的登录态（0/1）；
+/// - logged_in：平台层传入的登录态（0/1）；不能代替网络连通性或服务端签名会员授权；
 /// - out_requires_network：出参（可空）该功能是否需联网/登录；
 /// - out_requires_pro：出参（可空）该功能是否需 Pro（未登录时仍返回网络要求）；
 /// - out_reason：出参（可空）提示文案（需 nc_free_string）；
-/// 返回：1 = 可用；0 = 不可用（弹登录/付费引导）；-1 = 参数错误。
+/// 返回：1 = 此功能自身的分类检查通过；0 = 此功能自身的分类检查未通过；-1 = 参数错误。
+/// 注意：返回 1 不代表软件级联网门禁、Pro 权益、模型完整性或推理后端 readiness 已通过。
 int32_t nc_ai_feature_access(const NcEditor* editor, int32_t feature, int32_t logged_in,
                              int32_t* out_requires_network, int32_t* out_requires_pro,
                              char** out_reason);
