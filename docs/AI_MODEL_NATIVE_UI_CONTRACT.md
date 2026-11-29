@@ -134,10 +134,10 @@ UI 必须提供：下载同意/拒绝、下载进度/暂停/继续/取消、模�
 
 已在本分支补齐的接口接线：
 - Core 生产 catalog 已替换旧模型 ID，新增 12 个候选能力条目；全部保持 size=0 / pending-artifact-validation，禁止未验收模型下载或安装。
-- Android JNI 已增加模型下载 begin/progress/pause/resume/cancel/finish/fail/state、resume-plan、storage-stats 操作，统一转调现有 C ABI。
-- Android ModelRuntimeFacade.kt 已提供 UI 框架无关的 Kotlin 类型化接口；后续 Compose 可直接复用。
-- iOS NativeEngineBridge.swift 已增加相同模型目录、下载生命周期、续传、存储统计和文件安装调用；ModelRuntimeFacade.swift 提供 SwiftUI/原生 UI 类型化接口。
-- mobile/assets/engine.js 已增加模型目录、下载生命周期、断点坐标、存储统计、安装和删除包装；安装调用参数已与 Android/iOS 桥签名统一。
+- Android JNI 已增加模型下载 begin/progress/pause/resume/cancel/finish/fail/state、resume-plan、storage-stats，以及 AI task begin/progress/succeed/fail/cancel/reset/status 操作，统一转调现有 C ABI。
+- Android ModelRuntimeFacade.kt 已提供 UI 框架无关的 Kotlin 类型化模型管理与 AI task 接口；后续 Compose 可直接复用。
+- iOS NativeEngineBridge.swift 已增加相同模型目录、下载生命周期、续传、存储统计、文件安装和 AI task 生命周期调用；ModelRuntimeFacade.swift 提供 SwiftUI/原生 UI 类型化接口。
+- mobile/assets/engine.js 已增加模型目录、下载生命周期、断点坐标、存储统计、安装/删除及 AI task 生命周期包装；安装调用参数已与 Android/iOS 桥签名统一。
 - 模型下载脚本已增加断点续传、FP16 元数据与许可证字段检查，并兼容 Bash 3 的 SHA-256 比较。
 
 尚未完成（不得宣称已接通）：
