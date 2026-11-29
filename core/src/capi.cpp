@@ -4904,6 +4904,10 @@ int32_t nc_model_download_resume(NcEditor* editor, const char* model_id, int64_t
         return failNc(NC_ERROR_UNSUPPORTED,
                       "该模型尚未通过 FP16 产物与签名 manifest 验收");
     }
+    std::string accessReason;
+    if (!appAccessAllowed(editor, now_unix, 1800, &accessReason)) {
+        return failNc(NC_ERROR_LOCKED, accessReason);
+    }
     return failResult(modelDownloads().resume(model_id, now_unix));
 }
 
@@ -4939,6 +4943,10 @@ int32_t nc_model_download_finish(NcEditor* editor, const char* model_id, int64_t
     if (model->sizeBytes <= 0 || model->version == "pending-artifact-validation") {
         return failNc(NC_ERROR_UNSUPPORTED,
                       "该模型尚未通过 FP16 产物与签名 manifest 验收");
+    }
+    std::string accessReason;
+    if (!appAccessAllowed(editor, now_unix, 1800, &accessReason)) {
+        return failNc(NC_ERROR_LOCKED, accessReason);
     }
     return failResult(modelDownloads().finishDownload(model_id, now_unix));
 }
@@ -6615,6 +6623,12 @@ int32_t nc_ai_feature_access(const NcEditor* editor, int32_t feature, int32_t lo
     AiFeatureType featureType;
     if (!aiFeatureFromInt(feature, featureType) || featureType == AiFeatureType::None) {
         return -1;
+    }
+    std::string appAccessReason;
+    if (!appAccessAllowed(editor, static_cast<std::int64_t>(std::time(nullptr)), 1800,
+                          &appAccessReason)) {
+        if (out_reason != nullptr) *out_reason = dupString(appAccessReason);
+        return 0;
     }
     const bool requiresNetwork = aiFeatureRequiresNetwork(featureType);
     // Pro 门控：抠像/补帧/超分/人声分离/深度图属 Pro（文档权益矩阵；
