@@ -99,6 +99,38 @@ final class ModelRuntimeFacade {
         action("nc_model_remove", ["model_id": modelId])
     }
 
+    func aiTaskBegin(feature: Int, targetId: Int64 = 0) -> NativeModelOperationResult {
+        action("nc_ai_task_begin", ["feature": feature, "target_id": targetId])
+    }
+
+    func aiTaskProgress(progress: Double, stageNote: String) -> NativeModelOperationResult {
+        action("nc_ai_task_progress", [
+            "progress": min(1.0, max(0.0, progress)), "stage_note": stageNote
+        ])
+    }
+
+    func aiTaskSucceed(resultPayload: String) -> NativeModelOperationResult {
+        action("nc_ai_task_succeed", ["result_payload": resultPayload])
+    }
+
+    func aiTaskFail(reason: String, retryable: Bool) -> NativeModelOperationResult {
+        action("nc_ai_task_fail", [
+            "reason": reason, "retryable": retryable ? 1 : 0
+        ])
+    }
+
+    func aiTaskCancel() -> NativeModelOperationResult {
+        action("nc_ai_task_cancel", [:])
+    }
+
+    func aiTaskReset() -> NativeModelOperationResult {
+        action("nc_ai_task_reset", [:])
+    }
+
+    func aiTaskStatus() -> NativeModelOperationResult {
+        action("nc_ai_task_status", [:])
+    }
+
     private func lifecycle(_ operation: String, modelId: String, nowUnix: Int64) -> NativeModelOperationResult {
         action(operation, ["model_id": modelId, "now_unix": nowUnix])
     }
