@@ -113,6 +113,10 @@ struct NcEditor {
     contract::CommandDispatcher* dispatcher = nullptr;
     /// 会员心跳状态机（文档第 8 部分五；平台层驱动）。
     HeartbeatState heartbeat;
+    /// 当前物理网络状态；默认 false。断网后必须重新完成一次有效服务端心跳。
+    bool networkAvailable = false;
+    /// 最近一次心跳是否得到完整、有效的服务端授权响应。
+    bool heartbeatAuthorized = false;
     /// AI 任务状态机（文档 Part 4 各 AI 功能的统一任务契约）。
     AiTaskRunner aiTask;
     /// AI 真实推理会话（深度图 / 人像抠像 / 语音识别；按需加载）。
@@ -155,6 +159,31 @@ struct NcEditor {
 };
 
 namespace {
+
+bool appAccessAllowed(const NcEditor* editor, std::int64_t nowUnix,
+                       std::int64_t maxHeartbeatAgeSeconds, std::string* outReason) {
+    auto deny = [&](const char* reason) {
+        if (outReason != nullptr) *outReason = reason;
+        return false;
+    };
+    if (editor == nullptr) return deny("应用访问状态不可用");
+    if (!editor->networkAvailable) return deny("网络未连接，NairoClip 暂不可使用");
+    if (editor->heartbeat.locked()) {
+        return deny(editor->heartbeat.lockReason().empty()
+                        ? "账号当前被服务端锁定"
+                        : editor->heartbeat.lockReason().c_str());
+    }
+    if (!editor->heartbeatAuthorized) {
+        return deny("尚未完成有效的服务端账号/会员校验");
+    }
+    const std::int64_t checkedAt = editor->heartbeat.lastCheckedUnix();
+    if (checkedAt <= 0 || nowUnix < checkedAt ||
+        nowUnix - checkedAt > maxHeartbeatAgeSeconds) {
+        return deny("会员状态校验已过期，请联网重新验证");
+    }
+    if (outReason != nullptr) outReason->clear();
+    return true;
+}
 
 char* dupString(const std::string& text) {
     char* out = new (std::nothrow) char[text.size() + 1];
@@ -8533,6 +8562,33 @@ int32_t nc_watermark_detect(const uint8_t* rgba, int32_t width, int32_t height,
 
 // ---- 会员心跳校验（文档第 8 部分「五、会员心跳校验具体流程」）----
 
+int32_t nc_app_access_set_network_state(NcEditor* editor, int32_t connected) {
+    if (editor == nullptr || (connected != 0 && connected != 1)) {
+        return failNc(NC_ERROR_INVALID_ARGUMENT, "editor 或网络状态参数非法");
+    }
+    editor->networkAvailable = connected != 0;
+    if (connected == 0) {
+        // 重新联网后必须重新核验服务端会员状态，不允许复用断网前的快照。
+        editor->heartbeatAuthorized = false;
+    }
+    return NC_OK;
+}
+
+int32_t nc_app_access_status(const NcEditor* editor, int64_t now_unix,
+                             int64_t max_heartbeat_age_seconds, int32_t* out_allowed,
+                             char** out_reason) {
+    if (editor == nullptr || out_allowed == nullptr || now_unix <= 0) {
+        return failNc(NC_ERROR_INVALID_ARGUMENT, "应用访问状态参数非法");
+    }
+    const std::int64_t maxAge =
+        max_heartbeat_age_seconds > 0 ? max_heartbeat_age_seconds : 1800;
+    std::string reason;
+    const bool allowed = appAccessAllowed(editor, now_unix, maxAge, &reason);
+    *out_allowed = allowed ? 1 : 0;
+    if (out_reason != nullptr) *out_reason = dupString(reason);
+    return NC_OK;
+}
+
 int32_t nc_heartbeat_handle(NcEditor* editor, int64_t server_time_unix, int32_t tier,
                             int32_t lifetime, int64_t expires_at_unix, int32_t active_devices,
                             int32_t device_limit, int32_t signature_valid, int32_t server_locked,
@@ -8557,6 +8613,8 @@ int32_t nc_heartbeat_handle(NcEditor* editor, int64_t server_time_unix, int32_t 
     const HeartbeatVerdict verdict = editor->heartbeat.handleResponse(
         response, HeartbeatConfig{}, editor->entitlement,
         static_cast<std::int64_t>(std::time(nullptr)), &outText);
+    editor->networkAvailable = true;
+    editor->heartbeatAuthorized = verdict == HeartbeatVerdict::Ok;
     if (out_verdict != nullptr) *out_verdict = static_cast<int32_t>(verdict);
     if (out_message != nullptr) *out_message = dupString(outText);
     return NC_OK;
@@ -8572,6 +8630,8 @@ int32_t nc_heartbeat_network_error(NcEditor* editor, char** out_message) {
     const HeartbeatVerdict verdict = editor->heartbeat.handleResponse(
         response, HeartbeatConfig{}, editor->entitlement,
         static_cast<std::int64_t>(std::time(nullptr)), &outText);
+    editor->networkAvailable = false;
+    editor->heartbeatAuthorized = false;
     if (out_message != nullptr) *out_message = dupString(outText);
     return static_cast<int32_t>(verdict);
 }
@@ -8601,6 +8661,9 @@ int32_t nc_heartbeat_periodic_due(const NcEditor* editor, int64_t now_unix,
 int32_t nc_heartbeat_clear_lock(NcEditor* editor) {
     if (editor == nullptr) {
         return failNc(NC_ERROR_INVALID_ARGUMENT, "editor 为空");
+    }
+    if (editor->heartbeat.locked()) {
+        return failNc(NC_ERROR_LOCKED, "必须重新完成有效的服务端心跳校验才能解除锁定");
     }
     editor->heartbeat.clearLock();
     return NC_OK;
