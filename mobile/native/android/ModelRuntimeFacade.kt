@@ -187,7 +187,11 @@ class ModelRuntimeFacade(
     fun remove(modelId: String): ModelOperationResult =
         parseResult(bridge.removeModel(modelId))
 
-    /** Unified Core AI task state; one active AI task per editor instance. */
+    /**
+     * Core task ledger only; this does not resolve models or create an inference session.
+     * Call only after artifact/version/hash validation, provider checks and a real session
+     * have succeeded. Never use task progress as a substitute for measured inference.
+     */
     fun aiTaskBegin(feature: Int, targetId: Long = 0L): ModelOperationResult =
         call("nc_ai_task_begin", JSONObject()
             .put("feature", feature)
