@@ -592,6 +592,9 @@ NC_TEST(Capi, EntitlementSetGetAndTrackGate) {
     NC_CHECK(editor != nullptr);
     // 默认 Free（fail-closed）
     NC_CHECK_EQ(nc_get_entitlement(editor), 0);
+    // 客户端旧 setter 不得直接授予 Pro；只能由服务端心跳更新。
+    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, 0), NC_ERROR_LOCKED);
+    NC_CHECK_EQ(nc_get_entitlement(editor), 0);
     // 免费：可添加到 4 条，第 5 条被拒（UI 置灰依据）
     NC_CHECK_EQ(nc_can_add_track(editor), 1);
     NC_CHECK(nc_add_track(editor, "T1", 0) != 0);
