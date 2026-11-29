@@ -3594,6 +3594,11 @@ private fun NativeToolBar(
             val groupRequester = remember { BringIntoViewRequester() }
             Column(
                 modifier = Modifier
+                    // Keep the selected category itself in view when its
+                    // second-level actions expand to the right. The expanded
+                    // actions remain in the same horizontal strip and can be
+                    // reached by swiping without pushing the category away.
+                    .bringIntoViewRequester(groupRequester)
                     .width(NativeEditorToolbarSpec.ITEM_WIDTH_DP.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(if (selected) Color(0xFF303235) else Color.Transparent)
@@ -3634,7 +3639,6 @@ private fun NativeToolBar(
             }
             if (expandedTool == tool) {
                 Row(
-                    modifier = Modifier.bringIntoViewRequester(groupRequester),
                     horizontalArrangement = Arrangement.spacedBy(
                         NativeEditorToolbarSpec.ROW_ITEM_SPACING_DP.dp
                     ),
@@ -3687,8 +3691,9 @@ private fun NativeToolBar(
                 }
                 LaunchedEffect(expandedTool, tool) {
                     if (expandedTool == tool) {
-                        // Reveal the expanded group at its leading edge. Groups
-                        // wider than the viewport remain horizontally scrollable.
+                        // Keep the category tab visible as the group opens.
+                        // The second-level actions continue to the right in this
+                        // same strip and remain reachable with horizontal swipes.
                         groupRequester.bringIntoView()
                     }
                 }
