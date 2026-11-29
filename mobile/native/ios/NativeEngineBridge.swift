@@ -642,11 +642,11 @@ final class NativeEngineBridge: NSObject {
         var o = ""
         for c in s.unicodeScalars {
             switch c {
-            case "\\": o += "\\\\"
+            case "\"": o += "\\\""
             case "\\": o += "\\\\"
             case "\n": o += "\\n"
-            case "\\": o += "\\\\"
-            case "\\": o += "\\\\"
+            case "\r": o += "\\r"
+            case "\t": o += "\\t"
             default:
                 if c.value < 0x20 {
                     o += String(format: "\\u%04x", c.value)
@@ -656,8 +656,7 @@ final class NativeEngineBridge: NSObject {
             }
         }
         return o
-    }
-}
+    }}
 
 // MARK: - 参数读取
 
