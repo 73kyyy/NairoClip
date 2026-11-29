@@ -366,7 +366,7 @@ final class NativeEngineBridge: NSObject {
             let found = nc_model_download_state(ed, modelId, &phase, &total, &downloaded, &message)
             defer { if let message { nc_free_string(message) } }
             if found < 0 { return errJSON("读取模型下载状态失败") }
-            return okJSON("{\\"found\\":\(found == 1 ? "true" : "false"),\\"phase\\":\(phase),\\"total_bytes\\":\(total),\\"downloaded_bytes\\":\(downloaded),\\"message\\":\\"\(esc(message.map { String(cString: $0) } ?? ""))\\"}")
+            return okJSON("{\"found\":\(found == 1 ? "true" : "false"),\"phase\":\(phase),\"total_bytes\":\(total),\"downloaded_bytes\":\(downloaded),\"message\":\"\(esc(message.map { String(cString: $0) } ?? ""))\"}")
         case "nc_model_resume_plan":
             var offset: Int64 = 0
             var counter = [UInt8](repeating: 0, count: 16)
@@ -377,7 +377,7 @@ final class NativeEngineBridge: NSObject {
             }
             if rc != NC_OK { return errJSON("读取模型断点续传坐标失败，错误码 \(rc)") }
             let counterHex = counter.map { String(format: "%02x", $0) }.joined()
-            return okJSON("{\\"offset_bytes\\":\(offset),\\"counter_hex\\":\\"\(counterHex)\\",\\"intra_block_skip\\":\(skip)}")
+            return okJSON("{\"offset_bytes\":\(offset),\"counter_hex\":\"\(counterHex)\",\"intra_block_skip\":\(skip)}")
         case "nc_model_storage_stats":
             var modelBytes: Int64 = 0
             var installed: Int32 = 0
@@ -393,7 +393,7 @@ final class NativeEngineBridge: NSObject {
             if rc != NC_OK { return errJSON("读取模型存储统计失败，错误码 \(rc)") }
             let usageText = usage.map { String(cString: $0) } ?? ""
             let modelText = models.map { String(cString: $0) } ?? ""
-            return okJSON("{\\"model_bytes\\":\(modelBytes),\\"installed_count\\":\(installed),\\"corrupt_count\\":\(corrupt),\\"usage_text\\":\\"\(esc(usageText))\\",\\"model_text\\":\\"\(esc(modelText))\\"}")
+            return okJSON("{\"model_bytes\":\(modelBytes),\"installed_count\":\(installed),\"corrupt_count\":\(corrupt),\"usage_text\":\"\(esc(usageText))\",\"model_text\":\"\(esc(modelText))\"}")
         case "nc_model_remove":
             let rc = nc_model_remove(ed, modelId)
             return rc == NC_OK ? okJSON("{}") : errJSON("删除模型记录失败，错误码 \(rc)")
