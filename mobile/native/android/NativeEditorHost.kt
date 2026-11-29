@@ -1,6 +1,7 @@
 package com.nairoclip.app
 
 import android.net.Uri
+import android.widget.Toast
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,9 +58,54 @@ fun NativeEditorHost(
     val state by controller.state.collectAsState()
     var isImportingImages by remember(projectName) { mutableStateOf(false) }
     var imagePanelMessage by remember(projectName) { mutableStateOf<String?>(null) }
+    var isImportingMedia by remember(projectName) { mutableStateOf(false) }
     val imageDirectory = remember(context) {
         File(context.filesDir, "nairoclip/assets/images").apply { mkdirs() }
     }
+    val mediaPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { selectedUris ->
+        if (selectedUris.isNotEmpty()) {
+            scope.launch {
+                isImportingMedia = true
+                var imported = 0
+                val failures = mutableListOf<String>()
+                selectedUris.forEach { uri ->
+                    var importedPath: String? = null
+                    val failure = runCatching {
+                        val copied = NativeMediaFileImporter.import(context, uri)
+                        importedPath = copied.absolutePath
+                        val result = withContext(Dispatchers.IO) {
+                            adapter.importMediaAsset(
+                                copied.displayName,
+                                copied.absolutePath,
+                                copied.mediaType,
+                                copied.durationUs
+                            )
+                        }
+                        if (!result.ok) {
+                            throw IllegalStateException(result.error ?: "引擎拒绝导入素材")
+                        }
+                    }.exceptionOrNull()
+                    if (failure == null) {
+                        imported++
+                    } else {
+                        importedPath?.let { path -> withContext(Dispatchers.IO) { File(path).delete() } }
+                        failures += (failure.message ?: failure.javaClass.simpleName)
+                    }
+                }
+                if (imported > 0) controller.refresh()
+                isImportingMedia = false
+                val message = when {
+                    failures.isEmpty() && imported > 0 -> "已导入 $imported 个媒体素材"
+                    imported > 0 -> "已导入 $imported 个；失败 ${failures.size} 个：${failures.first()}"
+                    else -> "媒体导入失败：${failures.firstOrNull() ?: "未选择可用文件"}"
+                }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     val imagePickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenMultipleDocuments()
     ) { selectedUris ->
@@ -667,6 +713,11 @@ fun NativeEditorHost(
         onOpenLegacy = onOpenLegacy,
         onQuickAction = { action ->
             when (action) {
+                NativeQuickAction.IMPORT_MEDIA -> {
+                    if (!isImportingMedia) {
+                        mediaPickerLauncher.launch(arrayOf("video/*", "audio/*", "image/*"))
+                    }
+                }
                 NativeQuickAction.ADD_MARKER -> controller.addMarker(state.playheadUs)
                 NativeQuickAction.PREVIEW_RENDER -> previewController.requestRenderFrame(state.playheadUs)
                 NativeQuickAction.STEP_PREVIOUS_TO_START -> seekTo(0L)
