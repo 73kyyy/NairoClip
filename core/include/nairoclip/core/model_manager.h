@@ -46,8 +46,13 @@ enum class ModelCapability {
     StemSeparation = 7,        ///< 人声分离（标准/高精度）
     Translation = 8,           ///< 字幕翻译
     Depth = 9,                 ///< 历史兼容：本产品目录不再提供
-    AudioDenoise = 10,         ///< DPDFNet 音频降噪
-    Ocr = 11,                  ///< PP-OCRv6 文本识别
+    AudioDenoise = 10,         ///< 音频降噪
+    Ocr = 11,                  ///< OCR 文字识别
+    VideoSuperResolution = 12, ///< 视频时序超分
+    ObjectSegmentation = 13,  ///< 视频对象分割/遮罩
+    PointTracking = 14,        ///< 多点目标跟踪
+    ObjectDetection = 15,      ///< 人体/通用目标检测
+    CameraTracking3D = 16,     ///< 3D 摄像机跟踪（COLMAP 工具链）
 };
 
 /// 能力名称（"matting_basic" / ...；序列化与 UI 用）。
