@@ -90,8 +90,7 @@ using namespace nairoclip::core;
 struct NcEditor {
     Project project;
     TimelineEditor* editor;  // 堆分配（依赖 project 引用，必须在 project 之后构造）
-    /// 会员权益快照（账号级状态；由平台层在服务端校验后经
-    /// nc_set_entitlement 更新；默认 Free = fail-closed）。
+    /// 会员权益快照（账号级状态；仅由有效服务端心跳更新；默认 Free）。
     Entitlement entitlement;
     /// 代理设置（平台层持久化；默认自动 + 1/2 分辨率）。
     ProxySettings proxySettings;
