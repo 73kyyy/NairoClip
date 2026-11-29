@@ -4718,7 +4718,11 @@ int32_t nc_model_info(const char* model_id, char** out_name, char** out_descript
     }
     const ModelInfo* info = findBuiltinModel(model_id);
     if (info == nullptr) {
-        return failNc(NC_ERROR_NOT_FOUND, "info 为空");
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (info->sizeBytes <= 0 || info->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型尚未通过 FP16 产物与签名 manifest 验收");
     }
     if (out_name != nullptr) *out_name = dupString(info->name);
     if (out_description != nullptr) *out_description = dupString(info->description);
@@ -4787,6 +4791,14 @@ int32_t nc_model_download_progress(NcEditor* editor, const char* model_id,
     if (model_id == nullptr) {
         return failNc(NC_ERROR_INVALID_ARGUMENT, "model_id 为空");
     }
+    const ModelInfo* model = findBuiltinModel(model_id);
+    if (model == nullptr) {
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (model->sizeBytes <= 0 || model->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型尚未通过 FP16 产物与签名 manifest 验收");
+    }
     return failResult(modelDownloads().markProgress(model_id, downloaded_bytes, now_unix));
 }
 
@@ -4796,6 +4808,14 @@ int32_t nc_model_download_pause(NcEditor* editor, const char* model_id, int64_t 
     }
     if (model_id == nullptr) {
         return failNc(NC_ERROR_INVALID_ARGUMENT, "model_id 为空");
+    }
+    const ModelInfo* model = findBuiltinModel(model_id);
+    if (model == nullptr) {
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (model->sizeBytes <= 0 || model->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型尚未通过 FP16 产物与签名 manifest 验收");
     }
     return failResult(modelDownloads().pause(model_id, now_unix));
 }
@@ -4807,6 +4827,14 @@ int32_t nc_model_download_resume(NcEditor* editor, const char* model_id, int64_t
     if (model_id == nullptr) {
         return failNc(NC_ERROR_INVALID_ARGUMENT, "model_id 为空");
     }
+    const ModelInfo* model = findBuiltinModel(model_id);
+    if (model == nullptr) {
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (model->sizeBytes <= 0 || model->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型尚未通过 FP16 产物与签名 manifest 验收");
+    }
     return failResult(modelDownloads().resume(model_id, now_unix));
 }
 
@@ -4817,6 +4845,14 @@ int32_t nc_model_download_cancel(NcEditor* editor, const char* model_id, int64_t
     if (model_id == nullptr) {
         return failNc(NC_ERROR_INVALID_ARGUMENT, "model_id 为空");
     }
+    const ModelInfo* model = findBuiltinModel(model_id);
+    if (model == nullptr) {
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (model->sizeBytes <= 0 || model->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型尚未通过 FP16 产物与签名 manifest 验收");
+    }
     return failResult(modelDownloads().cancel(model_id, now_unix));
 }
 
@@ -4826,6 +4862,14 @@ int32_t nc_model_download_finish(NcEditor* editor, const char* model_id, int64_t
     }
     if (model_id == nullptr) {
         return failNc(NC_ERROR_INVALID_ARGUMENT, "model_id 为空");
+    }
+    const ModelInfo* model = findBuiltinModel(model_id);
+    if (model == nullptr) {
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (model->sizeBytes <= 0 || model->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型尚未通过 FP16 产物与签名 manifest 验收");
     }
     return failResult(modelDownloads().finishDownload(model_id, now_unix));
 }
@@ -4838,6 +4882,14 @@ int32_t nc_model_download_fail(NcEditor* editor, const char* model_id, const cha
     if (model_id == nullptr) {
         return failNc(NC_ERROR_INVALID_ARGUMENT, "model_id 为空");
     }
+    const ModelInfo* model = findBuiltinModel(model_id);
+    if (model == nullptr) {
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (model->sizeBytes <= 0 || model->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型尚未通过 FP16 产物与签名 manifest 验收");
+    }
     const std::string text = reason != nullptr ? reason : "下载失败";
     return failResult(modelDownloads().fail(model_id, text, now_unix));
 }
@@ -4847,6 +4899,11 @@ int32_t nc_model_download_state(const NcEditor* editor, const char* model_id, in
                                 char** out_message) {
     if (editor == nullptr || model_id == nullptr) {
         return -1;
+    }
+    const ModelInfo* model = findBuiltinModel(model_id);
+    if (model == nullptr || model->sizeBytes <= 0 ||
+        model->version == "pending-artifact-validation") {
+        return 0;
     }
     const DownloadState* state = modelDownloads().find(model_id);
     if (state == nullptr) {
