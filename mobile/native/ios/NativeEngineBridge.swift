@@ -80,6 +80,57 @@ final class NativeEngineBridge: NSObject {
         """
     }
 
+    // MARK: - App-wide online access gate (native-only; never exposed to WebView)
+
+    func setAppNetworkConnected(_ connected: Bool) -> Int32 {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let ed = ensure() else { return NC_ERROR_INVALID_ARGUMENT }
+        return nc_app_access_set_network_state(ed, connected ? 1 : 0)
+    }
+
+    func appAccessStatus(nowUnix: Int64 = Int64(Date().timeIntervalSince1970),
+                         maxHeartbeatAgeSeconds: Int64 = 1800) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let ed = ensure() else { return errJSON("引擎未初始化") }
+        var allowed: Int32 = 0
+        var reason: UnsafeMutablePointer<CChar>?
+        let rc = nc_app_access_status(ed, nowUnix, maxHeartbeatAgeSeconds, &allowed, &reason)
+        defer { if let reason { nc_free_string(reason) } }
+        guard rc == NC_OK else { return errJSON("查询应用在线授权状态失败") }
+        let message = reason.map { String(cString: $0) } ?? ""
+        return okJSON("{\\"allowed\\":\\(allowed == 1 ? "true" : "false"),\\"reason\\":\\"\\(esc(message))\\"}")
+    }
+
+    /// 仅由原生 MembershipVerifier 在验证 HTTPS 响应签名后调用；不可从 WebView 调用。
+    func applyVerifiedHeartbeat(serverTimeUnix: Int64, tier: Int32, lifetime: Int32,
+                                expiresAtUnix: Int64, activeDevices: Int32, deviceLimit: Int32,
+                                signatureValid: Bool, serverLocked: Bool,
+                                message: String) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let ed = ensure() else { return errJSON("引擎未初始化") }
+        var verdict: Int32 = -1
+        var rawMessage: UnsafeMutablePointer<CChar>?
+        let rc = message.withCString { text in
+            nc_heartbeat_handle(ed, serverTimeUnix, tier, lifetime, expiresAtUnix,
+                                activeDevices, deviceLimit, signatureValid ? 1 : 0,
+                                serverLocked ? 1 : 0, text, &verdict, &rawMessage)
+        }
+        defer { if let rawMessage { nc_free_string(rawMessage) } }
+        guard rc == NC_OK else { return errJSON("处理服务端会员校验结果失败") }
+        let resultMessage = rawMessage.map { String(cString: $0) } ?? ""
+        return okJSON("{\\"verdict\\":\\(verdict),\\"message\\":\\"\\(esc(resultMessage))\\"}")
+    }
+
+    func markHeartbeatNetworkError() -> Int32 {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let ed = ensure() else { return NC_ERROR_INVALID_ARGUMENT }
+        return nc_heartbeat_network_error(ed, nil)
+    }
+
     // MARK: - Shared model runtime facade entry points
 
     func modelCatalogJSON() -> String {
