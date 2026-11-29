@@ -1,6 +1,8 @@
 package com.nairoclip.app
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.util.Base64
 import org.json.JSONObject
 import java.net.URL
@@ -105,6 +107,15 @@ internal class MembershipVerifier(
                 "pro" -> 1
                 else -> throw IllegalStateException("会员服务器返回未知会员等级")
             }
+            val connectivity = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val activeNetwork = connectivity.activeNetwork
+            val capabilities = activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
+            require(capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                "会员校验响应返回时网络已断开"
+            }
+            engine.appAccessSetNetworkState(true)
+
             val coreResponse = JSONObject()
                 .put("signature_valid", 1)
                 .put("server_locked", if (claims.optBoolean("server_locked", false)) 1 else 0)
