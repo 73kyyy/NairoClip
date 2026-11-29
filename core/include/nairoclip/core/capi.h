@@ -2191,6 +2191,21 @@ int32_t nc_watermark_detect(const uint8_t* rgba, int32_t width, int32_t height,
                             uint32_t* out_account_hash, int32_t* out_export_sequence,
                             double* out_agreement, char** out_note);
 
+// ---- 应用级在线访问门禁（覆盖所有页面与功能）----
+
+/// 平台层网络监听器更新当前网络状态（0=断网，1=已连接）。
+/// 断网后会清除当前有效心跳授权；恢复网络必须重新完成服务端校验。
+int32_t nc_app_access_set_network_state(NcEditor* editor, int32_t connected);
+
+/// 查询应用是否允许进入/继续正常使用状态。
+/// - now_unix：平台当前 Unix 时间；max_heartbeat_age_seconds <= 0 使用 1800 秒。
+/// - out_allowed：1=网络在线且服务端授权心跳有效；0=必须锁定软件。
+/// - out_reason：拒绝原因（可空，需 nc_free_string）。
+/// 新建 Editor 默认拒绝访问；本接口只提供统一状态，平台 UI 必须据此锁定全软件。
+int32_t nc_app_access_status(const NcEditor* editor, int64_t now_unix,
+                             int64_t max_heartbeat_age_seconds, int32_t* out_allowed,
+                             char** out_reason);
+
 // ---- 会员心跳校验（文档第 8 部分「五、会员心跳校验具体流程」）----
 
 /// 心跳处理：把服务端校验结果映射为本地权益状态与分级提示。
