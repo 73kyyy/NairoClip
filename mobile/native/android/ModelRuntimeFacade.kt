@@ -185,6 +185,34 @@ class ModelRuntimeFacade(
     fun remove(modelId: String): ModelOperationResult =
         call("nc_model_remove", JSONObject().put("model_id", modelId))
 
+    /** Unified Core AI task state; one active AI task per editor instance. */
+    fun aiTaskBegin(feature: Int, targetId: Long = 0L): ModelOperationResult =
+        call("nc_ai_task_begin", JSONObject()
+            .put("feature", feature)
+            .put("target_id", targetId))
+
+    fun aiTaskProgress(progress: Double, stageNote: String): ModelOperationResult =
+        call("nc_ai_task_progress", JSONObject()
+            .put("progress", progress.coerceIn(0.0, 1.0))
+            .put("stage_note", stageNote))
+
+    fun aiTaskSucceed(resultPayload: String): ModelOperationResult =
+        call("nc_ai_task_succeed", JSONObject().put("result_payload", resultPayload))
+
+    fun aiTaskFail(reason: String, retryable: Boolean): ModelOperationResult =
+        call("nc_ai_task_fail", JSONObject()
+            .put("reason", reason)
+            .put("retryable", if (retryable) 1 else 0))
+
+    fun aiTaskCancel(): ModelOperationResult =
+        call("nc_ai_task_cancel", JSONObject())
+
+    fun aiTaskReset(): ModelOperationResult =
+        call("nc_ai_task_reset", JSONObject())
+
+    fun aiTaskStatus(): ModelOperationResult =
+        call("nc_ai_task_status", JSONObject())
+
     private fun lifecycle(
         operation: String,
         modelId: String,
