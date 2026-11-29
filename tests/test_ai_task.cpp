@@ -67,6 +67,14 @@ NC_TEST(AiTask, FeatureParse) {
     NC_CHECK(aiFeatureFromInt(16, feature) && feature == AiFeatureType::VideoSuperResolution);
     NC_CHECK(!aiFeatureFromInt(17, feature));
     NC_CHECK(!aiFeatureFromInt(-1, feature));
+    NC_CHECK(aiFeatureFromString("audio_denoise", feature) && feature == AiFeatureType::AudioDenoise);
+    NC_CHECK(aiFeatureFromString("ocr", feature) && feature == AiFeatureType::Ocr);
+    NC_CHECK(aiFeatureFromString("object_segmentation", feature) &&
+             feature == AiFeatureType::ObjectSegmentation);
+    NC_CHECK(aiFeatureFromString("point_tracking", feature) && feature == AiFeatureType::PointTracking);
+    NC_CHECK(aiFeatureFromString("object_detection", feature) && feature == AiFeatureType::ObjectDetection);
+    NC_CHECK(aiFeatureFromString("video_super_resolution", feature) &&
+             feature == AiFeatureType::VideoSuperResolution);
 }
 
 NC_TEST(AiTask, CandidateModelMappingIsExplicitAndFailClosed) {
