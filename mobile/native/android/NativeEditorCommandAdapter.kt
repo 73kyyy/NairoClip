@@ -273,7 +273,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         }
     }
 
-    fun importMediaAsset(
+    internal fun importMediaAsset(
         name: String,
         absolutePath: String,
         mediaType: NativeImportedMediaType,
