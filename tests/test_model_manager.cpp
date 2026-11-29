@@ -491,18 +491,18 @@ NC_TEST(ModelManager, StoreUpsertAndRemove) {
 NC_TEST(ModelManager, StoreStatusOfIncludesVersionUpdate) {
     ModelStore store;
     ModelRecord record;
-    record.modelId = "whisper_zh";
-    record.version = "1.0.0";  // 低于清单版本 2.0.0
+    record.modelId = "real_esrgan_x4plus_fp16";
+    record.version = "1.0.0";  // 低于当前目录候选版本（pending，不可下载）
     record.sizeBytes = 100;
     record.status = ModelStatus::Installed;
     store.upsert(record);
 
-    NC_CHECK(store.statusOf("whisper_zh") == ModelStatus::UpdateAvailable);
+    NC_CHECK(store.statusOf("real_esrgan_x4plus_fp16") == ModelStatus::UpdateAvailable);
     NC_CHECK(store.statusOf("ghost") == ModelStatus::NotDownloaded);
 
-    // 版本一致 → Installed
-    store.find("whisper_zh")->version = "2.0.0";
-    NC_CHECK(store.statusOf("whisper_zh") == ModelStatus::Installed);
+    // 当前目录版本一致 → Installed；pending 仍不意味着产物可用。
+    store.find("real_esrgan_x4plus_fp16")->version = findBuiltinModel("real_esrgan_x4plus_fp16")->version;
+    NC_CHECK(store.statusOf("real_esrgan_x4plus_fp16") == ModelStatus::Installed);
 }
 
 NC_TEST(ModelManager, StoreCorruptNotCountedInBytes) {
@@ -774,10 +774,10 @@ NC_TEST(DeviceTier, DownloadRequestAssembly) {
     NC_CHECK(params.quantization == QuantizationLevel::Fp16);
     NC_CHECK(params.summary().find("matting_basic") != std::string::npos);
     NC_CHECK(params.summary().find("fp16") != std::string::npos);
-    // 桌面：FP32
+    // 三端统一交付精度：桌面也使用 FP16
     DeviceProfile desktop;
     desktop.platform = DevicePlatform::Desktop;
     const auto desktopParams = buildModelDownloadRequest("esrgan", desktop);
-    NC_CHECK(desktopParams.quantization == QuantizationLevel::Fp32);
+    NC_CHECK(desktopParams.quantization == QuantizationLevel::Fp16);
     NC_CHECK_EQ(desktopParams.tier, DeviceTier::High);
 }
