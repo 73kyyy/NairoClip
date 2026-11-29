@@ -90,9 +90,6 @@ class NativeAuthBridge(
     fun logout() {
         AuthSessionStore.clear(activity.applicationContext)
         onSessionChanged?.invoke()
-        activity.runOnUiThread {
-            webView.evaluateJavascript("window.NC_AUTH_DONE && window.NC_AUTH_DONE('logout', {ok:false,error:'已退出登录'})", null)
-        }
     }
 
     @JavascriptInterface
