@@ -130,9 +130,9 @@ std::vector<ModelInfo> makeCatalog() {
                ModelCapability::VideoSuperResolution);
     addPending("practical_rife_426_fp16", "Practical-RIFE 4.26", "视频补帧；计划 APK 内置；FP16 ONNX 待验收",
                ModelCapability::FrameInterpolation);
-    addPending("x_asr_zh_en_fp16", "X-ASR zh-en", "中文、英文及中英混合自动字幕；安装后下载；FP16 待验收",
+    addPending("whisper_small_multilingual_fp16", "Whisper Small Multilingual", "中文、英文及中英混合自动字幕；安装后下载；FP16 待验收",
                ModelCapability::SpeechToText);
-    addPending("bs_roformer_124_fp16", "BS-RoFormer 124 Bands", "高质量人声/伴奏分离；安装后下载；FP16/体积待验收",
+    addPending("mini_bs_roformer_v2_5_fp16", "Mini-BS-RoFormer V2.5", "高质量人声/伴奏分离；安装后下载；BF16→FP16转换与体积待验收",
                ModelCapability::StemSeparation);
     addPending("gtcrn_fp16", "GTCRN", "音频降噪；计划 APK 内置；FP16 ONNX 待验收",
                ModelCapability::AudioDenoise);
@@ -144,7 +144,7 @@ std::vector<ModelInfo> makeCatalog() {
                ModelCapability::ObjectSegmentation);
     addPending("tapnextpp_512_fp16", "TAPNext++ 512", "高分辨率点跟踪；安装后下载；FP16 待验收",
                ModelCapability::PointTracking);
-    addPending("rf_detr_large_fp16", "RF-DETR Large", "人体/通用目标检测；安装后下载；FP16 权重与许可待验收",
+    addPending("rf_detr_nano_fp16", "RF-DETR Nano", "轻量级人体/通用目标检测；安装后下载；FP16 权重与端侧性能待验收",
                ModelCapability::ObjectDetection);
 
     return catalog;
