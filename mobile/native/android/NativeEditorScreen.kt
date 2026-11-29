@@ -14,6 +14,9 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.rememberBringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -3576,17 +3579,23 @@ private fun NativeToolBar(
             .height(NativeEditorLayoutSpec.BOTTOM_TOOLBAR_HEIGHT_DP.dp)
             .background(NcColors.topBar)
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
+            .padding(
+                horizontal = NativeEditorToolbarSpec.ROW_HORIZONTAL_PADDING_DP.dp,
+                vertical = 8.dp
+            ),
+        horizontalArrangement = Arrangement.spacedBy(
+            NativeEditorToolbarSpec.ROW_ITEM_SPACING_DP.dp
+        ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         tools.forEach { category ->
             val tool = category.name
             val subTools = category.subTools
             val selected = activeTool == tool
+            val groupRequester = rememberBringIntoViewRequester()
             Column(
                 modifier = Modifier
-                    .width(54.dp)
+                    .width(NativeEditorToolbarSpec.ITEM_WIDTH_DP.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(if (selected) Color(0xFF303235) else Color.Transparent)
                     .selectable(
@@ -3594,57 +3603,94 @@ private fun NativeToolBar(
                         role = Role.Tab,
                         onClick = { onToolSelected(tool) }
                     )
-                    .padding(vertical = 7.dp),
+                    .padding(vertical = NativeEditorToolbarSpec.ITEM_VERTICAL_PADDING_DP.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Image(
-                    painter = painterResource(nativeEditorToolbarIcon(category.iconId)),
-                    contentDescription = tool,
-                    modifier = Modifier.size(22.dp),
-                    colorFilter = ColorFilter.tint(if (selected) NcColors.text else NcColors.secondary)
+                verticalArrangement = Arrangement.spacedBy(
+                    NativeEditorToolbarSpec.ICON_LABEL_SPACING_DP.dp
                 )
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(NativeEditorToolbarSpec.ICON_SIZE_DP.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, NcColors.line, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(nativeEditorToolbarIcon(category.iconId)),
+                        contentDescription = tool,
+                        modifier = Modifier.size(16.dp),
+                        colorFilter = ColorFilter.tint(
+                            if (selected) NcColors.text else NcColors.secondary
+                        )
+                    )
+                }
                 Text(
                     tool,
                     color = if (selected) NcColors.text else NcColors.secondary,
-                    fontSize = 9.sp,
-                    textAlign = TextAlign.Center
+                    fontSize = NativeEditorToolbarSpec.LABEL_FONT_SP.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2
                 )
             }
             if (expandedTool == tool) {
-                subTools.forEach { subTool ->
-                    val subSelected = activeTool == tool && activeSubTool == subTool
-                    Column(
-                        modifier = Modifier
-                            .width(54.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (subSelected) Color(0xFF303235) else Color.Transparent)
-                            .selectable(
-                                selected = subSelected,
-                                role = Role.Tab,
-                                onClick = { onSubToolSelected(tool, subTool) }
-                            )
-                            .padding(vertical = 7.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Box(
+                Row(
+                    modifier = Modifier.bringIntoViewRequester(groupRequester),
+                    horizontalArrangement = Arrangement.spacedBy(
+                        NativeEditorToolbarSpec.ROW_ITEM_SPACING_DP.dp
+                    ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    subTools.forEach { subTool ->
+                        val subSelected = activeTool == tool && activeSubTool == subTool
+                        Column(
                             modifier = Modifier
-                                .size(25.dp)
-                                .clip(CircleShape)
-                                // Selection is indicated by a restrained fill, not a bright white ring.
-                                .border(1.dp, NcColors.line, CircleShape),
-                            contentAlignment = Alignment.Center
+                                .width(NativeEditorToolbarSpec.ITEM_WIDTH_DP.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (subSelected) Color(0xFF303235) else Color.Transparent
+                                )
+                                .selectable(
+                                    selected = subSelected,
+                                    role = Role.Tab,
+                                    onClick = { onSubToolSelected(tool, subTool) }
+                                )
+                                .padding(
+                                    vertical = NativeEditorToolbarSpec.ITEM_VERTICAL_PADDING_DP.dp
+                                ),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(
+                                NativeEditorToolbarSpec.ICON_LABEL_SPACING_DP.dp
+                            )
                         ) {
-                            Text(subTool.take(1), color = NcColors.text, fontSize = 11.sp)
+                            Box(
+                                modifier = Modifier
+                                    .size(NativeEditorToolbarSpec.ICON_SIZE_DP.dp)
+                                    .clip(CircleShape)
+                                    .border(1.dp, NcColors.line, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    subTool.take(1),
+                                    color = NcColors.text,
+                                    fontSize = 10.sp
+                                )
+                            }
+                            Text(
+                                subTool,
+                                color = if (subSelected) NcColors.text else NcColors.secondary,
+                                fontSize = NativeEditorToolbarSpec.LABEL_FONT_SP.sp,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2
+                            )
                         }
-                        Text(
-                            subTool,
-                            color = if (subSelected) NcColors.text else NcColors.secondary,
-                            fontSize = 9.sp,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1
-                        )
+                    }
+                }
+                LaunchedEffect(expandedTool, tool) {
+                    if (expandedTool == tool) {
+                        // Reveal the expanded group at its leading edge. Groups
+                        // wider than the viewport remain horizontally scrollable.
+                        groupRequester.bringIntoView()
                     }
                 }
             }
