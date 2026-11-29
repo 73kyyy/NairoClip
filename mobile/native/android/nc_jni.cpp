@@ -3254,6 +3254,7 @@ Java_com_nairoclip_app_NativeEngineBridge_nativePreviewGetCacheBudget(JNIEnv*, j
 }  // extern "C"
 
 
+extern "C" {
 /* 应用级在线访问门禁：使用 typed JNI 入口，刻意不放入 WebView 可调用的
    nativeCall(fn, args) 字符串分发白名单，防止页面脚本伪造服务端会员响应。 */
 JNIEXPORT jint JNICALL
@@ -3278,8 +3279,8 @@ Java_com_nairoclip_app_NativeEngineBridge_nativeAppAccessStatus(
         if (reason) nc_free_string(reason);
         return ToJStr(env, Err("查询应用在线授权状态失败"));
     }
-    std::string json = "{\\"allowed\\":" + std::string(allowed == 1 ? "true" : "false");
-    json += ",\\"reason\\":\\"" + JEsc(reason ? reason : "") + "\\"}";
+    std::string json = "{\"allowed\":" + std::string(allowed == 1 ? "true" : "false");
+    json += ",\"reason\":\"" + JEsc(reason ? reason : "") + "\"}";
     if (reason) nc_free_string(reason);
     return ToJStr(env, Ok(json));
 }
@@ -3310,8 +3311,8 @@ Java_com_nairoclip_app_NativeEngineBridge_nativeHeartbeatHandle(
         if (message) nc_free_string(message);
         return ToJStr(env, Err("处理服务端会员校验结果失败"));
     }
-    std::string json = "{\\"verdict\\":" + std::to_string(verdict);
-    json += ",\\"message\\":\\"" + JEsc(message ? message : "") + "\\"}";
+    std::string json = "{\"verdict\":" + std::to_string(verdict);
+    json += ",\"message\":\"" + JEsc(message ? message : "") + "\"}";
     if (message) nc_free_string(message);
     return ToJStr(env, Ok(json));
 }
@@ -3325,3 +3326,5 @@ Java_com_nairoclip_app_NativeEngineBridge_nativeHeartbeatNetworkError(
     return nc_heartbeat_network_error(ed, nullptr);
 }
 
+
+}  // extern "C"
