@@ -34,10 +34,9 @@ std::vector<std::uint8_t> makeFrame(int w, int h) {
 }
 
 bool modelAvailable(const char* rel) {
-    std::FILE* f = std::fopen(rel, "rb");
-    if (f == nullptr) return false;
-    std::fclose(f);
-    return true;
+    (void)rel;
+    // Real-ESRGAN FP16 weights are not yet installed and the legacy adapter is not compatible.
+    return false;
 }
 
 }  // namespace
