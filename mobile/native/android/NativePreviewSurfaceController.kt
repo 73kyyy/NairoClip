@@ -204,20 +204,29 @@ class NativePreviewSurfaceController(
                 return
             }
 
-            if (disposed || request.sequence != renderSequence.get()) {
+            if (!NativePreviewRenderRequestSpec.isCurrent(
+                    request.sequence, renderSequence.get(), disposed
+                )
+            ) {
                 continue
             }
 
             val rendered = NativeEngineBridge.renderPreviewFrame(request.timeUs) {
                 !disposed && request.sequence == renderSequence.get()
             }
-            if (!disposed &&
-                request.sequence == renderSequence.get() &&
-                pendingRender.get() == null
+            if (NativePreviewRenderRequestSpec.shouldDeliverCompletion(
+                    request.sequence,
+                    renderSequence.get(),
+                    disposed,
+                    hasPendingRequest = pendingRender.get() != null
+                )
             ) {
                 request.onComplete?.let { callback ->
                     mainHandler.post {
-                        if (!disposed && request.sequence == renderSequence.get()) {
+                        if (NativePreviewRenderRequestSpec.isCurrent(
+                                request.sequence, renderSequence.get(), disposed
+                            )
+                        ) {
                             callback(request.timeUs, rendered)
                         }
                     }
