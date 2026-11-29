@@ -809,7 +809,7 @@ uint64_t nc_detach_audio(NcEditor* editor, int32_t video_track_index, uint64_t v
 //   ④ 关闭提示 → nc_ai_task_reset。
 
 /// 查询 AI 功能可用性（登录态门控；文档 Part 6 第 41.3 节"点击图标时检测"）。
-/// - feature：功能类型（0..10；见 core::AiFeatureType）；
+/// - feature：功能类型（0..16；见 core::AiFeatureType；0..10 原值保持兼容）；
 /// - logged_in：平台层传入的登录态（0/1）；
 /// - out_requires_network：出参（可空）该功能是否需联网/登录；
 /// - out_requires_pro：出参（可空）该功能是否需 Pro（未登录时仍返回网络要求）；
