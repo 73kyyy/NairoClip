@@ -3594,13 +3594,19 @@ int32_t nc_get_master_gain(const NcEditor* editor, double* out_gain_db) {
 
 int32_t nc_set_entitlement(NcEditor* editor, int32_t tier, int32_t lifetime,
                            int64_t expires_at_unix) {
+    (void)lifetime;
+    (void)expires_at_unix;
     if (editor == nullptr || (tier != 0 && tier != 1)) {
-        return failNc(NC_ERROR_INVALID_ARGUMENT, "editor 为空");
+        return failNc(NC_ERROR_INVALID_ARGUMENT, "editor 或会员等级参数非法");
     }
-    editor->entitlement.tier =
-        tier == 1 ? MembershipTier::Pro : MembershipTier::Free;
-    editor->entitlement.lifetime = lifetime != 0;
-    editor->entitlement.expiresAtUnix = expires_at_unix < 0 ? 0 : expires_at_unix;
+    if (tier == 1) {
+        return failNc(NC_ERROR_LOCKED, "Pro 权益只能由有效的服务端会员心跳响应授予");
+    }
+    // 旧接口仅保留安全降级能力；Free/Pro 的权威状态只能由 nc_heartbeat_handle 更新。
+    editor->entitlement.tier = MembershipTier::Free;
+    editor->entitlement.lifetime = false;
+    editor->entitlement.expiresAtUnix = 0;
+    editor->heartbeatAuthorized = false;
     return NC_OK;
 }
 
