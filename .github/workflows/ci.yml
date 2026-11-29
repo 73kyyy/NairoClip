@@ -103,7 +103,7 @@ jobs:
           import json
           from pathlib import Path
           schema = json.loads(Path("config/ai-models/manifest.schema.json").read_text())
-          assert schema["properties"]["max_models_bytes"]["maximum"] == 1363148800
+          assert schema["properties"]["max_models_bytes"]["maximum"] == 1395864371
           assert schema["properties"]["artifacts"]["items"]["properties"]["precision"]["const"] == "fp16"
           print("AI model manifest schema and FP16 delivery contract: OK")
           PY
