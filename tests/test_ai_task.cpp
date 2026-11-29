@@ -9,6 +9,7 @@
 #include "test_framework.h"
 #include "nairoclip/core/ai_task.h"
 #include "nairoclip/core/capi.h"
+#include "nairoclip/core/model_manager.h"
 
 #include <string>
 
@@ -95,6 +96,37 @@ NC_TEST(AiTask, CandidateModelMappingIsExplicitAndFailClosed) {
         modelIds.emplace_back("stale-value");
         NC_CHECK(!aiFeatureCandidateModelIds(feature, modelIds));
         NC_CHECK(modelIds.empty());
+    }
+}
+
+NC_TEST(AiTask, CandidateMappingsResolveToPendingCatalogEntries) {
+    struct Mapping {
+        AiFeatureType feature;
+        ModelCapability capability;
+    };
+    const Mapping mappings[] = {
+        {AiFeatureType::FrameInterpolation, ModelCapability::FrameInterpolation},
+        {AiFeatureType::SuperResolution, ModelCapability::SuperResolution},
+        {AiFeatureType::StemSeparation, ModelCapability::StemSeparation},
+        {AiFeatureType::DepthMap, ModelCapability::Depth},
+        {AiFeatureType::SpeechToSubtitle, ModelCapability::SpeechToText},
+    };
+
+    for (const Mapping& mapping : mappings) {
+        std::vector<std::string> modelIds;
+        NC_CHECK(aiFeatureCandidateModelIds(mapping.feature, modelIds));
+        NC_CHECK_EQ(modelIds.size(), std::size_t(1));
+        if (modelIds.size() != 1) continue;
+
+        const ModelInfo* model = findBuiltinModel(modelIds.front());
+        NC_CHECK(model != nullptr);
+        if (model == nullptr) continue;
+        NC_CHECK_EQ(static_cast<int>(model->capability),
+                    static_cast<int>(mapping.capability));
+        // A candidate binding must not accidentally bypass the pending-artifact gate.
+        NC_CHECK_EQ(model->sizeBytes, std::int64_t(0));
+        NC_CHECK_EQ(model->version, std::string("pending-artifact-validation"));
+        NC_CHECK(!model->sizeExact);
     }
 }
 
