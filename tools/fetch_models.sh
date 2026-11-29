@@ -58,7 +58,9 @@ while IFS= read -r item; do
   if [[ -f "$dest" ]]; then
     actual_size="$(bytes "$dest")"
     actual_sha="$(sha256_file "$dest")"
-    if [[ "$actual_size" == "$expected_size" && "${actual_sha,,}" == "${expected_sha,,}" ]]; then
+    actual_sha_lower="$(printf '%s' "$actual_sha" | tr 'A-F' 'a-f')"
+    expected_sha_lower="$(printf '%s' "$expected_sha" | tr 'A-F' 'a-f')"
+    if [[ "$actual_size" == "$expected_size" && "$actual_sha_lower" == "$expected_sha_lower" ]]; then
       total=$((total + expected_size)); count=$((count + 1)); continue
     fi
     rm -f "$dest"
@@ -73,7 +75,9 @@ while IFS= read -r item; do
   actual_size="$(bytes "$tmp")"
   [[ "$actual_size" == "$expected_size" ]] || { rm -f "$tmp"; die "文件大小不匹配：$model_id/$rel"; }
   actual_sha="$(sha256_file "$tmp")"
-  [[ "${actual_sha,,}" == "${expected_sha,,}" ]] || { rm -f "$tmp"; die "SHA-256 不匹配：$model_id/$rel"; }
+  actual_sha_lower="$(printf '%s' "$actual_sha" | tr 'A-F' 'a-f')"
+  expected_sha_lower="$(printf '%s' "$expected_sha" | tr 'A-F' 'a-f')"
+  [[ "$actual_sha_lower" == "$expected_sha_lower" ]] || { rm -f "$tmp"; die "SHA-256 不匹配：$model_id/$rel"; }
 
   mv "$tmp" "$dest"
   total=$((total + expected_size))
