@@ -57,6 +57,23 @@
 当前实现状态（2026-11-29）：Core 已增加 fail-closed `nc_app_access_status` / `nc_app_access_set_network_state`，新 Editor 默认拒绝；断网会撤销心跳授权，重新联网必须再次通过服务端心跳；会员/心跳锁定只能由新的有效服务端响应解除。`nc_ai_task_begin`、模型访问/下载/安装、命令入口和导出入口已增加 Core 门禁。Android 已增加 typed JNI（不向 WebView 暴露会员回填入口）、网络状态监听、全屏锁定遮罩，并在 WebView 引擎桥拦截命令、模型、预览、工程列表等操作；iOS Swift Facade 已增加 native-only 门禁方法，但尚无 iOS App Shell 接入。
 
 **尚未完成、不可宣称已验收**：`AUTH_BACKEND` 目前只是构建配置；现有 `auth.js` 仍在客户端生成本地 UID，Android 微信/QQ 桥只完成第三方身份回调，没有把身份凭据交换成 NairoClip 服务端会话；仓库未发现可确认的会员心跳 endpoint、响应签名协议/公钥和服务端实现。因此 Android 目前会在网络在线但尚无有效服务端心跳时继续锁定，这是预期 fail-closed 行为，不会假装免费/Pro 验证成功。下一步必须落实服务端会话交换、心跳 API、响应签名验证和原生 MembershipVerifier，再接通 Android 解锁；iOS 需复用同一协议。
+
+## 2.2 服务端会员心跳协议（待后端实现；以下为拟定契约，非现有 endpoint）
+
+**拟定请求**：`POST {AUTH_BACKEND}/v1/app/access/heartbeat`，HTTPS only。
+
+请求 JSON 至少包含：`nonce`（客户端随机 128-bit、单次使用）、`device_id`（安装时随机生成的应用内匿名 ID）、`platform`（android/ios）、`app_version`、`client_time_unix`。登录用户另带服务端会话 `Authorization: Bearer <session_token>`。匿名用户可由服务端发放 Guest/Free 会话，不能由客户端自行声明 Free/Pro。
+
+**拟定响应**：服务端返回 compact JWS（RS256），客户端只接受预置公钥验签成功且 `iss`、`aud`、`iat`、`exp`、`nonce` 均通过校验的 token。签名覆盖的 payload 至少包含：`sub`（账号/guest subject）、`tier`（free/pro）、`lifetime`、`expires_at_unix`、`server_time_unix`、`active_devices`、`device_limit`、`server_locked`、`message`、`nonce`。客户端不能读取一个普通 JSON 的 `signature_valid=true` 就信任权益；只有原生 MembershipVerifier 实际验签成功后，才可把 `signature_valid=1` 传给 Core。
+
+**校验规则**：响应 nonce 必须与请求一致；JWS `exp` 不得超过 30 分钟；系统时间偏差、设备上限、签名、服务端锁定都必须检查；Free 用户正常返回 `tier=free`，不要求购买会员；Pro 用户必须由服务端返回有效 Pro 权益。会员到期、账号注销、服务端封禁或状态不明确时不得发放 Pro。网络请求失败/超时、签名失败、nonce 不匹配一律 fail-closed。
+
+**恢复/周期**：应用启动、从后台恢复、网络恢复、登录/退出账号、Pro 功能启动前进行心跳；在线期间最长每 30 分钟刷新一次。系统网络回调确认断网时立即撤销本地授权，不等 30 分钟超时。心跳失效后所有页面及 C ABI 入口保持锁定，直到新响应验签成功。
+
+**安全与隐私**：设备 ID 仅用于设备计数/风控，不使用广告 ID；服务端不需要、也不得因会员心跳接收视频/音频/图片素材。所有剪辑与本地模型推理仍在设备上执行。OAuth authorization code/token 必须由服务端完成交换和校验，不得把客户端生成的 UID 当成登录凭证。
+
+**当前阻塞**：仓库尚无上述服务端 endpoint、RSA 公钥配置、JWS 验签器或服务端会话交换实现。`AUTH_BACKEND` 只是基础 URL 配置；现有本地 UID 不能满足会员授权。该协议需要与后端服务一起落地后，Android 锁定层才能在有效 Free/Pro 心跳后解锁。
+
 ## 3. Core 单一事实来源
 
 Core 负责能力 ID、模型版本、模型状态、设备能力、任务状态、错误码与交互状态。平台层不得复制设备分档或模型选择规则。
