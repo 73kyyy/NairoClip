@@ -1097,6 +1097,7 @@ NC_TEST(Capi, ModelDownloadRejectsUnverifiedArtifacts) {
 
 NC_TEST(Capi, ModelAccessGating) {
     NcEditor* editor = nc_editor_create();
+    NC_CHECK_EQ(nc_model_access_allowed(editor, "whisper_small_multilingual_fp16"), 0);
     authorizeForTest(editor);
     // Frame interpolation remains Pro-gated; the current Whisper model is a basic capability.
     NC_CHECK_EQ(nc_model_access_allowed(editor, "practical_rife_426_fp16"), 0);
