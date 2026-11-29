@@ -70,9 +70,9 @@ class NativePreviewSurfaceController(
                     // ANativeWindow/EGL target attached and eligible for stale draws.
                     if (attached) NativeEngineBridge.detachSurface()
                     attached = false
-                    return@onSurfaceSizeChanged
+                } else {
+                    attachCurrentSurface()
                 }
-                attachCurrentSurface()
             }
         }
         previewView.onSurfaceDestroyed = {
