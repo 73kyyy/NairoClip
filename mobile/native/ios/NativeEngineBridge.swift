@@ -79,7 +79,7 @@ final class NativeEngineBridge: NSObject {
     func modelCatalogJSON() -> String {
         lock.lock()
         defer { lock.unlock() }
-        guard let ed = ensure() else { return "{\\"models\\":[]}" }
+        guard let ed = ensure() else { return "{\"models\":[]}" }
         return modelsJSON(ed)
     }
 
@@ -588,12 +588,12 @@ extension NativeEngineBridge {
         var count: Int32 = 0
         var ids: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
         let first = nc_model_catalog(&ids, 0, &count)
-        if first != NC_OK || count <= 0 { return "{\\"models\\":[]}" }
+        if first != NC_OK || count <= 0 { return "{\"models\":[]}" }
         var actual: Int32 = 0
         let rc = nc_model_catalog(&ids, count, &actual)
         guard rc == NC_OK, let values = ids else {
             if let ids { nc_free_string_array(ids, actual) }
-            return "{\\"models\\":[]}"
+            return "{\"models\":[]}"
         }
         defer { nc_free_string_array(values, actual) }
 
@@ -631,7 +631,7 @@ extension NativeEngineBridge {
         }
         guard let data = try? JSONSerialization.data(withJSONObject: ["models": models]),
               let json = String(data: data, encoding: .utf8) else {
-            return "{\\"models\\":[]}"
+            return "{\"models\":[]}"
         }
         return json
     }
@@ -657,9 +657,9 @@ extension NativeEngineBridge {
             }
         }
         defer { if let message { nc_free_string(message) } }
-        if rc != NC_OK { return errJSON("模型安装校验失败，错误码 \\(rc)") }
+        if rc != NC_OK { return errJSON("模型安装校验失败，错误码 \(rc)") }
         let note = message.map { String(cString: $0) } ?? ""
-        return okJSON("{\\"installed\\":\\(installed),\\"message\\":\\"\\(esc(note))\\"}")
+        return okJSON("{\"installed\":\(installed),\"message\":\"\(esc(note))\"}")
     }
 
     /// 扫描 Documents 下的 .nclip 草稿，返回 {"projects":[...]}
