@@ -518,6 +518,33 @@ class NativeEngineBridge(
             put("result", JSONObject())
         }.toString()
 
+    /** 原生网络监听器调用；不是 WebView JavaScript 接口。 */
+    fun appAccessSetNetworkState(connected: Boolean): Int = synchronized(stateLock) {
+        val h = ensure()
+        if (h == 0L) -1 else nativeAppAccessSetNetworkState(h, connected)
+    }
+
+    /** 读取 Core 的全局在线授权门禁状态；服务端心跳未通过时 fail-closed。 */
+    fun appAccessStatus(
+        nowUnix: Long = System.currentTimeMillis() / 1000,
+        maxHeartbeatAgeSeconds: Long = 1800
+    ): String = synchronized(stateLock) {
+        val h = ensure()
+        if (h == 0L) err("引擎不可用")
+        else nativeAppAccessStatus(h, nowUnix, maxHeartbeatAgeSeconds)
+    }
+
+    /** 仅供原生服务端验证器回填已验签的会员心跳；不暴露给 WebView。 */
+    fun applyVerifiedHeartbeat(responseJson: String): String = synchronized(stateLock) {
+        val h = ensure()
+        if (h == 0L) err("引擎不可用") else nativeHeartbeatHandle(h, responseJson)
+    }
+
+    fun markHeartbeatNetworkError(): Int = synchronized(stateLock) {
+        val h = ensure()
+        if (h == 0L) -1 else nativeHeartbeatNetworkError(h)
+    }
+
     private external fun nativeCreate(): Long
     private external fun nativeDestroy(handle: Long)
     private external fun nativeCall(handle: Long, fn: String, argsJson: String): String
