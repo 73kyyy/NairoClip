@@ -1025,6 +1025,7 @@ NC_TEST(Capi, ModelDownloadRejectsUnverifiedArtifacts) {
         "rf_detr_nano_fp16"};
 
     // 所有 12 个候选均无真实 artifact：下载、安装与推理/运行态不可被目录登记放行。
+    std::vector<std::uint8_t> payload(16, 0x5a);
     NC_CHECK_EQ(nc_model_status(editor, modelId), 0);
     for (const char* pendingId : pendingIds) {
         NC_CHECK_EQ(nc_model_status(editor, pendingId), 0);
@@ -1052,7 +1053,6 @@ NC_TEST(Capi, ModelDownloadRejectsUnverifiedArtifacts) {
     NC_CHECK_EQ(nc_model_resume_plan(editor, modelId, 0, nullptr, nullptr, nullptr),
                 NC_ERROR_UNSUPPORTED);
 
-    std::vector<std::uint8_t> payload(16, 0x5a);
     int32_t installed = -1;
     NC_CHECK_EQ(nc_model_install(editor, modelId, payload.data(),
                                  static_cast<int64_t>(payload.size()), "/models/pending.bin",
