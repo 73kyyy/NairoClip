@@ -84,7 +84,7 @@ jobs:
             -DANDROID_ABI="${{ matrix.abi }}" \
             -DANDROID_PLATFORM="android-${API}" \
             -DCMAKE_BUILD_TYPE=Release \
-            -DNAIROCLIP_ORT_ROOT=OFF \
+            -DNAIROCLIP_ORT_ROOT="$ORT_ROOT" \
             -DNAIROCLIP_DEVELOPMENT_GPL_OK=OFF \
             -DCMAKE_DISABLE_FIND_PACKAGE_PkgConfig=ON
 
