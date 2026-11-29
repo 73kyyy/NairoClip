@@ -242,6 +242,12 @@ const Engine = {
 
   /* ---- AI 模型管理契约（Native UI / WebView 共用同一 C ABI）----
      下载传输仍由平台层执行；这些方法只驱动 core 状态机，不伪造网络下载。 */
+  modelDirectory() {
+    const b = this.bridge;
+    if (!b || typeof b.modelsDir !== 'function') return '';
+    try { return String(b.modelsDir() || ''); } catch (_) { return ''; }
+  },
+
   modelCatalog() {
     const b = this.bridge;
     if (!b || typeof b.models !== 'function') return null;
