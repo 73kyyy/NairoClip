@@ -20,15 +20,8 @@ using namespace nairoclip::core;
 namespace {
 
 bool depthModelAvailable() {
-    if (!aiEngineAvailable()) {
-        return false;
-    }
-    FILE* f = std::fopen("/workspace/deps/depth_anything_v2_small.onnx", "rb");
-    if (f == nullptr) {
-        return false;
-    }
-    std::fclose(f);
-    return true;
+    // Depth Anything V2 is obsolete; the DA3 Small FP16 adapter is not ready.
+    return false;
 }
 
 /// 合成测试帧：左半暗（近）+ 右半亮（远）的渐变（供效果验证）。
