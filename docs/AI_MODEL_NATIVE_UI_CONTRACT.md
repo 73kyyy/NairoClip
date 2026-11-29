@@ -139,7 +139,7 @@ UI 必须提供：下载同意/拒绝、下载进度/暂停/继续/取消、模�
 
 ## 7. 清理与兼容性要求
 
-- 从生产 catalog、下载脚本、打包规则和 UI 能力矩阵中移除旧模型 ID；旧模型资产仅在替代模型完成迁移且无工程兼容依赖后删除。
+- 旧模型 ID 已从 Core 生产 catalog 和下载脚本移除；模型二进制目录 `/models/` 被 `.gitignore` 忽略，不属于 Git 跟踪内容，需在可访问的实际构建工作区盘点并清理旧权重。
 - 保留历史 C ABI/枚举/工程序列化编号，旧 ID 只允许映射为 deprecated/unavailable，不得继续触发旧模型下载。
 - 不删除 FFmpeg 容器/码流处理、系统 MediaCodec/AVFoundation 包装、预览与导出所需的非 AI 代码。
 - 删除仓库模型二进制前必须先列出 tracked 文件、LFS 对象、APK assets/jniLibs 打包来源和运行时引用；禁止按目录名粗暴删除。
