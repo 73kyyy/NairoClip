@@ -100,13 +100,13 @@ while IFS= read -r item; do
     rm -f "$tmp"; : > "$tmp"; partial_size=0
   fi
   printf 'Downloading/resuming %s/%s at %s/%s bytes\n' "$model_id" "$rel" "$partial_size" "$expected_size"
-  if curl --fail --location --retry 3 --retry-delay 2 --connect-timeout 20 --max-time 7200 --continue-at - --output "$tmp" "$url"; then
+  if curl --proto '=https' --proto-redir '=https' --fail --location --retry 3 --retry-delay 2 --connect-timeout 20 --max-time 7200 --continue-at - --output "$tmp" "$url"; then
     :
   else
     curl_rc=$?
     if [[ "$curl_rc" == "33" ]]; then
       rm -f "$tmp"; : > "$tmp"
-      curl --fail --location --retry 3 --retry-delay 2 --connect-timeout 20 --max-time 7200 --output "$tmp" "$url" || die "服务器不支持续传且重新下载失败：$model_id/$rel"
+      curl --proto '=https' --proto-redir '=https' --fail --location --retry 3 --retry-delay 2 --connect-timeout 20 --max-time 7200 --output "$tmp" "$url" || die "服务器不支持续传且重新下载失败：$model_id/$rel"
     else
       printf 'Download interrupted; partial data retained for resume: %s\n' "$tmp" >&2
       die "下载失败：$model_id/$rel"
