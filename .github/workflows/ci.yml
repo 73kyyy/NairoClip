@@ -82,7 +82,7 @@ jobs:
           cmake --build build-core-arm64-v8a --parallel 4 --target nairoclip_core
           DEST="android/app/src/main/cpp/prebuilt/arm64-v8a"
           mkdir -p "$DEST"
-          find build-core-arm64-v8a -name libnairoclip_core.a -exec cp {} "$DEST/" \\
+          find build-core-arm64-v8a -name libnairoclip_core.a -exec cp {} "$DEST/" \\;
           test -s "$DEST/libnairoclip_core.a"
           ls -lh "$DEST/libnairoclip_core.a"
       - name: Build Android debug APK (Kotlin + JNI + Core)
