@@ -65,7 +65,7 @@ const char* aiFeatureName(AiFeatureType feature);
 const char* aiFeatureDisplayName(AiFeatureType feature);
 /// 从字符串解析（大小写不敏感；非法返回 false）。
 bool aiFeatureFromString(const char* text, AiFeatureType& out);
-/// 从整数解析（0..10；非法返回 false）。
+/// 从整数解析（0..16；旧 ID 0..10 保持不变；非法返回 false）。
 bool aiFeatureFromInt(int value, AiFeatureType& out);
 
 /**
