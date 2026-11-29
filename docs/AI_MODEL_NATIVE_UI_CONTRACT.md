@@ -64,6 +64,8 @@
 
 请求 JSON 至少包含：`nonce`（客户端随机 192-bit、单次使用）、`device_id`（安装时随机生成的应用内匿名 ID）、`platform`（android/ios）、`app_version`、`client_time_unix`。登录用户另带服务端会话 `Authorization: Bearer <session_token>`。匿名用户可由服务端发放 Guest/Free 会话，不能由客户端自行声明 Free/Pro。Android 已实现 AES-GCM + Android Keystore 的 session token 存储；WeChat `/auth/wechat` 与 QQ `/auth/qq` 登录交换必须返回 `session_token`，令牌仅保存在原生加密存储，不传给 WebView。
 
+**登录会话交换**：WeChat OAuth code 由 `POST /auth/wechat` 在服务端换取 provider token 并核验账号，QQ access token/openid 由 `POST /auth/qq` 向 QQ 服务端核验；两个接口成功时必须返回 `uid` 与不暴露给 WebView 的 `session_token`。Android 将该 token 用 Android Keystore AES-GCM 加密保存，并仅在心跳请求中作为 Bearer token 发送。无 token 时仅允许后端发放 Guest/Free 授权，不得根据客户端 UID 授予 Pro。手机号本地体验模式不能被当成服务端已验证会员登录。
+
 **拟定响应**：服务端返回 compact JWS（RS256），客户端只接受预置公钥验签成功且 `iss`、`aud`、`iat`、`exp`、`nonce` 均通过校验的 token。签名覆盖的 payload 至少包含：`sub`（账号/guest subject）、`tier`（free/pro）、`lifetime`、`expires_at_unix`、`server_time_unix`、`active_devices`、`device_limit`、`server_locked`、`message`、`nonce`。客户端不能读取一个普通 JSON 的 `signature_valid=true` 就信任权益；只有原生 MembershipVerifier 实际验签成功后，才可把 `signature_valid=1` 传给 Core。
 
 **校验规则**：响应 nonce 必须与请求一致；JWS `exp` 不得超过 30 分钟；系统时间偏差、设备上限、签名、服务端锁定都必须检查；Free 用户正常返回 `tier=free`，不要求购买会员；Pro 用户必须由服务端返回有效 Pro 权益。会员到期、账号注销、服务端封禁或状态不明确时不得发放 Pro。网络请求失败/超时、签名失败、nonce 不匹配一律 fail-closed。
