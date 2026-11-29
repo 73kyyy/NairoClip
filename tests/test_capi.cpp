@@ -814,7 +814,7 @@ NC_TEST(Capi, ExportSetupPresetGating) {
     nc_free_string(presetName);
     nc_free_string(warning);
     // 升级 Pro → 不降级
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, 0), NC_OK);
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, 0), NC_OK);
     NC_CHECK_EQ(nc_export_setup_preset(editor, 5, 23, &w, &h, &fps, &downgraded,
                                        nullptr, nullptr),
                 NC_OK);
@@ -1101,7 +1101,7 @@ NC_TEST(Capi, ModelAccessGating) {
     NC_CHECK_EQ(nc_model_access_allowed(editor, "matting_basic"), -1);
     NC_CHECK_EQ(nc_model_access_allowed(editor, "translate_zh_en_m2m"), -1);
 
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, 0), NC_OK);
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, 0), NC_OK);
     NC_CHECK_EQ(nc_model_access_allowed(editor, "practical_rife_426_fp16"), 1);
     NC_CHECK_EQ(nc_model_access_allowed(editor, "whisper_small_multilingual_fp16"), 1);
 
@@ -1403,7 +1403,7 @@ NC_TEST(Capi, ExportQueueSchedulingAndLifecycle) {
 NC_TEST(Capi, ExportQueueProTierAndCancelAll) {
     NcEditor* editor = nc_editor_create();
     // 升级 Pro → 可入队 5 个
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, 0), NC_OK);
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, 0), NC_OK);
     for (int i = 0; i < 5; ++i) {
         uint64_t id = 0;
         NC_CHECK_EQ(nc_export_enqueue(editor, ("任务" + std::to_string(i)).c_str(), "/tmp/x.mp4",
@@ -1598,7 +1598,7 @@ NC_TEST(Capi, ReferenceStyleAndVersionGates) {
     NC_CHECK(reason != nullptr);
     nc_free_string(reason);
     // 升级 Pro → 参考风格可用；3 个版本可用
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, 0), NC_OK);
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, 0), NC_OK);
     reason = nullptr;
     NC_CHECK_EQ(nc_reference_style_access(editor, &reason), 1);
     nc_free_string(reason);
@@ -1613,7 +1613,7 @@ NC_TEST(Capi, ReferenceStyleAndVersionGates) {
 
 NC_TEST(Capi, SmartMoviePlanAndApply) {
     NcEditor* editor = nc_editor_create();
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, 0), NC_OK);  // Pro（多版本）
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, 0), NC_OK);  // Pro（多版本）
     // 导入 3 个真实素材 + 建 3 条轨道
     uint64_t materialIds[3];
     double materialSeconds[3];
@@ -1652,7 +1652,7 @@ NC_TEST(Capi, SmartMoviePlanAndApply) {
 
 NC_TEST(Capi, SmartMoviePartialFailure) {
     NcEditor* editor = nc_editor_create();
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, 0), NC_OK);
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, 0), NC_OK);
     uint64_t materialIds[2];
     double materialSeconds[2];
     for (int i = 0; i < 2; ++i) {
