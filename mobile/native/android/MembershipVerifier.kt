@@ -34,9 +34,9 @@ internal class MembershipVerifier(
     @Volatile private var lastAttemptAtMs = 0L
 
     @Synchronized
-    fun verifyNow() {
+    fun verifyNow(force: Boolean = false) {
         val now = System.currentTimeMillis()
-        if (inFlight || now - lastAttemptAtMs < RETRY_INTERVAL_MS) return
+        if (inFlight || (!force && now - lastAttemptAtMs < RETRY_INTERVAL_MS)) return
         inFlight = true
         lastAttemptAtMs = now
         executor.execute {
