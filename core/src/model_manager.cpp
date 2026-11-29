@@ -122,9 +122,9 @@ std::vector<ModelInfo> makeCatalog() {
     // 六项正式 AI 能力；体积为转换产物估算值，正式安装完整性以签名 manifest
     // 的精确字节数与 SHA-256 为准。历史 ID 保留以兼容既有平台调用。
     add("whisper_zh", "Whisper small 中英语音识别", "中文/英文自动字幕（Whisper small multilingual，FP16）",
-        245 * kMB, "3.0.0", ModelCapability::SpeechToText, false);
+        490 * kMB, "3.0.0", ModelCapability::SpeechToText, false);
     add("flow_interp", "Practical-RIFE 4.25 补帧", "逐帧光流插值（FP16 ONNX）",
-        26 * kMB, "4.25.0", ModelCapability::FrameInterpolation, true);
+        13 * kMB, "4.25.0", ModelCapability::FrameInterpolation, true);
     add("super_res_2x4x", "Real-ESRGAN x4plus 超分", "高质量 4× 视频超分（FP16 ONNX）",
         34 * kMB, "0.1.0", ModelCapability::SuperResolution, false);
     add("stem_sep", "Mini-BS-RoFormer V2.5 人声分离", "46.2M 参数；人声/伴奏分离（FP16 ONNX）",
