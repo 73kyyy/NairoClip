@@ -276,7 +276,7 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Throwable) {
             android.util.Log.w("NcCrash", "安装失败（不影响启动）", e)
         }
-        webView.addJavascriptInterface(NativeAuthBridge(this, webView), "NCAndroid")
+        webView.addJavascriptInterface(NativeAuthBridge(this, webView) { membershipVerifier?.verifyNow(force = true) }, "NCAndroid")
         /* 预览区坐标桥（P6）：JS 上报预览区位置，SurfaceView 据此定位。
            独立命名空间，不与认证桥混用。 */
         webView.addJavascriptInterface(PreviewBridge(this, webView), "NCPreview")
