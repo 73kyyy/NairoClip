@@ -45,6 +45,8 @@ while IFS= read -r item; do
   url="$(jq -r '.url // empty' <<<"$item")"
   expected_size="$(jq -r '.size_bytes // 0' <<<"$item")"
   expected_sha="$(jq -r '.sha256 // empty' <<<"$item")"
+  precision="$(jq -r '.precision // empty' <<<"$item")"
+  license="$(jq -r '.license // empty' <<<"$item")"
 
   [[ "$model_id" =~ ^[a-z0-9][a-z0-9_.-]{1,63}$ ]] || die "非法 model_id：$model_id"
   [[ -z "$ONLY" || "$ONLY" == "$model_id" ]] || continue
@@ -52,6 +54,8 @@ while IFS= read -r item; do
   [[ "$url" == https://* ]] || die "模型 URL 必须使用 HTTPS：$model_id"
   [[ "$expected_size" =~ ^[0-9]+$ ]] && (( expected_size > 0 )) || die "无效 size_bytes：$model_id"
   [[ "$expected_sha" =~ ^[a-fA-F0-9]{64}$ ]] || die "无效 SHA-256：$model_id/$rel"
+  [[ "$precision" == "fp16" ]] || die "生产模型只允许 FP16：$model_id/$rel"
+  [[ -n "$license" ]] || die "模型缺少许可证标识：$model_id/$rel"
 
   dest="$OUT/$model_id/$rel"
   mkdir -p "$(dirname "$dest")"
@@ -67,10 +71,15 @@ while IFS= read -r item; do
   fi
 
   tmp="$dest.part"
-  rm -f "$tmp"
-  printf 'Downloading %s/%s (%s bytes)\n' "$model_id" "$rel" "$expected_size"
-  curl --fail --location --retry 3 --retry-delay 2 --connect-timeout 20 \
-    --max-time 7200 --output "$tmp" "$url" || { rm -f "$tmp"; die "下载失败：$model_id/$rel"; }
+  [[ -f "$tmp" ]] || : > "$tmp"
+  partial_size="$(bytes "$tmp")"
+  if (( partial_size > expected_size )); then rm -f "$tmp"; : > "$tmp"; partial_size=0; fi
+  printf 'Downloading/resuming %s/%s at %s/%s bytes\\n' "$model_id" "$rel" "$partial_size" "$expected_size"
+  if ! curl --fail --location --retry 3 --retry-delay 2 --connect-timeout 20 \\
+      --max-time 7200 --continue-at - --output "$tmp" "$url"; then
+    printf 'Download interrupted; partial data retained for resume: %s\\n' "$tmp" >&2
+    die "下载失败：$model_id/$rel"
+  fi
 
   actual_size="$(bytes "$tmp")"
   [[ "$actual_size" == "$expected_size" ]] || { rm -f "$tmp"; die "文件大小不匹配：$model_id/$rel"; }
