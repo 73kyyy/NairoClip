@@ -68,10 +68,10 @@ class NativeTimelineRulerSpecTest {
             0.0
         )
         assertEquals(
-            2_400.0,
+            500.0,
             NativeTimelineViewportSpec.scrollOffsetForZoom(
-                oldOffset, focusOffset, oldScale, newScale, 2_400.0
-            ).let { it.coerceAtMost(2_400.0) },
+                oldOffset, focusOffset, oldScale, newScale, 500.0
+            ),
             0.0
         )
     }
