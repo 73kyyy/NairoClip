@@ -4796,6 +4796,11 @@ int32_t nc_model_access_allowed(const NcEditor* editor, const char* model_id) {
     if (info == nullptr) {
         return -1;
     }
+    std::string accessReason;
+    if (!appAccessAllowed(editor, static_cast<std::int64_t>(std::time(nullptr)), 1800,
+                          &accessReason)) {
+        return 0;
+    }
     return modelAccessAllowed(*info, editor->entitlement,
                               static_cast<std::int64_t>(std::time(nullptr)))
                ? 1
@@ -4817,6 +4822,10 @@ int32_t nc_model_download_begin(NcEditor* editor, const char* model_id, int64_t 
     if (model->sizeBytes <= 0 || model->version == "pending-artifact-validation") {
         return failNc(NC_ERROR_UNSUPPORTED,
                       "该模型的 FP16 权重、精确体积与签名 manifest 尚未验收，禁止下载");
+    }
+    std::string accessReason;
+    if (!appAccessAllowed(editor, now_unix, 1800, &accessReason)) {
+        return failNc(NC_ERROR_LOCKED, accessReason);
     }
     return failResult(modelDownloads().begin(model_id, total_bytes, now_unix));
 }
@@ -5000,6 +5009,10 @@ int32_t nc_model_install(NcEditor* editor, const char* model_id, const uint8_t* 
     if (info->sizeBytes <= 0 || info->version == "pending-artifact-validation") {
         return failNc(NC_ERROR_UNSUPPORTED,
                       "该模型的 FP16 权重、精确体积与签名 manifest 尚未验收，禁止安装");
+    }
+    std::string accessReason;
+    if (!appAccessAllowed(editor, now_unix, 1800, &accessReason)) {
+        return failNc(NC_ERROR_LOCKED, accessReason);
     }
     std::vector<std::uint8_t> payload;
     if (size > 0) {
@@ -6639,6 +6652,12 @@ int32_t nc_ai_task_begin(NcEditor* editor, int32_t feature, uint64_t target_id,
     if (!aiFeatureFromInt(feature, featureType) || featureType == AiFeatureType::None) {
         if (out_error != nullptr) *out_error = dupString("未指定 AI 功能类型");
         return failNc(NC_ERROR_INVALID_ARGUMENT, "调用失败");
+    }
+    std::string accessReason;
+    if (!appAccessAllowed(editor, static_cast<std::int64_t>(std::time(nullptr)), 1800,
+                          &accessReason)) {
+        if (out_error != nullptr) *out_error = dupString(accessReason);
+        return failNc(NC_ERROR_LOCKED, accessReason);
     }
     std::string failure;
     if (!editor->aiTask.begin(featureType, target_id, &failure)) {
