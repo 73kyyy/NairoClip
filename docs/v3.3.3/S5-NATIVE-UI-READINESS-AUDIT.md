@@ -1275,3 +1275,18 @@ The earlier note in this audit describing three 40dp hit regions and a 120dp tot
 - Commits: `3f3e3c8` (controller integration), `788498d` (pure contract), `ecc489c` (JVM tests).
 - The latest PR head is `ecc489c83ec51efb8e79eebb93e9342db1fa0c93`. CI run `46236076422` is pending; the preceding Surface-validation run `46235932417` was tied to the earlier head and cannot validate these additional changes. Do not claim a passing result until the current-head checks complete.
 - This is deterministic predicate coverage, not an Android instrumentation test of real worker/JNI scheduling. Surface destruction while JNI is in flight, device rotation, background/foreground, and real hardware rendering remain outstanding.
+
+
+## 2026-11-29 follow-up: real-time playback clock groundwork
+
+Repository inspection confirms that the current preview path is still single-frame rendering:
+- `PreviewRenderer::renderAt(Time)` renders one timeline timestamp; the C ABI exposes `nc_preview_render`, but no transport play/pause/clock API was found in `capi.h`.
+- `AudioMixer::prepare/readBlock/seek` is an export-plan-bound mixer. It is not currently exposed as a real-time timeline audio stream through JNI.
+- `AndroidAudioPcmDecoder` uses system `MediaExtractor` + `MediaCodec` to produce mono 16 kHz PCM for speech inference. It is not an editor playback decoder or an audio output sink.
+- No editor transport integration with Android `AudioTrack` was found in the inspected native Android sources.
+
+Added `NativePlaybackClockMath` as a pure, tested foundation for the future Android audio-master clock. It converts the unsigned 32-bit AudioTrack playback-head counter into elapsed frames, handles one counter wrap between samples, maps frames to timeline microseconds at normal speed, and saturates rather than overflowing. Tests cover conversion, wraparound, invalid input and saturation.
+- Commits: `ff4bfa5` (clock math), `9564910` (JVM tests).
+- This helper is not connected to an AudioTrack, decoder, mixer, transport controller, or UI. It must not be represented as continuous playback.
+- Before wiring it, the central C++/JNI ownership contract must define a real-time audio-block producer with deterministic seek/reset semantics, audio format negotiation, track mute/gain/fades, speed/reverse handling, cancellation, and safe editor lifetime. Android then needs a bounded PCM queue and AudioTrack lifecycle (play/pause/flush/release), with playback-head anchoring and video frame scheduling against the audio master clock.
+- Remaining S5-4 acceptance: real-time decode/mix source, AudioTrack output, play/pause/seek/resume, audio-master A/V synchronization, lifecycle/background handling, underrun/error reporting, and device-level validation.
