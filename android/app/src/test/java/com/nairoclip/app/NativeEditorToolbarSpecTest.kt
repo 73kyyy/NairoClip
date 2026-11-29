@@ -6,6 +6,16 @@ import org.junit.Test
 
 class NativeEditorToolbarSpecTest {
     @Test
+    fun levelOneCategoriesMatchTheLockedEditorReferenceOrder() {
+        assertEquals(
+            listOf("剪辑", "模板", "音频", "文字", "画中画", "特效", "转场", "滤镜", "调节", "比例", "背景", "蒙版", "更多"),
+            NativeEditorToolbarSpec.categoryNames
+        )
+        assertEquals(13, NativeEditorToolbarSpec.categories.size)
+        assertTrue(NativeEditorToolbarSpec.categories.all { it.subTools.isNotEmpty() })
+    }
+
+    @Test
     fun firstLevelCategoriesMatchLegacyOrder() {
         assertEquals(
             listOf("剪辑", "模板", "音频", "文字", "画中画", "特效", "转场", "滤镜", "调节", "比例", "背景", "蒙版", "更多"),
