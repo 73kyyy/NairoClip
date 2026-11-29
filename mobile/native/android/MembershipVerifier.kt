@@ -30,6 +30,7 @@ internal class MembershipVerifier(
         Thread(runnable, "nc-membership-verifier").apply { isDaemon = true }
     }
     @Volatile private var inFlight = false
+    @Volatile private var closed = false
     @Volatile var lastError: String? = null
         private set
     @Volatile private var lastAttemptAtMs = 0L
@@ -46,7 +47,7 @@ internal class MembershipVerifier(
     @Synchronized
     fun verifyNow(force: Boolean = false) {
         val now = System.currentTimeMillis()
-        if (inFlight || (!force && now - lastAttemptAtMs < RETRY_INTERVAL_MS)) return
+        if (closed || inFlight || (!force && now - lastAttemptAtMs < RETRY_INTERVAL_MS)) return
         inFlight = true
         lastAttemptAtMs = now
         executor.execute {
@@ -57,7 +58,7 @@ internal class MembershipVerifier(
                 runCatching { engine.markHeartbeatNetworkError() }
             } finally {
                 inFlight = false
-                android.os.Handler(android.os.Looper.getMainLooper()).post(onStateChanged)
+                if (!closed) android.os.Handler(android.os.Looper.getMainLooper()).post(onStateChanged)
             }
         }
     }
@@ -200,6 +201,7 @@ internal class MembershipVerifier(
         Base64.decode(value, Base64.URL_SAFE or Base64.NO_WRAP)
 
     override fun close() {
+        closed = true
         executor.shutdownNow()
     }
 
