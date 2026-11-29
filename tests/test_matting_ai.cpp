@@ -24,7 +24,11 @@ namespace {
 /// 历史上测试只认 deps，导致「测试通过 ≠ 产品可用」
 /// （见 docs/MASTER_FRAMEWORK.md §9.2 记录的脱节风险）。
 // No approved commercial alpha-matting artifact is available yet.
-// Never fall back to the obsolete MODNet model or accidentally run its adapter.
+// Keep the inference cases compile-safe, but make accidental model loading impossible.
+std::string mattingModelPath() {
+    return {};
+}
+
 bool mattingModelAvailable() {
     return false;
 }
