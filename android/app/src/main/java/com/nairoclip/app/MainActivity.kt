@@ -30,6 +30,7 @@ class MainActivity : AppCompatActivity() {
     /** 正常状态下的帧缓存预算（字节）；压力兜底时按比例下调。 */
     private var cacheBudgetBase: Long = 0L
     private var engine: NativeEngineBridge? = null
+    private var membershipVerifier: MembershipVerifier? = null
     private var accessGateOverlay: android.widget.FrameLayout? = null
     private var accessGateMessage: android.widget.TextView? = null
     private var accessNetworkCallback: ConnectivityManager.NetworkCallback? = null
@@ -49,7 +50,7 @@ class MainActivity : AppCompatActivity() {
         panelDepth = depth.coerceAtLeast(0)
     }
 
-    private fun refreshAppAccessGate() {
+    private fun refreshAppAccessGate(triggerVerify: Boolean = true) {
         val bridge = engine ?: run {
             accessGateOverlay?.visibility = android.view.View.VISIBLE
             return
@@ -68,15 +69,21 @@ class MainActivity : AppCompatActivity() {
         val allowed = status?.optBoolean("ok", false) == true &&
             result?.optBoolean("allowed", false) == true
         val reason = result?.optString("reason").orEmpty()
+        if (connected && !allowed && triggerVerify) membershipVerifier?.verifyNow()
         accessGateOverlay?.visibility =
             if (allowed) android.view.View.GONE else android.view.View.VISIBLE
 
         if (!connected) {
             accessGateMessage?.text = "NairoClip 必须连接互联网并验证账号状态后才能使用。\n请检查 Wi-Fi 或移动网络连接。"
-        } else if (reason.contains("尚未完成")) {
-            accessGateMessage?.text = "网络已连接，但服务端账号/会员验证尚未接通。\n完成服务端验证接口后才能解锁软件。"
-        } else if (reason.contains("校验已过期")) {
-            accessGateMessage?.text = "会员状态校验已过期，正在等待重新验证。\n验证完成前，软件功能暂不可用。"
+        } else if (!allowed) {
+            val failure = membershipVerifier?.lastError
+            accessGateMessage?.text = if (!failure.isNullOrBlank()) {
+                "服务器会员验证失败：$failure\n验证成功前，软件功能暂不可用。"
+            } else if (reason.contains("校验已过期")) {
+                "会员状态校验已过期，正在重新验证。\n验证完成前，软件功能暂不可用。"
+            } else {
+                "网络已连接，正在向服务器验证账号与会员状态。\n验证完成前，软件功能暂不可用。"
+            }
         } else {
             accessGateMessage?.text = reason.ifBlank { "正在验证账号与会员状态，请稍候。" }
         }
@@ -238,6 +245,9 @@ class MainActivity : AppCompatActivity() {
 
         val eng = NativeEngineBridge(applicationContext, ::updatePanelDepth)
         engine = eng
+        membershipVerifier = MembershipVerifier(applicationContext, eng) {
+            refreshAppAccessGate(triggerVerify = false)
+        }
         webView.addJavascriptInterface(eng, "NCEngine")
         /* 登记实例供 Surface 相关 companion 方法转发（P6）。
            必须在 WebView 加载页面之前 —— JS 一加载就可能请求帧。
@@ -375,6 +385,8 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         memoryGuard?.let { unregisterComponentCallbacks(it) }
         memoryGuard = null
+        membershipVerifier?.close()
+        membershipVerifier = null
         engine?.release()
         engine = null
         if (this::webView.isInitialized) {
