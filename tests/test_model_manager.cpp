@@ -36,66 +36,55 @@ std::uint8_t testKey[kAes256KeySize] = {
 // 模型目录
 // =============================================================================
 
-NC_TEST(ModelManager, CatalogHasExpectedEntries) {
+NC_TEST(ModelManager, CatalogHasExpandedTargetCapabilities) {
     const auto& catalog = builtinModelCatalog();
-    NC_CHECK_EQ(catalog.size(), std::size_t(6));
-    NC_CHECK(findBuiltinModel("whisper_zh") != nullptr);
-    NC_CHECK(findBuiltinModel("flow_interp") != nullptr);
-    NC_CHECK(findBuiltinModel("super_res_2x4x") != nullptr);
-    NC_CHECK(findBuiltinModel("stem_sep") != nullptr);
-    NC_CHECK(findBuiltinModel("dpdfnet8_48khz_hr") != nullptr);
-    NC_CHECK(findBuiltinModel("pp_ocrv6_small") != nullptr);
+    NC_CHECK_EQ(catalog.size(), std::size_t(12));
+    const char* expected[] = {
+        "real_esrgan_x4plus_fp16", "hat_s_x4_fp16", "video_super_resolution_candidate",
+        "practical_rife_426_fp16", "x_asr_zh_en_fp16", "bs_roformer_124_fp16",
+        "gtcrn_fp16", "pp_ocrv6_small_fp16", "depth_anything_3_small_fp16",
+        "edgetam_fp16", "tapnextpp_512_fp16", "rf_detr_large_fp16"};
+    for (const char* id : expected) NC_CHECK(findBuiltinModel(id) != nullptr);
+    NC_CHECK(findBuiltinModel("whisper_zh") == nullptr);
+    NC_CHECK(findBuiltinModel("flow_interp") == nullptr);
+    NC_CHECK(findBuiltinModel("super_res_2x4x") == nullptr);
+    NC_CHECK(findBuiltinModel("stem_sep") == nullptr);
+    NC_CHECK(findBuiltinModel("dpdfnet8_48khz_hr") == nullptr);
+    NC_CHECK(findBuiltinModel("pp_ocrv6_small") == nullptr);
     NC_CHECK(findBuiltinModel("matting_basic") == nullptr);
     NC_CHECK(findBuiltinModel("translate_zh_en_m2m") == nullptr);
     NC_CHECK(findBuiltinModel("depth_midas") == nullptr);
-    NC_CHECK(findBuiltinModel("tts_zh") == nullptr);
     NC_CHECK(findBuiltinModel("not_exist") == nullptr);
 }
 
-NC_TEST(ModelManager, CatalogEntriesAreValid) {
+NC_TEST(ModelManager, CatalogEntriesAreGatedUntilVerifiedManifest) {
     for (const auto& info : builtinModelCatalog()) {
-        NC_CHECK(info.valid());
+        NC_CHECK(!info.valid());
         NC_CHECK(!info.name.empty());
-        NC_CHECK(info.sizeBytes > 0);
+        NC_CHECK_EQ(info.sizeBytes, std::int64_t(0));
+        NC_CHECK(!info.sizeExact);
+        NC_CHECK_EQ(info.version, std::string("pending-artifact-validation"));
+    }
+}
+
+NC_TEST(ModelManager, CatalogHasNoEstimatedProductionSizes) {
+    for (const auto& info : builtinModelCatalog()) {
+        NC_CHECK_EQ(info.sizeBytes, std::int64_t(0));
         NC_CHECK(!info.sizeExact);
     }
 }
 
-NC_TEST(ModelManager, CatalogSizesMatchLockedModels) {
-    const ModelInfo* whisper = findBuiltinModel("whisper_zh");
-    const ModelInfo* flow = findBuiltinModel("flow_interp");
-    const ModelInfo* superres = findBuiltinModel("super_res_2x4x");
-    const ModelInfo* stem = findBuiltinModel("stem_sep");
-    const ModelInfo* denoise = findBuiltinModel("dpdfnet8_48khz_hr");
-    const ModelInfo* ocr = findBuiltinModel("pp_ocrv6_small");
-    NC_CHECK(whisper != nullptr);
-    NC_CHECK(flow != nullptr);
-    NC_CHECK(superres != nullptr);
-    NC_CHECK(stem != nullptr);
-    NC_CHECK(denoise != nullptr);
-    NC_CHECK(ocr != nullptr);
-    if (whisper) NC_CHECK_EQ(whisper->sizeBytes, std::int64_t(490) * 1024 * 1024);
-    if (flow) NC_CHECK_EQ(flow->sizeBytes, std::int64_t(13) * 1024 * 1024);
-    if (superres) NC_CHECK_EQ(superres->sizeBytes, std::int64_t(34) * 1024 * 1024);
-    if (stem) NC_CHECK_EQ(stem->sizeBytes, std::int64_t(93) * 1024 * 1024);
-    if (denoise) NC_CHECK_EQ(denoise->sizeBytes, std::int64_t(15) * 1024 * 1024);
-    if (ocr) NC_CHECK_EQ(ocr->sizeBytes, std::int64_t(32) * 1024 * 1024);
-}
-
 NC_TEST(ModelManager, CapabilityNameRoundTrip) {
     const ModelCapability all[] = {
-        ModelCapability::None,
-        ModelCapability::MattingBasic,
-        ModelCapability::MattingHighPrecision,
-        ModelCapability::SpeechToText,
-        ModelCapability::FrameInterpolation,
-        ModelCapability::SuperResolution,
-        ModelCapability::Tts,
-        ModelCapability::StemSeparation,
-        ModelCapability::Translation,
-        ModelCapability::Depth,
-        ModelCapability::AudioDenoise,
-        ModelCapability::Ocr};
+        ModelCapability::None, ModelCapability::MattingBasic,
+        ModelCapability::MattingHighPrecision, ModelCapability::SpeechToText,
+        ModelCapability::FrameInterpolation, ModelCapability::SuperResolution,
+        ModelCapability::Tts, ModelCapability::StemSeparation,
+        ModelCapability::Translation, ModelCapability::Depth,
+        ModelCapability::AudioDenoise, ModelCapability::Ocr,
+        ModelCapability::VideoSuperResolution, ModelCapability::ObjectSegmentation,
+        ModelCapability::PointTracking, ModelCapability::ObjectDetection,
+        ModelCapability::CameraTracking3D};
     for (ModelCapability capability : all) {
         ModelCapability parsed = ModelCapability::None;
         NC_CHECK(modelCapabilityFromString(modelCapabilityName(capability), parsed));
