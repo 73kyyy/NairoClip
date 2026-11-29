@@ -1,6 +1,7 @@
 package com.nairoclip.app
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +16,7 @@ internal data class NativeImportedMedia(
     val absolutePath: String,
     val mimeType: String?,
     val byteCount: Long,
+    val durationUs: Long,
     val mediaType: NativeImportedMediaType
 )
 
@@ -71,11 +73,17 @@ internal object NativeMediaFileImporter {
                 }
                 if (!temporary.renameTo(destination)) throw IOException("无法保存媒体文件副本")
                 val canonical = destination.canonicalFile
+                val durationUs = if (mediaType == NativeImportedMediaType.IMAGE) {
+                    5_000_000L
+                } else {
+                    readDurationUs(canonical)
+                }
                 NativeImportedMedia(
                     displayName = safeName,
                     absolutePath = canonical.absolutePath,
                     mimeType = mime,
                     byteCount = copied,
+                    durationUs = durationUs,
                     mediaType = mediaType
                 )
             } catch (error: Exception) {
@@ -84,4 +92,20 @@ internal object NativeMediaFileImporter {
                 throw error
             }
         }
+
+    private fun readDurationUs(file: File): Long {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            val durationMs = retriever.extractMetadata(
+                MediaMetadataRetriever.METADATA_KEY_DURATION
+            )?.toLongOrNull() ?: 0L
+            if (durationMs <= 0L || durationMs > Long.MAX_VALUE / 1_000L) 0L
+            else durationMs * 1_000L
+        } catch (_: Exception) {
+            0L
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
 }
