@@ -10,14 +10,24 @@ import kotlin.math.round
  * to zoom while the playhead readout remains stable MM:SS.
  */
 internal object NativeTimelineViewportSpec {
-    fun originX(widthPx: Float): Float = widthPx.coerceAtLeast(0f) / 2f
+    fun originX(widthPx: Float): Float =
+        (widthPx.takeIf { it.isFinite() }?.coerceAtLeast(0f) ?: 0f) / 2f
 
-    fun xForTime(widthPx: Float, seconds: Double, pixelsPerSecond: Double, scrollOffsetPx: Double): Double =
-        originX(widthPx).toDouble() + seconds * pixelsPerSecond - scrollOffsetPx
+    fun xForTime(widthPx: Float, seconds: Double, pixelsPerSecond: Double, scrollOffsetPx: Double): Double {
+        val origin = originX(widthPx).toDouble()
+        if (!seconds.isFinite() || !pixelsPerSecond.isFinite() || pixelsPerSecond <= 0.0 ||
+            !scrollOffsetPx.isFinite()
+        ) return origin
+        val x = origin + seconds * pixelsPerSecond - scrollOffsetPx
+        return x.takeIf { it.isFinite() } ?: origin
+    }
 
     fun timeAtX(xPx: Float, widthPx: Float, pixelsPerSecond: Double, scrollOffsetPx: Double): Double {
-        if (!pixelsPerSecond.isFinite() || pixelsPerSecond <= 0.0) return 0.0
-        return (scrollOffsetPx + xPx.toDouble() - originX(widthPx).toDouble()) / pixelsPerSecond
+        if (!xPx.isFinite() || !widthPx.isFinite() || !pixelsPerSecond.isFinite() ||
+            pixelsPerSecond <= 0.0 || !scrollOffsetPx.isFinite()
+        ) return 0.0
+        val seconds = (scrollOffsetPx + xPx.toDouble() - originX(widthPx).toDouble()) / pixelsPerSecond
+        return seconds.takeIf { it.isFinite() } ?: 0.0
     }
 
     /** Center a project timestamp in the timeline viewport using a bounded offset. */
@@ -56,14 +66,13 @@ internal object NativeTimelineViewportSpec {
     }
 
     fun fitPixelsPerSecond(widthPx: Float, density: Float, durationUs: Long): Float {
-        if (widthPx <= 0f || !widthPx.isFinite() || density <= 0f || !density.isFinite() ||
-            durationUs <= 0L
-        ) return 42f * density.coerceAtLeast(0f)
-        val halfViewport = maxOf(60f * density, widthPx / 2f - 24f * density)
+        val safeDensity = density.takeIf { it.isFinite() && it > 0f } ?: 1f
+        if (widthPx <= 0f || !widthPx.isFinite() || durationUs <= 0L) return 42f * safeDensity
+        val halfViewport = maxOf(60f * safeDensity, widthPx / 2f - 24f * safeDensity)
         val durationSeconds = durationUs.toDouble() / 1_000_000.0
         return (halfViewport.toDouble() / durationSeconds)
             .toFloat()
-            .coerceIn(4f * density, 400f * density)
+            .coerceIn(4f * safeDensity, 400f * safeDensity)
     }
 }
 
