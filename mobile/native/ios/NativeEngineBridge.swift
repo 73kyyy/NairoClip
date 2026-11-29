@@ -66,6 +66,12 @@ final class NativeEngineBridge: NSObject {
             installModel: function (modelId, filePath) {
               return ask({ op: 'installModel', modelId: modelId, path: filePath });
             },
+            removeModel: function (modelId) {
+              return ask({ op: 'removeModel', modelId: modelId });
+            },
+            modelsDir: function () {
+              return ask({ op: 'modelsDir' });
+            },
             listProjects: function () {
               return ask({ op: 'projects' });
             }
@@ -96,6 +102,19 @@ final class NativeEngineBridge: NSObject {
         defer { lock.unlock() }
         guard let ed = ensure() else { return errJSON("引擎未初始化") }
         return installModelJSON(ed, modelId: modelId, filePath: filePath)
+    }
+
+    func modelRemoveJSON(modelId: String) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let ed = ensure() else { return errJSON("引擎未初始化") }
+        return removeModelJSON(ed, modelId: modelId)
+    }
+
+    func modelDirectoryPath() -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        return modelRootURL().path
     }
 
     // MARK: - 生命周期
@@ -172,6 +191,10 @@ final class NativeEngineBridge: NSObject {
         case "installModel":
             return installModelJSON(ed, modelId: obj["modelId"] as? String ?? "",
                                     filePath: obj["path"] as? String ?? "")
+        case "removeModel":
+            return removeModelJSON(ed, modelId: obj["modelId"] as? String ?? "")
+        case "modelsDir":
+            return modelRootURL().path
         case "projects":
             return projectsJSON()
         default:
@@ -633,6 +656,35 @@ private struct Args {
 // MARK: - 工程列表（平台层职责，C ABI 无目录接口）
 
 extension NativeEngineBridge {
+    fileprivate func modelRootURL() -> URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory,
+                                            in: .userDomainMask).first!
+        let root = base.appendingPathComponent("NairoClip/Models", isDirectory: true)
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        return root
+    }
+
+    fileprivate func removeModelJSON(_ ed: OpaquePointer, modelId: String) -> String {
+        guard modelId.range(of: "^[a-z0-9][a-z0-9_.-]{1,63}$",
+                            options: .regularExpression) != nil else {
+            return errJSON("非法模型 ID")
+        }
+        let result = dispatchEdit(ed, fn: "nc_model_remove",
+                                  args: "{\\"model_id\\":\\"\\(esc(modelId))\\"}")
+        guard let data = result.data(using: .utf8),
+              let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              root["ok"] as? Bool == true else { return result }
+        let target = modelRootURL().appendingPathComponent(modelId, isDirectory: true)
+        do {
+            if FileManager.default.fileExists(atPath: target.path) {
+                try FileManager.default.removeItem(at: target)
+            }
+            return okJSON("{\\"files_removed\\":true}")
+        } catch {
+            return errJSON("模型记录已删除，但模型文件清理失败：\\(error.localizedDescription)")
+        }
+    }
+
     fileprivate func modelsJSON(_ ed: OpaquePointer) -> String {
         var count: Int32 = 0
         var ids: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
