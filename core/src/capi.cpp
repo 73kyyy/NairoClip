@@ -159,6 +159,19 @@ struct NcEditor {
 
 namespace {
 
+bool aiFeatureRequiresPro(AiFeatureType feature) {
+    switch (feature) {
+        case AiFeatureType::Matting:
+        case AiFeatureType::FrameInterpolation:
+        case AiFeatureType::StemSeparation:
+        case AiFeatureType::DepthMap:
+        case AiFeatureType::SuperResolution:
+            return true;
+        default:
+            return false;
+    }
+}
+
 bool appAccessAllowed(const NcEditor* editor, std::int64_t nowUnix,
                        std::int64_t maxHeartbeatAgeSeconds, std::string* outReason) {
     auto deny = [&](const char* reason) {
@@ -6631,21 +6644,7 @@ int32_t nc_ai_feature_access(const NcEditor* editor, int32_t feature, int32_t lo
         return 0;
     }
     const bool requiresNetwork = aiFeatureRequiresNetwork(featureType);
-    // Pro 门控：抠像/补帧/超分/人声分离/深度图属 Pro（文档权益矩阵；
-    // 与既有 mattingAccessFor 等保持一致；此处供 UI 提前判断展示）。
-    bool requiresPro = false;
-    switch (featureType) {
-        case AiFeatureType::Matting:
-        case AiFeatureType::FrameInterpolation:
-        case AiFeatureType::StemSeparation:
-        case AiFeatureType::DepthMap:
-        case AiFeatureType::SuperResolution:
-            requiresPro = true;
-            break;
-        default:
-            requiresPro = false;
-            break;
-    }
+    const bool requiresPro = aiFeatureRequiresPro(featureType);
     if (out_requires_network != nullptr) *out_requires_network = requiresNetwork ? 1 : 0;
     if (out_requires_pro != nullptr) *out_requires_pro = requiresPro ? 1 : 0;
     // 可用性判定（文档 Part 5 第 26.1 节 + Part 6 第 41 节）
@@ -6654,6 +6653,11 @@ int32_t nc_ai_feature_access(const NcEditor* editor, int32_t feature, int32_t lo
             *out_reason = dupString("该功能需要联网AI算力支持，登录账号后即可使用");
         }
         return 0;  // 不可用（弹登录拦截弹窗）
+    }
+    if (requiresPro && !editor->entitlement.proActiveAt(
+            static_cast<std::int64_t>(std::time(nullptr)))) {
+        if (out_reason != nullptr) *out_reason = dupString("该功能需要有效的 Pro 会员权益");
+        return 0;
     }
     if (out_reason != nullptr) {
         *out_reason = dupString(std::string(aiFeatureDisplayName(featureType)) + "可用");
@@ -6694,6 +6698,12 @@ int32_t nc_ai_task_begin(NcEditor* editor, int32_t feature, uint64_t target_id,
                           &accessReason)) {
         if (out_error != nullptr) *out_error = dupString(accessReason);
         return failNc(NC_ERROR_LOCKED, accessReason);
+    }
+    const std::int64_t nowUnix = static_cast<std::int64_t>(std::time(nullptr));
+    if (aiFeatureRequiresPro(featureType) && !editor->entitlement.proActiveAt(nowUnix)) {
+        const std::string reason = "该 AI 功能需要有效的 Pro 会员权益";
+        if (out_error != nullptr) *out_error = dupString(reason);
+        return failNc(NC_ERROR_LOCKED, reason);
     }
     std::string failure;
     if (!editor->aiTask.begin(featureType, target_id, &failure)) {
