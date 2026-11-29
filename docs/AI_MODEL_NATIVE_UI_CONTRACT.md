@@ -25,7 +25,7 @@
 | `depth_estimation` | 单帧/视频深度估计 | Depth Anything 3 Small FP16 | 下载区（移动端峰值内存未通过前不内置） | 转换来源、许可、跨帧稳定性和移动端内存测试 |
 | `video_object_segmentation` | 视频目标分割/对象遮罩 | EdgeTAM FP16 | 下载区 | Android/iOS CPU 基线与硬件 EP 回退测试 |
 | `point_tracking` | 可选择点的物体/人物跟踪 | TAPNext++ 512 FP16 | 下载区 | FP16 转换、遮挡/长序列跟踪测试 |
-| `object_detection` | 人体/目标检测 | RF-DETR Nano FP16 | 下载区 | 仅采用许可已确认的 Large 权重；禁止误用 XL/2XL 权重 |
+| `object_detection` | 人体/目标检测 | RF-DETR Nano FP16 | 下载区 | Nano 权重的精确版本、体积与端侧性能尚待验收 |
 | `human_matting` | 视频人像 alpha 抠图 | PP-MattingV2 仅作待审候选；RVM 因 GPL-3.0 源码许可证排除 | 暂不打包 | PP-MattingV2 权重再分发许可未获上游明确答复前禁止自动下载/商用；不得用 EdgeTAM 对象遮罩冒充 alpha matting |
 | `camera_tracking_3d` | 3D 摄像机跟踪 | COLMAP 几何重建（可选复用 Depth Anything 3 Small 深度输出） | 桌面工具链优先 | COLMAP 是传统 SfM/MVS 软件，不新增神经模型权重；依赖许可证需逐项审查 |
 
@@ -75,7 +75,7 @@ Core 负责能力 ID、模型版本、模型状态、设备能力、任务状态
 | 图片超分 | SuperResolutionAdapter | 有旧超分入口 | x4 输入/输出签名、分块 halo、色彩空间、2x/4x 结果语义 |
 | 视频超分 | VideoSuperResolutionAdapter | 未完成 | 帧序列窗口、时序缓存、边界帧、取消和内存卸载 |
 | 补帧 | FrameInterpolationAdapter | 有旧 RIFE 入口 | RIFE 4.26 输入签名、timestep、padding、色彩空间 |
-| ASR | Whisper/ X-ASR Adapter | 当前 Whisper-tiny 专用 | 新模型 tokenizer、动态维度、KV cache、分段、语言限制和时间戳 |
+| ASR | Whisper Small Adapter | 当前 Whisper-tiny 专用 | 新模型 tokenizer、动态维度、KV cache、分段、语言限制和时间戳 |
 | 人声分离 | RoFormerAdapter | 当前 UVR-MDX 形状 | STFT/复数谱、归一化、overlap-add、声道和 44.1kHz 适配 |
 | 降噪 | GTCRNAdapter | 当前 DSP 谱减法 | 流式状态、采样率转换、分块/尾块、延迟和人声保真 |
 | OCR | OcrPipeline | 无完整闭环 | detector→旋转/裁切→recognizer→字典解码→坐标映射 |
@@ -132,13 +132,21 @@ UI 必须提供：下载同意/拒绝、下载进度/暂停/继续/取消、模�
 - 对应单元测试已更新为验证所有档位均返回 FP16。
 - 旧 `tools/fetch_models.sh` 的浮动旧模型下载 URL 已移除，改为只接受签名 manifest、HTTPS、精确字节数和 SHA-256 的下载器。
 
-已在本分支补齐的接口接线：\n- Android JNI 的 `nativeCall` 新增模型下载 begin/progress/pause/resume/cancel/finish/fail/state、resume-plan、storage-stats 操作，统一转调现有 C ABI。\n- `mobile/assets/engine.js` 增加模型目录、下载生命周期、断点坐标、存储统计、安装和删除包装，供现有 WebView 桥与后续 UI 契约复用。\n\n尚未完成（不得宣称已接通）：
+已在本分支补齐的接口接线：
+- Core 生产 catalog 已替换旧模型 ID，新增 12 个候选能力条目；全部保持 size=0 / pending-artifact-validation，禁止未验收模型下载或安装。
+- Android JNI 已增加模型下载 begin/progress/pause/resume/cancel/finish/fail/state、resume-plan、storage-stats 操作，统一转调现有 C ABI。
+- Android ModelRuntimeFacade.kt 已提供 UI 框架无关的 Kotlin 类型化接口；后续 Compose 可直接复用。
+- iOS NativeEngineBridge.swift 已增加相同模型目录、下载生命周期、续传、存储统计和文件安装调用；ModelRuntimeFacade.swift 提供 SwiftUI/原生 UI 类型化接口。
+- mobile/assets/engine.js 已增加模型目录、下载生命周期、断点坐标、存储统计、安装和删除包装；安装调用参数已与 Android/iOS 桥签名统一。
+- 模型下载脚本已增加断点续传、FP16 元数据与许可证字段检查，并兼容 Bash 3 的 SHA-256 比较。
+
+尚未完成（不得宣称已接通）：
 - 生产模型权重、固定 revision、FP16 ONNX、许可核验、真实文件字节数和哈希。
 - 所有 Adapter 的新模型张量实现和端到端推理。
 - OCR、视频超分、目标检测、点跟踪、3D 相机跟踪的完整实现。
-- Android Kotlin Facade 的原生 Compose 专用类型化包装、iOS/Desktop 对应 Facade 的完整状态流。
+- Desktop C++ Facade 与 Desktop 原生 UI 状态流。
 - 下载同意 UI、真实 HTTP 断点续传传输器、签名公钥正式配置、安装回滚和模型空间预算集成。
-- CI、单元测试、Android arm64 真机、iOS 和桌面 CPU/EP 验收。
+- CI 全量结果仍在运行；Kotlin/Swift Facade 尚未完成平台编译验收；Android arm64 真机、iOS 和桌面 CPU/EP 验收未执行。
 
 ## 7. 清理与兼容性要求
 
