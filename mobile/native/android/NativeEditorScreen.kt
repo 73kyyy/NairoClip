@@ -974,10 +974,25 @@ fun NativeEditorScreen(
                             activeTool = tool
                             activeSubTool = subTool
                         }
-                        tool == "音频" && subTool in setOf("音量", "淡入淡出") &&
-                            selectedTarget != null && onClipAudioChanged != null -> {
-                            activeTool = tool
-                            activeSubTool = subTool
+                        // These labels are defined by the repository L1/L2
+                        // inventory. Route them to the existing native audio panel
+                        // without changing the toolbar labels or ordering.
+                        tool == "剪辑" && subTool == "音量" &&
+                            selectedTarget != null && clipAudio != null &&
+                            onClipAudioChanged != null -> {
+                            activeTool = "音频"
+                            activeSubTool = "音量"
+                        }
+                        tool == "剪辑" && subTool == "降噪" &&
+                            selectedTarget != null && onClipDenoiseChanged != null -> {
+                            activeTool = "音频"
+                            activeSubTool = "降噪"
+                        }
+                        tool == "音频" && subTool == "淡化" &&
+                            selectedTarget != null && clipAudio != null &&
+                            onClipAudioChanged != null -> {
+                            activeTool = "音频"
+                            activeSubTool = "淡入淡出"
                         }
                         tool == "音频" && subTool == "降噪" &&
                             selectedTarget != null && onClipDenoiseChanged != null -> {
