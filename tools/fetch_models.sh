@@ -5,8 +5,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${NC_MODELS_DIR:-$ROOT/models}"
-MANIFEST="${NC_MODEL_MANIFEST:-$ROOT/models/manifest.json}"
-SIGNATURE="${NC_MODEL_SIGNATURE:-$ROOT/models/manifest.json.sig}"
+MANIFEST="${NC_MODEL_MANIFEST:-$ROOT/config/ai-models/manifest.json}"
+SIGNATURE="${NC_MODEL_SIGNATURE:-$ROOT/config/ai-models/manifest.json.sig}"
 PUBLIC_KEY="${NC_MODEL_PUBLIC_KEY:-$ROOT/keys/model-manifest-public.pem}"
 ONLY="${1:-}"
 
