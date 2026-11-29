@@ -1530,10 +1530,9 @@ int32_t nc_get_master_gain(const NcEditor* editor, double* out_gain_db);
 
 // ---- 会员权益（本地门控；tier 由平台层在服务端校验后更新）----
 
-/// 设置会员权益（平台层在服务端心跳校验后调用；默认 Free = fail-closed）。
-/// - tier：0 = Free，1 = Pro（其他值返回 NC_ERROR_INVALID_ARGUMENT）；
-/// - lifetime：是否永久买断（0/1）；
-/// - expires_at_unix：到期时间（Unix 秒；0 = 无到期信息）。
+/// 兼容旧接口：仅允许安全降级为 Free；禁止客户端直接授予 Pro。
+/// Pro/Free 权威权益只能由 nc_heartbeat_handle 接收有效服务端心跳后更新。
+/// tier：0 = Free；1 = Pro（返回 NC_ERROR_LOCKED）；其他值返回 NC_ERROR_INVALID_ARGUMENT。
 int32_t nc_set_entitlement(NcEditor* editor, int32_t tier, int32_t lifetime,
                            int64_t expires_at_unix);
 
