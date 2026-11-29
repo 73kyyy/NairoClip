@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nairoclip.example/schemas/ai-model-manifest-v1.json",
+  "title": "NairoClip signed AI model manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "manifest_version", "max_models_bytes", "artifacts"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "manifest_version": { "type": "string", "minLength": 1 },
+    "max_models_bytes": { "type": "integer", "minimum": 1, "maximum": 1363148800 },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "model_id", "version", "upstream_revision", "path", "url", "size_bytes",
+          "sha256", "precision", "license", "license_url", "runtime_version",
+          "opset", "input_signature", "output_signature", "platforms", "delivery"
+        ],
+        "properties": {
+          "model_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]{1,63}$" },
+          "version": { "type": "string", "minLength": 1 },
+          "upstream_revision": { "type": "string", "minLength": 7 },
+          "path": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*\\.\\.).+$" },
+          "url": { "type": "string", "format": "uri", "pattern": "^https://" },
+          "size_bytes": { "type": "integer", "minimum": 1 },
+          "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+          "precision": { "const": "fp16" },
+          "license": { "type": "string", "minLength": 1 },
+          "license_url": { "type": "string", "format": "uri" },
+          "runtime_version": { "type": "string", "minLength": 1 },
+          "opset": { "type": "integer", "minimum": 1 },
+          "input_signature": { "type": "array", "minItems": 1 },
+          "output_signature": { "type": "array", "minItems": 1 },
+          "platforms": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "enum": ["android-arm64", "ios-arm64", "windows-x64", "macos-arm64", "macos-x64", "linux-x64"] }
+          },
+          "delivery": { "enum": ["apk", "download"] },
+          "depends_on": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}
