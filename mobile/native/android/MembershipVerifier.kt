@@ -40,7 +40,6 @@ internal class MembershipVerifier(
         executor.execute {
             try {
                 verifyBlocking()
-                if (lastError == null) lastError = null
             } catch (failure: Throwable) {
                 lastError = failure.message ?: "会员状态验证失败"
                 runCatching { engine.markHeartbeatNetworkError() }
@@ -97,7 +96,7 @@ internal class MembershipVerifier(
             require(issuedAt > 0 && expiresAt > now) { "会员令牌已过期或时间字段缺失" }
             require(issuedAt <= now + CLOCK_SKEW_SECONDS) { "会员令牌签发时间异常" }
             require(now - issuedAt <= CLOCK_SKEW_SECONDS) { "会员令牌过旧" }
-            require(expiresAt - issuedAt in 1..MAX_TOKEN_LIFETIME_SECONDS) {
+            require(expiresAt - issuedAt in 1L..MAX_TOKEN_LIFETIME_SECONDS) {
                 "会员令牌有效期超过安全上限"
             }
 
@@ -151,7 +150,7 @@ internal class MembershipVerifier(
             .generatePublic(X509EncodedKeySpec(keyBytes))
         val verifier = Signature.getInstance("SHA256withRSA")
         verifier.initVerify(publicKey)
-        verifier.update("\${parts[0]}.\${parts[1]}".toByteArray(StandardCharsets.US_ASCII))
+        verifier.update((parts[0] + "." + parts[1]).toByteArray(StandardCharsets.US_ASCII))
         require(verifier.verify(signatureBytes)) { "会员授权令牌签名验证失败" }
         return JSONObject(String(payloadBytes, StandardCharsets.UTF_8))
     }
