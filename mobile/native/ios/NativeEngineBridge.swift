@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import WebKit
+import CryptoKit
 
 /// NairoClip · 引擎桥（iOS，C interop 直调 C ABI，不走 HTTP）
 /// ---------------------------------------------------------------------------
@@ -62,12 +63,39 @@ final class NativeEngineBridge: NSObject {
             models: function () {
               return ask({ op: 'models' });
             },
+            installModel: function (modelId, filePath) {
+              return ask({ op: 'installModel', modelId: modelId, path: filePath });
+            },
             listProjects: function () {
               return ask({ op: 'projects' });
             }
           };
         })();
         """
+    }
+
+    // MARK: - Shared model runtime facade entry points
+
+    func modelCatalogJSON() -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let ed = ensure() else { return "{\\"models\\":[]}" }
+        return modelsJSON(ed)
+    }
+
+    func modelActionJSON(_ operation: String, argsJSON: String) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let ed = ensure() else { return errJSON("引擎未初始化") }
+        guard operation.hasPrefix("nc_model_") else { return errJSON("非法模型操作") }
+        return dispatchEdit(ed, fn: operation, args: argsJSON)
+    }
+
+    func modelInstallJSON(modelId: String, filePath: String) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let ed = ensure() else { return errJSON("引擎未初始化") }
+        return installModelJSON(ed, modelId: modelId, filePath: filePath)
     }
 
     // MARK: - 生命周期
@@ -141,6 +169,9 @@ final class NativeEngineBridge: NSObject {
             return waveformJSON(ed, assetId: id)
         case "models":
             return modelsJSON(ed)
+        case "installModel":
+            return installModelJSON(ed, modelId: obj["modelId"] as? String ?? "",
+                                    filePath: obj["path"] as? String ?? "")
         case "projects":
             return projectsJSON()
         default:
@@ -229,6 +260,74 @@ final class NativeEngineBridge: NSObject {
         let a = Args(args)
         let ti = Int32(a.int("track", a.int("track_index", 0)))
         let cid = UInt64(a.int("clip_id", a.int("clip", 0)))
+
+        // Model lifecycle is part of the same Core C ABI contract on Android/iOS.
+        let modelId = a.str("model_id")
+        let nowUnix = a.int("now_unix", Int64(Date().timeIntervalSince1970))
+        switch fn {
+        case "nc_model_download_begin":
+            let rc = nc_model_download_begin(ed, modelId, a.int("total_bytes", 0), nowUnix)
+            return rc == NC_OK ? okJSON("{}") : errJSON("模型下载开始失败，错误码 \\(rc)")
+        case "nc_model_download_progress":
+            let rc = nc_model_download_progress(ed, modelId, a.int("downloaded_bytes", 0), nowUnix)
+            return rc == NC_OK ? okJSON("{}") : errJSON("模型下载进度更新失败，错误码 \\(rc)")
+        case "nc_model_download_pause":
+            let rc = nc_model_download_pause(ed, modelId, nowUnix)
+            return rc == NC_OK ? okJSON("{}") : errJSON("模型下载暂停失败，错误码 \\(rc)")
+        case "nc_model_download_resume":
+            let rc = nc_model_download_resume(ed, modelId, nowUnix)
+            return rc == NC_OK ? okJSON("{}") : errJSON("模型下载恢复失败，错误码 \\(rc)")
+        case "nc_model_download_cancel":
+            let rc = nc_model_download_cancel(ed, modelId, nowUnix)
+            return rc == NC_OK ? okJSON("{}") : errJSON("模型下载取消失败，错误码 \\(rc)")
+        case "nc_model_download_finish":
+            let rc = nc_model_download_finish(ed, modelId, nowUnix)
+            return rc == NC_OK ? okJSON("{}") : errJSON("模型下载完成状态更新失败，错误码 \\(rc)")
+        case "nc_model_download_fail":
+            let rc = nc_model_download_fail(ed, modelId, a.str("reason"), nowUnix)
+            return rc == NC_OK ? okJSON("{}") : errJSON("模型下载失败状态记录失败，错误码 \\(rc)")
+        case "nc_model_download_state":
+            var phase: Int32 = 0
+            var total: Int64 = 0
+            var downloaded: Int64 = 0
+            var message: UnsafeMutablePointer<CChar>?
+            let found = nc_model_download_state(ed, modelId, &phase, &total, &downloaded, &message)
+            defer { if let message { nc_free_string(message) } }
+            if found < 0 { return errJSON("读取模型下载状态失败") }
+            return okJSON("{\\"found\\":\\(found == 1 ? "true" : "false"),\\"phase\\":\\(phase),\\"total_bytes\\":\\(total),\\"downloaded_bytes\\":\\(downloaded),\\"message\\":\\"\\(esc(message.map { String(cString: $0) } ?? ""))\\"}")
+        case "nc_model_resume_plan":
+            var offset: Int64 = 0
+            var counter = [UInt8](repeating: 0, count: 16)
+            var skip: Int32 = 0
+            let rc = counter.withUnsafeMutableBufferPointer { ptr in
+                nc_model_resume_plan(ed, modelId, a.int("downloaded_bytes", 0),
+                                     &offset, ptr.baseAddress, &skip)
+            }
+            if rc != NC_OK { return errJSON("读取模型断点续传坐标失败，错误码 \\(rc)") }
+            let counterHex = counter.map { String(format: "%02x", $0) }.joined()
+            return okJSON("{\\"offset_bytes\\":\\(offset),\\"counter_hex\\":\\"\\(counterHex)\\",\\"intra_block_skip\\":\\(skip)}")
+        case "nc_model_storage_stats":
+            var modelBytes: Int64 = 0
+            var installed: Int32 = 0
+            var corrupt: Int32 = 0
+            var usage: UnsafeMutablePointer<CChar>?
+            var models: UnsafeMutablePointer<CChar>?
+            let rc = nc_model_storage_stats(ed, a.int("device_total_bytes", 0),
+                a.int("device_free_bytes", 0), &modelBytes, &installed, &corrupt, &usage, &models)
+            defer {
+                if let usage { nc_free_string(usage) }
+                if let models { nc_free_string(models) }
+            }
+            if rc != NC_OK { return errJSON("读取模型存储统计失败，错误码 \\(rc)") }
+            let usageText = usage.map { String(cString: $0) } ?? ""
+            let modelText = models.map { String(cString: $0) } ?? ""
+            return okJSON("{\\"model_bytes\\":\\(modelBytes),\\"installed_count\\":\\(installed),\\"corrupt_count\\":\\(corrupt),\\"usage_text\\":\\"\\(esc(usageText))\\",\\"model_text\\":\\"\\(esc(modelText))\\"}")
+        case "nc_model_remove":
+            let rc = nc_model_remove(ed, modelId)
+            return rc == NC_OK ? okJSON("{}") : errJSON("删除模型记录失败，错误码 \\(rc)")
+        default:
+            break
+        }
 
         switch fn {
         case "split":
@@ -485,6 +584,84 @@ private struct Args {
 // MARK: - 工程列表（平台层职责，C ABI 无目录接口）
 
 extension NativeEngineBridge {
+    fileprivate func modelsJSON(_ ed: OpaquePointer) -> String {
+        var count: Int32 = 0
+        var ids: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
+        let first = nc_model_catalog(&ids, 0, &count)
+        if first != NC_OK || count <= 0 { return "{\\"models\\":[]}" }
+        var actual: Int32 = 0
+        let rc = nc_model_catalog(&ids, count, &actual)
+        guard rc == NC_OK, let values = ids else {
+            if let ids { nc_free_string_array(ids, actual) }
+            return "{\\"models\\":[]}"
+        }
+        defer { nc_free_string_array(values, actual) }
+
+        var models: [[String: Any]] = []
+        for index in 0..<actual {
+            guard let rawId = values[Int(index)] else { continue }
+            let modelId = String(cString: rawId)
+            var name: UnsafeMutablePointer<CChar>?
+            var description: UnsafeMutablePointer<CChar>?
+            var size: Int32 = 0
+            var version: UnsafeMutablePointer<CChar>?
+            var requiresPro: Int32 = 0
+            var capability: Int32 = 0
+            let infoRc = nc_model_info(rawId, &name, &description, &size, &version,
+                                       &requiresPro, &capability)
+            defer {
+                if let name { nc_free_string(name) }
+                if let description { nc_free_string(description) }
+                if let version { nc_free_string(version) }
+            }
+            if infoRc != NC_OK { continue }
+            let versionText = version.map { String(cString: $0) } ?? ""
+            models.append([
+                "id": modelId,
+                "name": name.map { String(cString: $0) } ?? "",
+                "description": description.map { String(cString: $0) } ?? "",
+                "version": versionText,
+                "size_bytes": Int64(size),
+                "artifact_ready": size > 0 && versionText != "pending-artifact-validation",
+                "requires_pro": requiresPro,
+                "capability": capability,
+                "status": nc_model_status(ed, rawId),
+                "allowed": nc_model_access_allowed(ed, rawId)
+            ])
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: ["models": models]),
+              let json = String(data: data, encoding: .utf8) else {
+            return "{\\"models\\":[]}"
+        }
+        return json
+    }
+
+    fileprivate func installModelJSON(_ ed: OpaquePointer, modelId: String, filePath: String) -> String {
+        guard !modelId.isEmpty, !filePath.isEmpty else { return errJSON("模型 ID 或文件路径为空") }
+        let fileURL = URL(fileURLWithPath: filePath)
+        guard let data = try? Data(contentsOf: fileURL), !data.isEmpty else {
+            return errJSON("模型文件不存在或为空")
+        }
+        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        var installed: Int32 = 0
+        var message: UnsafeMutablePointer<CChar>?
+        let rc = data.withUnsafeBytes { raw in
+            modelId.withCString { idPtr in
+                filePath.withCString { pathPtr in
+                    digest.withCString { hashPtr in
+                        nc_model_install(ed, idPtr, raw.bindMemory(to: UInt8.self).baseAddress,
+                            Int64(data.count), pathPtr, hashPtr,
+                            Int64(Date().timeIntervalSince1970), &installed, &message)
+                    }
+                }
+            }
+        }
+        defer { if let message { nc_free_string(message) } }
+        if rc != NC_OK { return errJSON("模型安装校验失败，错误码 \\(rc)") }
+        let note = message.map { String(cString: $0) } ?? ""
+        return okJSON("{\\"installed\\":\\(installed),\\"message\\":\\"\\(esc(note))\\"}")
+    }
+
     /// 扫描 Documents 下的 .nclip 草稿，返回 {"projects":[...]}
     fileprivate func projectsJSON() -> String {
         let fm = FileManager.default
