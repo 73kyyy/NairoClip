@@ -303,6 +303,34 @@ const Engine = {
   modelRemove(modelId) {
     return this.modelAction('nc_model_remove', { model_id: modelId });
   },
+
+  /* AI 工具统一任务状态：所有模型功能共用 Core 的单活动任务状态机。 */
+  aiTaskAction(op, args = {}) {
+    return this.modelAction(op, args);
+  },
+  aiTaskBegin(feature, targetId = 0) {
+    return this.aiTaskAction('nc_ai_task_begin', { feature, target_id: targetId });
+  },
+  aiTaskProgress(progress, stageNote = '') {
+    return this.aiTaskAction('nc_ai_task_progress',
+      { progress: Math.max(0, Math.min(1, Number(progress) || 0)), stage_note: stageNote });
+  },
+  aiTaskSucceed(resultPayload = '') {
+    return this.aiTaskAction('nc_ai_task_succeed', { result_payload: resultPayload });
+  },
+  aiTaskFail(reason, retryable = false) {
+    return this.aiTaskAction('nc_ai_task_fail',
+      { reason: reason || '平台层未提供原因', retryable: retryable ? 1 : 0 });
+  },
+  aiTaskCancel() {
+    return this.aiTaskAction('nc_ai_task_cancel');
+  },
+  aiTaskReset() {
+    return this.aiTaskAction('nc_ai_task_reset');
+  },
+  aiTaskStatus() {
+    return this.aiTaskAction('nc_ai_task_status');
+  },
   modelInstall(modelId, filePath) {
     const b = this.bridge;
     if (!b || typeof b.installModel !== 'function') {
