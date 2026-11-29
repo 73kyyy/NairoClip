@@ -670,7 +670,7 @@ extension NativeEngineBridge {
             return errJSON("非法模型 ID")
         }
         let result = dispatchEdit(ed, fn: "nc_model_remove",
-                                  args: "{\\"model_id\\":\\"\\(esc(modelId))\\"}")
+                                  args: "{\"model_id\":\"\(esc(modelId))\"}")
         guard let data = result.data(using: .utf8),
               let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               root["ok"] as? Bool == true else { return result }
@@ -679,9 +679,9 @@ extension NativeEngineBridge {
             if FileManager.default.fileExists(atPath: target.path) {
                 try FileManager.default.removeItem(at: target)
             }
-            return okJSON("{\\"files_removed\\":true}")
+            return okJSON("{\"files_removed\":true}")
         } catch {
-            return errJSON("模型记录已删除，但模型文件清理失败：\\(error.localizedDescription)")
+            return errJSON("模型记录已删除，但模型文件清理失败：\(error.localizedDescription)")
         }
     }
 
