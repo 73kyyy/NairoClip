@@ -79,6 +79,19 @@ jobs:
         # 这里直接调真编译器，两种配置各验一遍。
         run: python3 tools/check_cond_compile.py .
 
+      - name: AI 模型清单与下载器静态检查
+        run: |
+          bash -n tools/fetch_models.sh
+          python3 -m json.tool config/ai-models/manifest.schema.json >/dev/null
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          schema = json.loads(Path("config/ai-models/manifest.schema.json").read_text())
+          assert schema["properties"]["max_models_bytes"]["maximum"] == 1363148800
+          assert schema["properties"]["artifacts"]["items"]["properties"]["precision"]["const"] == "fp16"
+          print("AI model manifest schema and FP16 delivery contract: OK")
+          PY
+
       - name: 前端静态检查
         # CI 此前只编译 C++/Kotlin，mobile/assets/*.js|css 与 pages/*.html
         # 完全没有验证。这个检查补上三类高频事故：图标 <use> 引用了
