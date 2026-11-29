@@ -930,113 +930,86 @@ NC_TEST(Capi, ClipMaskSetGetAndClear) {
 NC_TEST(Capi, ModelCatalogAndInfo) {
     int32_t count = 0;
     NC_CHECK_EQ(nc_model_catalog(nullptr, 0, &count), NC_OK);
-    /* 7 个：matting_basic / whisper_zh / flow_interp / super_res_2x4x /
-       stem_sep / translate_zh_en_m2m / depth_midas。
-       tts_zh 已于 2026-11-06 移除（缺符号表 + 无 tts_ai.cpp，是假功能）。 */
-    NC_CHECK(count >= 7);
+    NC_CHECK_EQ(count, 12);
 
     char** ids = nullptr;
-    NC_CHECK_EQ(nc_model_catalog(&ids, count, &count), NC_OK);
+    int32_t got = 0;
+    NC_CHECK_EQ(nc_model_catalog(&ids, count, &got), NC_OK);
     NC_CHECK(ids != nullptr);
-    bool foundWhisper = false;
-    for (int32_t i = 0; i < count; ++i) {
-        if (std::strcmp(ids[i], "whisper_zh") == 0) {
-            foundWhisper = true;
+    NC_CHECK_EQ(got, count);
+    const char* expected[] = {
+        "real_esrgan_x4plus_fp16", "hat_s_x4_fp16", "video_super_resolution_candidate",
+        "practical_rife_426_fp16", "whisper_small_multilingual_fp16",
+        "mini_bs_roformer_v2_5_fp16", "gtcrn_fp16", "pp_ocrv6_small_fp16",
+        "depth_anything_3_small_fp16", "edgetam_fp16", "tapnextpp_512_fp16",
+        "rf_detr_nano_fp16"};
+    for (const char* wanted : expected) {
+        bool found = false;
+        for (int32_t i = 0; i < got; ++i) {
+            if (std::strcmp(ids[i], wanted) == 0) found = true;
         }
+        NC_CHECK(found);
     }
-    NC_CHECK(foundWhisper);
-    nc_free_string_array(ids, count);
+    nc_free_string_array(ids, got);
 
-    // 目录信息（文档展示值 240MB）
     char* name = nullptr;
     char* description = nullptr;
     char* version = nullptr;
-    int32_t sizeBytes = 0;
+    int32_t sizeBytes = -1;
     int32_t requiresPro = -1;
     int32_t capability = -1;
-    NC_CHECK_EQ(nc_model_info("whisper_zh", &name, &description, &sizeBytes, &version,
-                              &requiresPro, &capability),
-                NC_OK);
+    NC_CHECK_EQ(nc_model_info("whisper_small_multilingual_fp16", &name, &description,
+                              &sizeBytes, &version, &requiresPro, &capability), NC_OK);
     NC_CHECK(name != nullptr && std::strlen(name) > 0);
-    NC_CHECK_EQ(sizeBytes, 240 * 1024 * 1024);
+    NC_CHECK_EQ(sizeBytes, 0);  // 精确产物体积未验收，不得伪造
     NC_CHECK_EQ(requiresPro, 0);
-    NC_CHECK_EQ(capability, 1 + 2);  // ModelCapability::SpeechToText == 3
+    NC_CHECK_EQ(capability, 3);  // ModelCapability::SpeechToText
+    NC_CHECK(version != nullptr);
+    NC_CHECK(std::strcmp(version, "pending-artifact-validation") == 0);
     nc_free_string(name);
     nc_free_string(description);
     nc_free_string(version);
 
-    // 未知模型
+    NC_CHECK_EQ(nc_model_info("whisper_zh", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr),
+                NC_ERROR_NOT_FOUND);
     NC_CHECK_EQ(nc_model_info("nope", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr),
                 NC_ERROR_NOT_FOUND);
     NC_CHECK_EQ(nc_model_info(nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr),
                 NC_ERROR_INVALID_ARGUMENT);
 }
 
-NC_TEST(Capi, ModelStatusLifecycle) {
+NC_TEST(Capi, ModelDownloadRejectsUnverifiedArtifacts) {
     NcEditor* editor = nc_editor_create();
-    // 初始未下载
-    NC_CHECK_EQ(nc_model_status(editor, "matting_basic"), 0);
+    NC_CHECK(editor != nullptr);
     const std::int64_t now = 1700000000;
+    const char* modelId = "whisper_small_multilingual_fp16";
 
-    // 开始下载（120MB）
-    const int64_t total = 120LL * 1024 * 1024;
-    NC_CHECK_EQ(nc_model_download_begin(editor, "matting_basic", total, now), NC_OK);
-    NC_CHECK_EQ(nc_model_status(editor, "matting_basic"), 1);  // Downloading
+    // 候选模型尚未有精确 FP16 文件、SHA-256 和签名 manifest，所有下载状态变更必须拒绝。
+    NC_CHECK_EQ(nc_model_status(editor, modelId), 0);
+    NC_CHECK_EQ(nc_model_download_begin(editor, modelId, 1024, now), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_model_download_progress(editor, modelId, 10, now + 1), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_model_download_pause(editor, modelId, now + 2), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_model_download_resume(editor, modelId, now + 3), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_model_download_cancel(editor, modelId, now + 4), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_model_download_finish(editor, modelId, now + 5), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_model_download_fail(editor, modelId, "test", now + 6), NC_ERROR_UNSUPPORTED);
 
     int32_t phase = -1;
-    int64_t outTotal = 0;
-    int64_t outDone = 0;
-    char* message = nullptr;
-    NC_CHECK_EQ(nc_model_download_state(editor, "matting_basic", &phase, &outTotal, &outDone,
-                                        &message),
-                1);
-    NC_CHECK_EQ(phase, 1);
-    NC_CHECK_EQ(outTotal, total);
-    nc_free_string(message);
+    int64_t total = -1, downloaded = -1;
+    NC_CHECK_EQ(nc_model_download_state(editor, modelId, &phase, &total, &downloaded, nullptr), 0);
+    NC_CHECK_EQ(nc_model_resume_plan(editor, modelId, 0, nullptr, nullptr, nullptr),
+                NC_ERROR_UNSUPPORTED);
 
-    // 进度更新
-    NC_CHECK_EQ(nc_model_download_progress(editor, "matting_basic", total / 2, now + 1), NC_OK);
-    NC_CHECK_EQ(nc_model_download_state(editor, "matting_basic", nullptr, nullptr, &outDone,
-                                        nullptr),
-                1);
-    NC_CHECK_EQ(outDone, total / 2);
-
-    // 暂停 → 恢复（断点保留）
-    NC_CHECK_EQ(nc_model_download_pause(editor, "matting_basic", now + 2), NC_OK);
-    NC_CHECK_EQ(nc_model_download_resume(editor, "matting_basic", now + 3), NC_OK);
-    NC_CHECK_EQ(nc_model_download_state(editor, "matting_basic", nullptr, nullptr, &outDone,
-                                        nullptr),
-                1);
-    NC_CHECK_EQ(outDone, total / 2);
-
-    // 下载完成 → 校验 → 安装（提供正确摘要）
-    NC_CHECK_EQ(nc_model_download_finish(editor, "matting_basic", now + 4), NC_OK);
-    NC_CHECK_EQ(nc_model_status(editor, "matting_basic"), 5);  // Verifying
-
-    // 构造密文载荷 + 摘要（模拟真实下载结果）
-    std::vector<std::uint8_t> payload(1024);
-    for (std::size_t i = 0; i < payload.size(); ++i) {
-        payload[i] = static_cast<std::uint8_t>(i & 0xff);
-    }
-    // 摘要由测试侧计算（内部 API 可用；此处用 C ABI 安装路径验证校验逻辑）
-    char* installMessage = nullptr;
+    std::vector<std::uint8_t> payload(16, 0x5a);
     int32_t installed = -1;
-    NC_CHECK_EQ(nc_model_install(editor, "matting_basic", payload.data(),
-                                 static_cast<int64_t>(payload.size()), "/models/matting_basic.bin",
-                                 "deadbeef", now + 5, &installed, &installMessage),
-                NC_OK);
-    NC_CHECK_EQ(installed, 0);  // 摘要不匹配 → 拒绝
-    NC_CHECK(installMessage != nullptr);
-    nc_free_string(installMessage);
-    NC_CHECK_EQ(nc_model_status(editor, "matting_basic"), 3);  // Corrupt
+    NC_CHECK_EQ(nc_model_install(editor, modelId, payload.data(),
+                                 static_cast<int64_t>(payload.size()), "/models/pending.bin",
+                                 "0000000000000000000000000000000000000000000000000000000000000000",
+                                 now + 7, &installed, nullptr), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_model_download_begin(editor, "whisper_zh", 1024, now), NC_ERROR_NOT_FOUND);
 
-    // 删除记录
-    NC_CHECK_EQ(nc_model_remove(editor, "matting_basic"), NC_OK);
-    NC_CHECK_EQ(nc_model_status(editor, "matting_basic"), 0);
-
-    // 空安全
-    NC_CHECK_EQ(nc_model_status(nullptr, "x"), -1);
-    NC_CHECK_EQ(nc_model_download_begin(editor, "ghost", 100, now), NC_ERROR_NOT_FOUND);
+    // 移除旧记录仍允许执行，以便清理升级前残留的本地状态。
+    NC_CHECK_EQ(nc_model_remove(editor, "whisper_zh"), NC_OK);
     nc_editor_destroy(editor);
 }
 
