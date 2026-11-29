@@ -77,6 +77,38 @@ bool aiFeatureFromInt(int value, AiFeatureType& out) {
     return true;
 }
 
+bool aiFeatureCandidateModelIds(AiFeatureType feature,
+                                std::vector<std::string>& outputModelIds) {
+    outputModelIds.clear();
+    switch (feature) {
+        case AiFeatureType::FrameInterpolation:
+            outputModelIds.emplace_back("practical_rife_426_fp16");
+            return true;
+        case AiFeatureType::SuperResolution:
+            // Default image-SR candidate. HAT-S is a separately selected quality
+            // profile, not a second mandatory model in the same inference session.
+            outputModelIds.emplace_back("real_esrgan_x4plus_fp16");
+            return true;
+        case AiFeatureType::StemSeparation:
+            outputModelIds.emplace_back("mini_bs_roformer_v2_5_fp16");
+            return true;
+        case AiFeatureType::DepthMap:
+            outputModelIds.emplace_back("depth_anything_3_small_fp16");
+            return true;
+        case AiFeatureType::SpeechToSubtitle:
+            outputModelIds.emplace_back("whisper_small_multilingual_fp16");
+            return true;
+        case AiFeatureType::None:
+        case AiFeatureType::Matting:
+        case AiFeatureType::SubtitleTranslate:
+        case AiFeatureType::Tts:
+        case AiFeatureType::CameraTracking:
+        case AiFeatureType::ReferenceEdit:
+            return false;
+    }
+    return false;
+}
+
 bool aiFeatureRequiresNetwork(AiFeatureType feature) {
     // 文档 Part 6 第 41.3 节：智能抠像/光流补帧/超分辨率/人声分离/镜头追踪/
     // 字幕翻译/TTS/参考仿剪/深度图 共 9 项需登录（联网算力）。
