@@ -63,8 +63,15 @@ class NativePreviewSurfaceController(
                 if (bufferWidth != width || bufferHeight != height) {
                     invalidatePendingRender()
                 }
-                bufferWidth = width
-                bufferHeight = height
+                bufferWidth = width.takeIf { NativePreviewSurfaceSizeSpec.isUsable(it, height) } ?: 0
+                bufferHeight = height.takeIf { NativePreviewSurfaceSizeSpec.isUsable(width, it) } ?: 0
+                if (!NativePreviewSurfaceSizeSpec.isUsable(bufferWidth, bufferHeight)) {
+                    // A transient zero-sized buffer must not leave the previous
+                    // ANativeWindow/EGL target attached and eligible for stale draws.
+                    if (attached) NativeEngineBridge.detachSurface()
+                    attached = false
+                    return@onSurfaceSizeChanged
+                }
                 attachCurrentSurface()
             }
         }
