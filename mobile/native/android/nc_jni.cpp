@@ -2859,8 +2859,12 @@ Java_com_nairoclip_app_NativeEngineBridge_nativeModels(JNIEnv* env, jobject, jlo
 
         j += "{\"id\":\"" + JEsc(ids[i]) + "\"";
         j += ",\"name\":\"" + JEsc(name ? name : "") + "\"";
+        j += ",\"description\":\"" + JEsc(desc ? desc : "") + "\"";
         j += ",\"version\":\"" + JEsc(ver ? ver : "") + "\"";
         j += ",\"size_bytes\":" + std::to_string(size);
+        const bool artifactReady = size > 0 && ver != nullptr &&
+            std::string(ver) != "pending-artifact-validation";
+        j += ",\"artifact_ready\":" + std::string(artifactReady ? "true" : "false");
         j += ",\"requires_pro\":" + std::to_string(pro);
         j += ",\"capability\":" + std::to_string(cap);
         j += ",\"status\":" + std::to_string(st);
