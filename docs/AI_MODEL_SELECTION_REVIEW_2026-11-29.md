@@ -131,5 +131,10 @@ To avoid leaving local capabilities outside the common task contract, the Core e
 | 15 | `object_detection` | `rf_detr_nano_fp16` | Candidate only |
 | 16 | `video_super_resolution` | `video_super_resolution_candidate` | Placeholder candidate; no model selected |
 
-IDs 0–10 retain their existing numeric values for C ABI and serialized-project compatibility. The accepted integer range is now 0–16. Appending these IDs does not imply that UI entry points, inference adapters, model artifacts, or production entitlement policy are complete. In particular, ID 16 is deliberately mapped to a placeholder catalog entry and must remain unavailable until a real temporal video-SR model is selected and validated.
+IDs 0–10 retain their existing numeric values for C ABI and serialized-project compatibility.
+
+### Local feature authentication boundary
+
+The Core network/login predicate explicitly returns `false` for IDs 10–16 (local ASR and the newly appended local inference features). This does not mean those features are ready: artifact verification, provider availability, and successful inference-session creation remain independent mandatory gates. The legacy cloud feature policy for IDs 1–9 is unchanged. Product Pro entitlement remains a separate policy and must not be inferred from the network predicate.
+ The accepted integer range is now 0–16. Appending these IDs does not imply that UI entry points, inference adapters, model artifacts, or production entitlement policy are complete. In particular, ID 16 is deliberately mapped to a placeholder catalog entry and must remain unavailable until a real temporal video-SR model is selected and validated.
 
