@@ -382,6 +382,38 @@ class NativeEngineBridge(
     
         }}
 
+    /** 删除模型记录及其专属目录；路径约束防止 model_id 逃逸模型根目录。 */
+    @JavascriptInterface
+    fun removeModel(modelId: String): String {
+        synchronized(stateLock) {
+            if (!modelId.matches(Regex("^[a-z0-9][a-z0-9_.-]{1,63}$"))) {
+                return err("非法模型 ID")
+            }
+            val root = modelRoot() ?: return err("模型目录不可用")
+            val rootCanonical = try { root.canonicalFile } catch (e: Throwable) {
+                return err("解析模型根目录失败：${e.message}")
+            }
+            val target = java.io.File(rootCanonical, modelId)
+            val targetCanonical = try { target.canonicalFile } catch (e: Throwable) {
+                return err("解析模型目录失败：${e.message}")
+            }
+            if (targetCanonical.parentFile != rootCanonical) return err("模型路径越界")
+
+            val coreResult = try {
+                JSONObject(nativeCall(ensure(), "nc_model_remove",
+                    JSONObject().put("model_id", modelId).toString()))
+            } catch (e: Throwable) {
+                return err("删除模型记录失败：${e.message}")
+            }
+            if (!coreResult.optBoolean("ok")) return coreResult.toString()
+
+            val removed = !targetCanonical.exists() || targetCanonical.deleteRecursively()
+            if (!removed) return err("模型记录已删除，但模型文件清理失败")
+            return JSONObject().put("ok", true).put("code", 0)
+                .put("message", "").put("result", JSONObject().put("files_removed", true)).toString()
+        }
+    }
+
     /** 模型文件应放的目录（应用私有）。 */
     @JavascriptInterface
     fun modelsDir(): String = modelRoot()?.absolutePath ?: ""
