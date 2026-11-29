@@ -47,6 +47,19 @@ jobs:
           echo "Debug APK bytes: $SIZE"
           test "$SIZE" -le 524288000
 
+  ios-swift-parse:
+    name: ios-swift-parse
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: '6.0'
+      - name: Parse iOS native bridge and facade
+        run: |
+          swiftc -frontend -parse mobile/native/ios/NativeEngineBridge.swift mobile/native/ios/ModelRuntimeFacade.swift
+
   build-and-test:
     name: build-and-test
     runs-on: ubuntu-latest
