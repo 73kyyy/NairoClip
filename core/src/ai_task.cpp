@@ -19,6 +19,12 @@ const char* aiFeatureName(AiFeatureType feature) {
         case AiFeatureType::DepthMap: return "depth_map";
         case AiFeatureType::ReferenceEdit: return "reference_edit";
         case AiFeatureType::SpeechToSubtitle: return "speech_to_subtitle";
+        case AiFeatureType::AudioDenoise: return "audio_denoise";
+        case AiFeatureType::Ocr: return "ocr";
+        case AiFeatureType::ObjectSegmentation: return "object_segmentation";
+        case AiFeatureType::PointTracking: return "point_tracking";
+        case AiFeatureType::ObjectDetection: return "object_detection";
+        case AiFeatureType::VideoSuperResolution: return "video_super_resolution";
     }
     return "none";
 }
@@ -36,6 +42,12 @@ const char* aiFeatureDisplayName(AiFeatureType feature) {
         case AiFeatureType::DepthMap: return "深度图";
         case AiFeatureType::ReferenceEdit: return "参考仿剪";
         case AiFeatureType::SpeechToSubtitle: return "识别字幕";
+        case AiFeatureType::AudioDenoise: return "音频降噪";
+        case AiFeatureType::Ocr: return "文字识别";
+        case AiFeatureType::ObjectSegmentation: return "视频对象分割";
+        case AiFeatureType::PointTracking: return "多点跟踪";
+        case AiFeatureType::ObjectDetection: return "目标检测";
+        case AiFeatureType::VideoSuperResolution: return "视频时序超分";
     }
     return "无";
 }
@@ -50,7 +62,7 @@ bool aiFeatureFromString(const char* text, AiFeatureType& out) {
             c = static_cast<char>(c - 'A' + 'a');
         }
     }
-    for (int i = 0; i <= 10; ++i) {
+    for (int i = 0; i <= 16; ++i) {
         const auto feature = static_cast<AiFeatureType>(i);
         if (s == aiFeatureName(feature)) {
             out = feature;
@@ -70,7 +82,7 @@ bool aiFeatureFromString(const char* text, AiFeatureType& out) {
 }
 
 bool aiFeatureFromInt(int value, AiFeatureType& out) {
-    if (value < 0 || value > 10) {
+    if (value < 0 || value > 16) {
         return false;
     }
     out = static_cast<AiFeatureType>(value);
@@ -97,6 +109,24 @@ bool aiFeatureCandidateModelIds(AiFeatureType feature,
             return true;
         case AiFeatureType::SpeechToSubtitle:
             outputModelIds.emplace_back("whisper_small_multilingual_fp16");
+            return true;
+        case AiFeatureType::AudioDenoise:
+            outputModelIds.emplace_back("gtcrn_fp16");
+            return true;
+        case AiFeatureType::Ocr:
+            outputModelIds.emplace_back("pp_ocrv6_small_fp16");
+            return true;
+        case AiFeatureType::ObjectSegmentation:
+            outputModelIds.emplace_back("edgetam_fp16");
+            return true;
+        case AiFeatureType::PointTracking:
+            outputModelIds.emplace_back("tapnextpp_512_fp16");
+            return true;
+        case AiFeatureType::ObjectDetection:
+            outputModelIds.emplace_back("rf_detr_nano_fp16");
+            return true;
+        case AiFeatureType::VideoSuperResolution:
+            outputModelIds.emplace_back("video_super_resolution_candidate");
             return true;
         case AiFeatureType::None:
         case AiFeatureType::Matting:
