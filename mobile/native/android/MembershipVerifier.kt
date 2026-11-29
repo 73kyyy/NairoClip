@@ -69,6 +69,7 @@ internal class MembershipVerifier(
         val connection = URL("$backend/v1/app/access/heartbeat").openConnection() as HttpsURLConnection
         try {
             connection.requestMethod = "POST"
+            connection.instanceFollowRedirects = false
             connection.connectTimeout = 12_000
             connection.readTimeout = 12_000
             connection.doOutput = true
@@ -113,7 +114,8 @@ internal class MembershipVerifier(
             val connectivity = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val activeNetwork = connectivity.activeNetwork
             val capabilities = activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
-            require(capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+            require(capabilities != null &&
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
                 capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
                 "会员校验响应返回时网络已断开"
             }
@@ -124,8 +126,8 @@ internal class MembershipVerifier(
                 .put("server_locked", if (claims.optBoolean("server_locked", false)) 1 else 0)
                 .put("server_time_unix", claims.optLong("server_time_unix", 0))
                 .put("tier", tier)
-                .put("lifetime", if (claims.optBoolean("lifetime", false)) 1 else 0)
-                .put("expires_at_unix", claims.optLong("expires_at_unix", 0))
+                .put("lifetime", if (lifetime) 1 else 0)
+                .put("expires_at_unix", entitlementExpiresAt)
                 .put("active_devices", claims.optInt("active_devices", 0))
                 .put("device_limit", claims.optInt("device_limit", 0))
                 .put("message", claims.optString("message", "账号与会员状态验证成功"))
