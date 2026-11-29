@@ -140,9 +140,11 @@ bool aiFeatureCandidateModelIds(AiFeatureType feature,
 }
 
 bool aiFeatureRequiresNetwork(AiFeatureType feature) {
-    // Local model-backed features do not require login/network for inference.
-    // Model download may require connectivity, but that is a separate lifecycle
-    // concern and must not be conflated with runtime authentication.
+    // Feature-specific network dependency only; this is NOT the application-wide
+    // online access gate. NairoClip itself requires a live server-validated
+    // authorization session before any feature can be used, including local models.
+    // Keep this predicate narrow so callers can still distinguish local inference
+    // from cloud-backed AI services.
     switch (feature) {
         case AiFeatureType::FrameInterpolation:
         case AiFeatureType::SuperResolution:
