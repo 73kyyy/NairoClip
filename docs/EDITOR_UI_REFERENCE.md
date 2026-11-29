@@ -10,6 +10,16 @@
 - The NairoClip repository source remains the authority for the actual feature inventory, button semantics, event handlers, and command wiring.
 - Do not infer or replace feature behavior from icon appearance alone.
 
+## User scope clarification (2026-11-29)
+
+The saved screenshot is the complete editor UI specification, not a starting point for a redesign. Native migration must reproduce the screenshot as-is. The **only permitted visual/layout planning area is the bottom first-/second-level tool-category toolbar**.
+
+- Do not resize, reposition, restyle, replace, add, or remove any control outside that bottom category toolbar.
+- Do not change the top share/export controls, preview frame or expand control, quick-action circles, timeline/ruler/readout, track controls, playhead, transport buttons, spacings, or region heights.
+- The bottom category toolbar may use horizontal scrolling to expose the repository's complete L1/L2 feature inventory. Keep its placement and allotted region from the screenshot; do not borrow space from other regions.
+- L1 categories and L2 actions must follow the existing repository feature definitions and order. Native implementation may route supported actions to native panels; unavailable native actions must retain the existing legacy fallback until their native command path is complete.
+- The reference PNG is immutable. Never edit, crop, redraw, overwrite, or replace it.
+
 ## Layout invariants
 
 Unless the user explicitly changes them, preserve the screenshot's:
