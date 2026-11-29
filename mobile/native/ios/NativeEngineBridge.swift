@@ -739,7 +739,13 @@ extension NativeEngineBridge {
 
     fileprivate func installModelJSON(_ ed: OpaquePointer, modelId: String, filePath: String) -> String {
         guard !modelId.isEmpty, !filePath.isEmpty else { return errJSON("模型 ID 或文件路径为空") }
-        let fileURL = URL(fileURLWithPath: filePath)
+        let modelRoot = modelRootURL().appendingPathComponent(modelId, isDirectory: true)
+            .resolvingSymlinksInPath().standardizedFileURL
+        let fileURL = URL(fileURLWithPath: filePath).resolvingSymlinksInPath().standardizedFileURL
+        let requiredPrefix = modelRoot.path.hasSuffix("/") ? modelRoot.path : modelRoot.path + "/"
+        guard fileURL.path.hasPrefix(requiredPrefix) else {
+            return errJSON("模型文件必须位于对应 model_id 的应用私有目录中")
+        }
         guard let data = try? Data(contentsOf: fileURL), !data.isEmpty else {
             return errJSON("模型文件不存在或为空")
         }
