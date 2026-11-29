@@ -25,6 +25,13 @@ void authorizeForTest(NcEditor* editor) {
                               "test heartbeat", nullptr, nullptr);
 }
 
+void authorizeProForTest(NcEditor* editor) {
+    const auto now = static_cast<std::int64_t>(std::time(nullptr));
+    (void)nc_app_access_set_network_state(editor, 1);
+    (void)nc_heartbeat_handle(editor, now, 1, 0, now + 86400, 1, 3, 1, 0,
+                              "test Pro heartbeat", nullptr, nullptr);
+}
+
 std::string takeString(char* text) {
     if (text == nullptr) {
         return std::string();
@@ -323,12 +330,23 @@ NC_TEST(AiTask, CapiLoginGate) {
     NC_CHECK_EQ(requiresNetwork, 1);
     NC_CHECK_EQ(requiresPro, 1);  // 抠像为 Pro
     NC_CHECK(!takeString(reason).empty());
-    // 已登录 → 可用
+    // 登录不等于 Pro：Free 用户仍不能使用 Pro 抠像。
+    NC_CHECK_EQ(nc_ai_feature_access(editor, 1, 1, &requiresNetwork, &requiresPro, &reason), 0);
+    NC_CHECK_EQ(requiresPro, 1);
+    NC_CHECK(!takeString(reason).empty());
+    authorizeProForTest(editor);
     NC_CHECK_EQ(nc_ai_feature_access(editor, 1, 1, nullptr, nullptr, &reason), 1);
     (void)takeString(reason);
-    // 所有已选定端侧模型功能均不要求登录；模型/后端准备状态由独立运行时门控检查。
-    const std::int32_t localFeatures[] = {2, 3, 4, 8, 10, 11, 12, 13, 14, 15, 16};
-    for (std::int32_t localFeature : localFeatures) {
+
+    // 免费本地模型不要求 Pro；Pro 本地模型必须有有效会员。
+    const std::int32_t freeLocalFeatures[] = {10, 11, 12, 13, 14, 15, 16};
+    for (std::int32_t localFeature : freeLocalFeatures) {
+        requiresNetwork = -1;
+        NC_CHECK_EQ(nc_ai_feature_access(editor, localFeature, 0, &requiresNetwork, nullptr, nullptr), 1);
+        NC_CHECK_EQ(requiresNetwork, 0);
+    }
+    const std::int32_t proLocalFeatures[] = {2, 3, 4, 8};
+    for (std::int32_t localFeature : proLocalFeatures) {
         requiresNetwork = -1;
         NC_CHECK_EQ(nc_ai_feature_access(editor, localFeature, 0, &requiresNetwork, nullptr, nullptr), 1);
         NC_CHECK_EQ(requiresNetwork, 0);
@@ -351,7 +369,7 @@ NC_TEST(AiTask, CapiTaskLifecycle) {
     // 本地 AI 任务同样必须先通过应用级在线会员校验。
     NC_CHECK_EQ(nc_ai_task_begin(editor, 3, 77, nullptr), NC_ERROR_LOCKED);
     // 开始任务
-    authorizeForTest(editor);
+    authorizeProForTest(editor);
     NC_CHECK_EQ(nc_ai_task_begin(editor, 3, 77, nullptr), NC_OK);  // 超分辨率
     NC_CHECK_EQ(nc_ai_task_status(editor, &feature, &state, &progress, nullptr, nullptr, nullptr,
                                   nullptr),
@@ -390,7 +408,7 @@ NC_TEST(AiTask, CapiTaskLifecycle) {
 
 NC_TEST(AiTask, CapiFailureFlow) {
     NcEditor* editor = nc_editor_create();
-    authorizeForTest(editor);
+    authorizeProForTest(editor);
     NC_CHECK_EQ(nc_ai_task_begin(editor, 4, 0, nullptr), NC_OK);  // 人声分离
     // 失败（原因 + 可重试）
     NC_CHECK_EQ(nc_ai_task_fail(editor, "未检测到人声", 1), NC_OK);
