@@ -54,7 +54,9 @@
 - 原生 UI、WebView fallback、Android JNI、iOS Swift Facade、C ABI 和模型/任务执行入口必须共享同一授权会话，不能只在 UI 层拦截。
 - 网络/授权失效时任务安全取消或收尾；恢复连接并重新授权后才允许新任务。
 
-当前实现状态：该规则已纳入产品/架构契约，但现有分支尚未完成服务端授权 API、签名授权上下文、Android/iOS 网络状态监听、应用级锁定态及 C ABI/JNI/Swift 执行入口强制校验。完成这些接线前不得宣称全软件联网门禁已经生效。
+当前实现状态（2026-11-29）：Core 已增加 fail-closed `nc_app_access_status` / `nc_app_access_set_network_state`，新 Editor 默认拒绝；断网会撤销心跳授权，重新联网必须再次通过服务端心跳；会员/心跳锁定只能由新的有效服务端响应解除。`nc_ai_task_begin`、模型访问/下载/安装、命令入口和导出入口已增加 Core 门禁。Android 已增加 typed JNI（不向 WebView 暴露会员回填入口）、网络状态监听、全屏锁定遮罩，并在 WebView 引擎桥拦截命令、模型、预览、工程列表等操作；iOS Swift Facade 已增加 native-only 门禁方法，但尚无 iOS App Shell 接入。
+
+**尚未完成、不可宣称已验收**：`AUTH_BACKEND` 目前只是构建配置；现有 `auth.js` 仍在客户端生成本地 UID，Android 微信/QQ 桥只完成第三方身份回调，没有把身份凭据交换成 NairoClip 服务端会话；仓库未发现可确认的会员心跳 endpoint、响应签名协议/公钥和服务端实现。因此 Android 目前会在网络在线但尚无有效服务端心跳时继续锁定，这是预期 fail-closed 行为，不会假装免费/Pro 验证成功。下一步必须落实服务端会话交换、心跳 API、响应签名验证和原生 MembershipVerifier，再接通 Android 解锁；iOS 需复用同一协议。
 ## 3. Core 单一事实来源
 
 Core 负责能力 ID、模型版本、模型状态、设备能力、任务状态、错误码与交互状态。平台层不得复制设备分档或模型选择规则。
