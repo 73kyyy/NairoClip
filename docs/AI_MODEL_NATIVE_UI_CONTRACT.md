@@ -129,12 +129,12 @@ UI 必须提供：下载同意/拒绝、下载进度/暂停/继续/取消、模�
 - 对应单元测试已更新为验证所有档位均返回 FP16。
 - 旧 `tools/fetch_models.sh` 的浮动旧模型下载 URL 已移除，改为只接受签名 manifest、HTTPS、精确字节数和 SHA-256 的下载器。
 
-尚未完成（不得宣称已接通）：
+已在本分支补齐的接口接线：\n- Android JNI 的 `nativeCall` 新增模型下载 begin/progress/pause/resume/cancel/finish/fail/state、resume-plan、storage-stats 操作，统一转调现有 C ABI。\n- `mobile/assets/engine.js` 增加模型目录、下载生命周期、断点坐标、存储统计、安装和删除包装，供现有 WebView 桥与后续 UI 契约复用。\n\n尚未完成（不得宣称已接通）：
 - 生产模型权重、固定 revision、FP16 ONNX、许可核验、真实文件字节数和哈希。
 - 所有 Adapter 的新模型张量实现和端到端推理。
 - OCR、视频超分、目标检测、点跟踪、3D 相机跟踪的完整实现。
-- Android Kotlin Facade 与 iOS/Desktop 对应 Facade 的完整类型化 API/状态流。
-- 下载同意 UI、断点续传平台实现、签名公钥正式配置、安装回滚和模型空间预算集成。
+- Android Kotlin Facade 的原生 Compose 专用类型化包装、iOS/Desktop 对应 Facade 的完整状态流。
+- 下载同意 UI、真实 HTTP 断点续传传输器、签名公钥正式配置、安装回滚和模型空间预算集成。
 - CI、单元测试、Android arm64 真机、iOS 和桌面 CPU/EP 验收。
 
 ## 7. 清理与兼容性要求
