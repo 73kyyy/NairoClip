@@ -21,7 +21,7 @@ on:
 jobs:
   android-debug-build:
     name: android-debug-build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -30,6 +30,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
       - name: Install Android SDK, NDK and CMake packages
         run: |
           yes | sdkmanager --licenses >/dev/null
@@ -49,7 +51,7 @@ jobs:
 
   ios-swift-parse:
     name: ios-swift-parse
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -62,7 +64,7 @@ jobs:
 
   build-and-test:
     name: build-and-test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # 全量测试在 x64 上通常 3-6 分钟；30 分钟足够，超时说明卡死。
     timeout-minutes: 30
 
@@ -621,7 +623,7 @@ jobs:
   # ---------------------------------------------------------------
   asan-diagnose:
     name: ASAN 诊断
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     continue-on-error: false
 
@@ -754,7 +756,7 @@ jobs:
   # 并行，并启用 --leak-check 给出真实泄漏分类。
   ub-diagnose:
     name: UB 诊断
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     continue-on-error: true
 
