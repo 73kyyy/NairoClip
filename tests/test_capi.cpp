@@ -1017,9 +1017,27 @@ NC_TEST(Capi, ModelDownloadRejectsUnverifiedArtifacts) {
     NC_CHECK(editor != nullptr);
     const std::int64_t now = 1700000000;
     const char* modelId = "whisper_small_multilingual_fp16";
+    const char* pendingIds[] = {
+        "real_esrgan_x4plus_fp16", "hat_s_x4_fp16", "video_super_resolution_candidate",
+        "practical_rife_426_fp16", "whisper_small_multilingual_fp16",
+        "mini_bs_roformer_v2_5_fp16", "gtcrn_fp16", "pp_ocrv6_small_fp16",
+        "depth_anything_3_small_fp16", "edgetam_fp16", "tapnextpp_512_fp16",
+        "rf_detr_nano_fp16"};
 
-    // 候选模型尚未有精确 FP16 文件、SHA-256 和签名 manifest，所有下载状态变更必须拒绝。
+    // 所有 12 个候选均无真实 artifact：下载、安装与推理/运行态不可被目录登记放行。
     NC_CHECK_EQ(nc_model_status(editor, modelId), 0);
+    for (const char* pendingId : pendingIds) {
+        NC_CHECK_EQ(nc_model_status(editor, pendingId), 0);
+        NC_CHECK_EQ(nc_model_download_begin(editor, pendingId, 1024, now), NC_ERROR_UNSUPPORTED);
+        NC_CHECK_EQ(nc_model_download_progress(editor, pendingId, 10, now + 1), NC_ERROR_UNSUPPORTED);
+        NC_CHECK_EQ(nc_model_download_resume(editor, pendingId, now + 3), NC_ERROR_UNSUPPORTED);
+        NC_CHECK_EQ(nc_model_download_finish(editor, pendingId, now + 5), NC_ERROR_UNSUPPORTED);
+        int32_t pendingInstalled = -1;
+        NC_CHECK_EQ(nc_model_install(editor, pendingId, payload.data(),
+                                     static_cast<int64_t>(payload.size()), "/models/pending.bin",
+                                     "0000000000000000000000000000000000000000000000000000000000000000",
+                                     now + 7, &pendingInstalled, nullptr), NC_ERROR_UNSUPPORTED);
+    }
     NC_CHECK_EQ(nc_model_download_begin(editor, modelId, 1024, now), NC_ERROR_UNSUPPORTED);
     NC_CHECK_EQ(nc_model_download_progress(editor, modelId, 10, now + 1), NC_ERROR_UNSUPPORTED);
     NC_CHECK_EQ(nc_model_download_pause(editor, modelId, now + 2), NC_ERROR_UNSUPPORTED);
