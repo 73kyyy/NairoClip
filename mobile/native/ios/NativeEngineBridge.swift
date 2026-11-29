@@ -100,7 +100,7 @@ final class NativeEngineBridge: NSObject {
         defer { if let reason { nc_free_string(reason) } }
         guard rc == NC_OK else { return errJSON("查询应用在线授权状态失败") }
         let message = reason.map { String(cString: $0) } ?? ""
-        return okJSON("{\\"allowed\\":\\(allowed == 1 ? "true" : "false"),\\"reason\\":\\"\\(esc(message))\\"}")
+        return okJSON("{\"allowed\":\(allowed == 1 ? "true" : "false"),\"reason\":\"\(esc(message))\"}")
     }
 
     /// 仅由原生 MembershipVerifier 在验证 HTTPS 响应签名后调用；不可从 WebView 调用。
@@ -121,7 +121,7 @@ final class NativeEngineBridge: NSObject {
         defer { if let rawMessage { nc_free_string(rawMessage) } }
         guard rc == NC_OK else { return errJSON("处理服务端会员校验结果失败") }
         let resultMessage = rawMessage.map { String(cString: $0) } ?? ""
-        return okJSON("{\\"verdict\\":\\(verdict),\\"message\\":\\"\\(esc(resultMessage))\\"}")
+        return okJSON("{\"verdict\":\(verdict),\"message\":\"\(esc(resultMessage))\"}")
     }
 
     func markHeartbeatNetworkError() -> Int32 {
@@ -642,8 +642,8 @@ final class NativeEngineBridge: NSObject {
         var o = ""
         for c in s.unicodeScalars {
             switch c {
-            case "\"": o += "\\\""
-            case "\\": o += "\\\\"
+            case "\"": o += "\\""
+            case "\": o += "\\\"
             case "\n": o += "\\n"
             case "\r": o += "\\r"
             case "\t": o += "\\t"
