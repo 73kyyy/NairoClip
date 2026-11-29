@@ -31,6 +31,8 @@ class MainActivity : AppCompatActivity() {
     private var cacheBudgetBase: Long = 0L
     private var engine: NativeEngineBridge? = null
     private var membershipVerifier: MembershipVerifier? = null
+    private var authBridge: NativeAuthBridge? = null
+    private var accessGateLoginRow: android.widget.LinearLayout? = null
     private var accessGateOverlay: android.widget.FrameLayout? = null
     private var accessGateMessage: android.widget.TextView? = null
     private var accessNetworkCallback: ConnectivityManager.NetworkCallback? = null
@@ -72,6 +74,8 @@ class MainActivity : AppCompatActivity() {
         if (connected && !allowed && triggerVerify) membershipVerifier?.verifyNow()
         accessGateOverlay?.visibility =
             if (allowed) android.view.View.GONE else android.view.View.VISIBLE
+        accessGateLoginRow?.visibility =
+            if (connected && !allowed) android.view.View.VISIBLE else android.view.View.GONE
 
         if (!connected) {
             accessGateMessage?.text = "NairoClip 必须连接互联网并验证账号状态后才能使用。\n请检查 Wi-Fi 或移动网络连接。"
@@ -367,8 +371,31 @@ class MainActivity : AppCompatActivity() {
                 gravity = android.view.Gravity.CENTER
                 setPadding(32, 32, 32, 32)
             }
-            accessGateMessage = label
-            addView(label, android.widget.FrameLayout.LayoutParams(
+            val content = android.widget.LinearLayout(this@MainActivity).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                setPadding(32, 32, 32, 32)
+                addView(label, android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                ))
+                accessGateLoginRow = android.widget.LinearLayout(this@MainActivity).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER
+                    val wechat = android.widget.Button(this@MainActivity).apply {
+                        text = "微信登录"
+                        setOnClickListener { authBridge?.authorize("wechat") }
+                    }
+                    val qq = android.widget.Button(this@MainActivity).apply {
+                        text = "QQ 登录"
+                        setOnClickListener { authBridge?.authorize("qq") }
+                    }
+                    addView(wechat)
+                    addView(qq)
+                }
+                addView(accessGateLoginRow)
+            }
+            addView(content, android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                 android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
                 android.view.Gravity.CENTER
@@ -387,6 +414,7 @@ class MainActivity : AppCompatActivity() {
         memoryGuard = null
         membershipVerifier?.close()
         membershipVerifier = null
+        authBridge = null
         engine?.release()
         engine = null
         if (this::webView.isInitialized) {
