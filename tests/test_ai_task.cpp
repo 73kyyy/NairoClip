@@ -334,6 +334,13 @@ NC_TEST(AiTask, CapiLoginGate) {
     NC_CHECK_EQ(nc_ai_feature_access(editor, 1, 1, &requiresNetwork, &requiresPro, &reason), 0);
     NC_CHECK_EQ(requiresPro, 1);
     NC_CHECK(!takeString(reason).empty());
+    const std::int32_t proLocalFeatures[] = {2, 3, 4, 8};
+    for (std::int32_t localFeature : proLocalFeatures) {
+        requiresPro = -1;
+        NC_CHECK_EQ(nc_ai_feature_access(editor, localFeature, 0, nullptr, &requiresPro, &reason), 0);
+        NC_CHECK_EQ(requiresPro, 1);
+        NC_CHECK(!takeString(reason).empty());
+    }
     authorizeProForTest(editor);
     NC_CHECK_EQ(nc_ai_feature_access(editor, 1, 1, nullptr, nullptr, &reason), 1);
     (void)takeString(reason);
@@ -368,7 +375,10 @@ NC_TEST(AiTask, CapiTaskLifecycle) {
     NC_CHECK_EQ(state, 0);  // Idle
     // 本地 AI 任务同样必须先通过应用级在线会员校验。
     NC_CHECK_EQ(nc_ai_task_begin(editor, 3, 77, nullptr), NC_ERROR_LOCKED);
-    // 开始任务
+    // 在线但 Free 仍不能启动 Pro 超分任务。
+    authorizeForTest(editor);
+    NC_CHECK_EQ(nc_ai_task_begin(editor, 3, 77, nullptr), NC_ERROR_LOCKED);
+    // Pro 服务端心跳成功后才可启动。
     authorizeProForTest(editor);
     NC_CHECK_EQ(nc_ai_task_begin(editor, 3, 77, nullptr), NC_OK);  // 超分辨率
     NC_CHECK_EQ(nc_ai_task_status(editor, &feature, &state, &progress, nullptr, nullptr, nullptr,
