@@ -30,8 +30,12 @@ openssl dgst -sha256 -verify "$PUBLIC_KEY" -signature "$SIGNATURE" "$MANIFEST" >
 schema="$(jq -r '.schema_version // empty' "$MANIFEST")"
 [[ "$schema" == "1" ]] || die "不支持的模型清单 schema_version：$schema"
 max_models_bytes="$(jq -r '.max_models_bytes // 0' "$MANIFEST")"
-[[ "$max_models_bytes" =~ ^[0-9]+$ ]] && (( max_models_bytes > 0 )) \
-  || die "清单缺少有效 max_models_bytes 容量上限"
+max_allowed_models_bytes=$((1300 * 1024 * 1024))
+[[ "$max_models_bytes" =~ ^[0-9]+$ ]] && (( max_models_bytes > 0 && max_models_bytes <= max_allowed_models_bytes )) \
+  || die "清单 max_models_bytes 必须大于 0 且不超过 1.3 GiB（APK 预留 500 MiB）"
+manifest_total_bytes="$(jq -r '[.artifacts[].size_bytes] | add // 0' "$MANIFEST")"
+[[ "$manifest_total_bytes" =~ ^[0-9]+$ ]] && (( manifest_total_bytes > 0 && manifest_total_bytes <= max_models_bytes )) \
+  || die "签名清单中的全部模型文件总量超过 max_models_bytes"
 
 total=0
 count=0
