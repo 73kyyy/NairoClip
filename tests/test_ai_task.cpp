@@ -344,7 +344,8 @@ NC_TEST(AiTask, CapiTaskLifecycle) {
                 NC_OK);
     NC_CHECK_EQ(state, 0);  // Idle
     // 开始任务
-    NC_CHECK_EQ(authorizeForTest(editor); nc_ai_task_begin(editor, 3, 77, nullptr), NC_OK);  // 超分辨率
+    authorizeForTest(editor);
+    NC_CHECK_EQ(nc_ai_task_begin(editor, 3, 77, nullptr), NC_OK);  // 超分辨率
     NC_CHECK_EQ(nc_ai_task_status(editor, &feature, &state, &progress, nullptr, nullptr, nullptr,
                                   nullptr),
                 NC_OK);
@@ -352,7 +353,8 @@ NC_TEST(AiTask, CapiTaskLifecycle) {
     NC_CHECK_EQ(state, 1);
     // 重复开始被拒绝
     char* error = nullptr;
-    NC_CHECK_EQ(authorizeForTest(editor); nc_ai_task_begin(editor, 6, 0, &error), NC_ERROR_UNSUPPORTED);
+    authorizeForTest(editor);
+    NC_CHECK_EQ(nc_ai_task_begin(editor, 6, 0, &error), NC_ERROR_UNSUPPORTED);
     NC_CHECK(!takeString(error).empty());
     // 回填进度（含阶段文案）
     NC_CHECK_EQ(nc_ai_task_progress(editor, 0.45, "处理中 45%"), NC_OK);
@@ -381,7 +383,8 @@ NC_TEST(AiTask, CapiTaskLifecycle) {
 
 NC_TEST(AiTask, CapiFailureFlow) {
     NcEditor* editor = nc_editor_create();
-    NC_CHECK_EQ(authorizeForTest(editor); nc_ai_task_begin(editor, 4, 0, nullptr), NC_OK);  // 人声分离
+    authorizeForTest(editor);
+    NC_CHECK_EQ(nc_ai_task_begin(editor, 4, 0, nullptr), NC_OK);  // 人声分离
     // 失败（原因 + 可重试）
     NC_CHECK_EQ(nc_ai_task_fail(editor, "未检测到人声", 1), NC_OK);
     std::int32_t state = -1;
@@ -410,7 +413,8 @@ NC_TEST(AiTask, CapiFailureFlow) {
 
 NC_TEST(AiTask, CapiCancelAndEngineInfo) {
     NcEditor* editor = nc_editor_create();
-    NC_CHECK_EQ(authorizeForTest(editor); nc_ai_task_begin(editor, 7, 0, nullptr), NC_OK);  // 镜头追踪
+    authorizeForTest(editor);
+    NC_CHECK_EQ(nc_ai_task_begin(editor, 7, 0, nullptr), NC_OK);  // 镜头追踪
     NC_CHECK_EQ(nc_ai_task_cancel(editor), NC_OK);
     std::int32_t state = -1;
     NC_CHECK_EQ(nc_ai_task_status(editor, nullptr, &state, nullptr, nullptr, nullptr, nullptr,
