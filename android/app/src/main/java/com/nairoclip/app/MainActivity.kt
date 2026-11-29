@@ -73,8 +73,10 @@ class MainActivity : AppCompatActivity() {
 
         if (!connected) {
             accessGateMessage?.text = "NairoClip 必须连接互联网并验证账号状态后才能使用。\n请检查 Wi-Fi 或移动网络连接。"
-        } else if (reason.contains("尚未完成") || reason.contains("校验已过期")) {
-            accessGateMessage?.text = "网络已连接，正在等待服务器验证账号与会员状态。\n验证完成前，软件功能暂不可用。"
+        } else if (reason.contains("尚未完成")) {
+            accessGateMessage?.text = "网络已连接，但服务端账号/会员验证尚未接通。\n完成服务端验证接口后才能解锁软件。"
+        } else if (reason.contains("校验已过期")) {
+            accessGateMessage?.text = "会员状态校验已过期，正在等待重新验证。\n验证完成前，软件功能暂不可用。"
         } else {
             accessGateMessage?.text = reason.ifBlank { "正在验证账号与会员状态，请稍候。" }
         }
