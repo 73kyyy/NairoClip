@@ -172,19 +172,18 @@ NC_TEST(AiTask, CandidateMappingsResolveToPendingCatalogEntries) {
 }
 
 NC_TEST(AiTask, NetworkRequirementMatchesDocument) {
-    // 文档 Part 6 第 41.3 节：9 项联网 AI 需要登录
+    // No approved local model binding: retain the legacy network/login policy.
     NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::Matting));
-    NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::FrameInterpolation));
-    NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::SuperResolution));
-    NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::StemSeparation));
     NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::CameraTracking));
     NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::SubtitleTranslate));
     NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::Tts));
     NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::ReferenceEdit));
-    NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::DepthMap));
-    // 识别字幕/歌词为本地模型（whisper.cpp）：不需联网
+    // Selected on-device models run offline once their artifacts are installed.
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::FrameInterpolation));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::SuperResolution));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::StemSeparation));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::DepthMap));
     NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::SpeechToSubtitle));
-    // 新增本地端侧模型功能同样不得继承云端登录门槛。
     NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::AudioDenoise));
     NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::Ocr));
     NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::ObjectSegmentation));
@@ -314,11 +313,9 @@ NC_TEST(AiTask, CapiLoginGate) {
     // 已登录 → 可用
     NC_CHECK_EQ(nc_ai_feature_access(editor, 1, 1, nullptr, nullptr, &reason), 1);
     (void)takeString(reason);
-    // 本地功能（识别字幕）未登录也可用
-    NC_CHECK_EQ(nc_ai_feature_access(editor, 10, 0, &requiresNetwork, nullptr, nullptr), 1);
-    NC_CHECK_EQ(requiresNetwork, 0);
-    // 新增本地推理功能未登录也可访问；模型/后端准备状态由独立运行时门控检查。
-    for (std::int32_t localFeature = 11; localFeature <= 16; ++localFeature) {
+    // 所有已选定端侧模型功能均不要求登录；模型/后端准备状态由独立运行时门控检查。
+    const std::int32_t localFeatures[] = {2, 3, 4, 8, 10, 11, 12, 13, 14, 15, 16};
+    for (std::int32_t localFeature : localFeatures) {
         requiresNetwork = -1;
         NC_CHECK_EQ(nc_ai_feature_access(editor, localFeature, 0, &requiresNetwork, nullptr, nullptr), 1);
         NC_CHECK_EQ(requiresNetwork, 0);
