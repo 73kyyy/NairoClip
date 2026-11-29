@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,38 +71,40 @@ fun NativeEditorHost(
                 isImportingMedia = true
                 var imported = 0
                 val failures = mutableListOf<String>()
-                selectedUris.forEach { uri ->
-                    var importedPath: String? = null
-                    val failure = runCatching {
-                        val copied = NativeMediaFileImporter.import(context, uri)
-                        importedPath = copied.absolutePath
-                        val result = withContext(Dispatchers.IO) {
-                            adapter.importMediaAsset(
-                                copied.displayName,
-                                copied.absolutePath,
-                                copied.mediaType,
-                                copied.durationUs
-                            )
+                try {
+                    selectedUris.forEach { uri ->
+                        try {
+                            val copied = NativeMediaFileImporter.import(context, uri)
+                            val result = withContext(Dispatchers.IO) {
+                                adapter.importMediaAsset(
+                                    copied.displayName,
+                                    copied.absolutePath,
+                                    copied.mediaType,
+                                    copied.durationUs
+                                )
+                            }
+                            if (!result.ok) {
+                                // Keep the private copy on an ambiguous engine failure:
+                                // deleting it could leave a successfully registered asset dangling.
+                                throw IllegalStateException(result.error ?: "引擎拒绝导入素材")
+                            }
+                            imported++
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            failures += (error.message ?: error.javaClass.simpleName)
                         }
-                        if (!result.ok) {
-                            throw IllegalStateException(result.error ?: "引擎拒绝导入素材")
-                        }
-                    }.exceptionOrNull()
-                    if (failure == null) {
-                        imported++
-                    } else {
-                        importedPath?.let { path -> withContext(Dispatchers.IO) { File(path).delete() } }
-                        failures += (failure.message ?: failure.javaClass.simpleName)
                     }
+                    if (imported > 0) controller.refresh()
+                    val message = when {
+                        failures.isEmpty() && imported > 0 -> "已导入 $imported 个媒体素材"
+                        imported > 0 -> "已导入 $imported 个；失败 ${failures.size} 个：${failures.first()}"
+                        else -> "媒体导入失败：${failures.firstOrNull() ?: "未选择可用文件"}"
+                    }
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                } finally {
+                    isImportingMedia = false
                 }
-                if (imported > 0) controller.refresh()
-                isImportingMedia = false
-                val message = when {
-                    failures.isEmpty() && imported > 0 -> "已导入 $imported 个媒体素材"
-                    imported > 0 -> "已导入 $imported 个；失败 ${failures.size} 个：${failures.first()}"
-                    else -> "媒体导入失败：${failures.firstOrNull() ?: "未选择可用文件"}"
-                }
-                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
         }
     }
