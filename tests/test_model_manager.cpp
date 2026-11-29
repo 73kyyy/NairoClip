@@ -119,8 +119,10 @@ NC_TEST(ModelManager, FrameInterpolationRequiresPro) {
 
 NC_TEST(ModelManager, FreeCapabilitiesAllowedLocally) {
     const char* freeIds[] = {
-        "whisper_zh", "super_res_2x4x", "stem_sep",
-        "dpdfnet8_48khz_hr", "pp_ocrv6_small"};
+        "whisper_small_multilingual_fp16", "real_esrgan_x4plus_fp16",
+        "hat_s_x4_fp16", "mini_bs_roformer_v2_5_fp16", "gtcrn_fp16",
+        "pp_ocrv6_small_fp16", "depth_anything_3_small_fp16",
+        "edgetam_fp16", "tapnextpp_512_fp16", "rf_detr_nano_fp16"};
     for (const char* id : freeIds) {
         const ModelInfo* info = findBuiltinModel(id);
         NC_CHECK(info != nullptr);
