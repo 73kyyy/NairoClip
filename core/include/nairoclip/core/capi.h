@@ -835,8 +835,8 @@ int32_t nc_ai_task_status(const NcEditor* editor, int32_t* out_feature, int32_t*
                           char** out_failure_reason, int32_t* out_retryable,
                           char** out_result_payload);
 
-/// 开始 AI 任务簿记（要求当前无运行中任务；返回 NC_OK 或错误码）。
-/// 重要：此函数不验证模型制品、不检查推理后端、不创建 Session，也不执行推理。
+/// 开始 AI 任务簿记（要求应用在线授权有效且当前无运行中任务；返回 NC_OK 或错误码）。
+/// 重要：此函数先强制检查全软件在线授权；除此之外不验证模型制品、不检查推理后端、不创建 Session，也不执行推理。
 /// 平台调用方必须先完成 feature→model 映射、版本/SHA-256/模型组校验、后端检查
 /// 和真实 Session 创建；只有执行器开始实际推理后才可调用本函数。
 /// - feature：功能类型；target_id：关联对象 ID（片段/素材；可 0）。
@@ -2222,7 +2222,7 @@ int32_t nc_heartbeat_handle(NcEditor* editor, int64_t server_time_unix, int32_t 
                             int32_t device_limit, int32_t signature_valid, int32_t server_locked,
                             const char* message, int32_t* out_verdict, char** out_message);
 
-/// 网络失败时的心跳处理（保持权益不变、不累计异常）。
+/// 网络失败时的心跳处理（保留权益展示快照，但立即撤销应用访问授权）。
 /// - out_message：出参（可 NULL）提示信息（**需 nc_free_string**）。
 int32_t nc_heartbeat_network_error(NcEditor* editor, char** out_message);
 
@@ -2236,7 +2236,7 @@ int32_t nc_heartbeat_status(const NcEditor* editor, int32_t* out_locked,
 int32_t nc_heartbeat_periodic_due(const NcEditor* editor, int64_t now_unix,
                                   int64_t interval_seconds);
 
-/// 解除功能锁定（用户完成账号验证后由平台层调用）。
+/// 兼容保留接口：已锁定时拒绝客户端直接解锁；必须收到新的有效服务端心跳响应。
 int32_t nc_heartbeat_clear_lock(NcEditor* editor);
 
 /// 释放字符串数组（nc_model_catalog 的输出）。
