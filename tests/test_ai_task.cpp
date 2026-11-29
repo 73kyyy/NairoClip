@@ -64,7 +64,8 @@ NC_TEST(AiTask, FeatureParse) {
     NC_CHECK(!aiFeatureFromString("unknown_xyz", feature));
     NC_CHECK(aiFeatureFromInt(1, feature) && feature == AiFeatureType::Matting);
     NC_CHECK(aiFeatureFromInt(10, feature) && feature == AiFeatureType::SpeechToSubtitle);
-    NC_CHECK(!aiFeatureFromInt(11, feature));
+    NC_CHECK(aiFeatureFromInt(16, feature) && feature == AiFeatureType::VideoSuperResolution);
+    NC_CHECK(!aiFeatureFromInt(17, feature));
     NC_CHECK(!aiFeatureFromInt(-1, feature));
 }
 
@@ -88,6 +89,19 @@ NC_TEST(AiTask, CandidateModelMappingIsExplicitAndFailClosed) {
     NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::SpeechToSubtitle, modelIds));
     NC_CHECK_EQ(modelIds[0], std::string("whisper_small_multilingual_fp16"));
 
+    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::AudioDenoise, modelIds));
+    NC_CHECK_EQ(modelIds[0], std::string("gtcrn_fp16"));
+    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::Ocr, modelIds));
+    NC_CHECK_EQ(modelIds[0], std::string("pp_ocrv6_small_fp16"));
+    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::ObjectSegmentation, modelIds));
+    NC_CHECK_EQ(modelIds[0], std::string("edgetam_fp16"));
+    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::PointTracking, modelIds));
+    NC_CHECK_EQ(modelIds[0], std::string("tapnextpp_512_fp16"));
+    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::ObjectDetection, modelIds));
+    NC_CHECK_EQ(modelIds[0], std::string("rf_detr_nano_fp16"));
+    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::VideoSuperResolution, modelIds));
+    NC_CHECK_EQ(modelIds[0], std::string("video_super_resolution_candidate"));
+
     // No approved local candidate: clear any previous result and fail closed.
     const AiFeatureType unsupported[] = {
         AiFeatureType::None, AiFeatureType::Matting, AiFeatureType::SubtitleTranslate,
@@ -110,6 +124,12 @@ NC_TEST(AiTask, CandidateMappingsResolveToPendingCatalogEntries) {
         {AiFeatureType::StemSeparation, ModelCapability::StemSeparation},
         {AiFeatureType::DepthMap, ModelCapability::Depth},
         {AiFeatureType::SpeechToSubtitle, ModelCapability::SpeechToText},
+        {AiFeatureType::AudioDenoise, ModelCapability::AudioDenoise},
+        {AiFeatureType::Ocr, ModelCapability::Ocr},
+        {AiFeatureType::ObjectSegmentation, ModelCapability::ObjectSegmentation},
+        {AiFeatureType::PointTracking, ModelCapability::PointTracking},
+        {AiFeatureType::ObjectDetection, ModelCapability::ObjectDetection},
+        {AiFeatureType::VideoSuperResolution, ModelCapability::VideoSuperResolution},
     };
 
     for (const Mapping& mapping : mappings) {
