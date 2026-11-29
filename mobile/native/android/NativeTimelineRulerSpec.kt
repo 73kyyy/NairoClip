@@ -20,6 +20,24 @@ internal object NativeTimelineViewportSpec {
         return (scrollOffsetPx + xPx.toDouble() - originX(widthPx).toDouble()) / pixelsPerSecond
     }
 
+    /** Preserve the project time under the pinch focus while changing zoom. */
+    fun scrollOffsetForZoom(
+        currentScrollOffsetPx: Double,
+        focusOffsetPx: Double,
+        oldPixelsPerSecond: Double,
+        newPixelsPerSecond: Double,
+        maxScrollOffsetPx: Double
+    ): Double {
+        val maxOffset = maxScrollOffsetPx.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+        if (!currentScrollOffsetPx.isFinite() || !focusOffsetPx.isFinite() ||
+            !oldPixelsPerSecond.isFinite() || oldPixelsPerSecond <= 0.0 ||
+            !newPixelsPerSecond.isFinite() || newPixelsPerSecond <= 0.0
+        ) return currentScrollOffsetPx.takeIf { it.isFinite() }?.coerceIn(0.0, maxOffset) ?: 0.0
+        val focusTimeSeconds = (currentScrollOffsetPx + focusOffsetPx) / oldPixelsPerSecond
+        val requestedOffset = focusTimeSeconds * newPixelsPerSecond - focusOffsetPx
+        return requestedOffset.takeIf { it.isFinite() }?.coerceIn(0.0, maxOffset) ?: 0.0
+    }
+
     fun maxScrollOffset(durationUs: Long, pixelsPerSecond: Double): Double {
         if (durationUs <= 0L || !pixelsPerSecond.isFinite() || pixelsPerSecond <= 0.0) return 0.0
         return durationUs.toDouble() / 1_000_000.0 * pixelsPerSecond
