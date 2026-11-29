@@ -139,6 +139,7 @@ class NativeEngineBridge(
         if (fn.isEmpty() || !fn.startsWith("nc_")) {
             return err("只接受 nc_ 开头的函数名")
         }
+        if (!appAccessAllowedLocked()) return err("NairoClip 必须联网并完成账号/会员验证后才能使用")
         return try {
             nativeCall(ensure(), fn, argsJson.ifBlank { "{}" })
         } catch (e: Throwable) {
@@ -160,6 +161,7 @@ class NativeEngineBridge(
     @JavascriptInterface
         fun applyCommand(requestJson: String): String = try {
         synchronized(stateLock) {
+        if (!appAccessAllowedLocked()) return@synchronized err("NairoClip 必须联网并完成账号/会员验证后才能使用")
         nativeApplyCommand(ensure(), requestJson.ifBlank { "{}" })
             ?: err("引擎返回空结果")
     
@@ -183,6 +185,7 @@ class NativeEngineBridge(
         totalTimeoutMs: Long
     ): String = try {
         synchronized(stateLock) {
+        if (!appAccessAllowedLocked()) return@synchronized err("NairoClip 必须联网并完成账号/会员验证后才能使用")
         nativeTaskBegin(
             ensure(), type, targetId, heartbeatTimeoutMs, totalTimeoutMs,
             System.currentTimeMillis()
@@ -279,6 +282,7 @@ class NativeEngineBridge(
     @JavascriptInterface
         fun state(): String = try {
         synchronized(stateLock) {
+        if (!appAccessAllowedLocked()) return@synchronized err("NairoClip 必须联网并完成账号/会员验证后才能使用")
         // 顺带推进任务看门狗：UI 每次刷新都是一次时钟推进，
         // 卡死的任务（长时间无真实进度）会在这里被判超时，
         // 避免用户看到永远 0% 的进度条。
@@ -303,6 +307,7 @@ class NativeEngineBridge(
     @JavascriptInterface
         fun waveform(assetId: Long): String = try {
         synchronized(stateLock) {
+        if (!appAccessAllowedLocked()) return@synchronized err("NairoClip 必须联网并完成账号/会员验证后才能使用")
         nativeWaveform(ensure(), assetId)
     
         }} catch (e: Throwable) {
@@ -316,6 +321,7 @@ class NativeEngineBridge(
     @JavascriptInterface
         fun presetFrame(kind: String, style: Int, timeUs: Long, width: Int): String {
         synchronized(stateLock) {
+        if (!appAccessAllowedLocked()) return@synchronized ""
         val raw: ByteArray = try {
             nativePresetFrame(ensure(), kind, style, timeUs, width.coerceIn(16, 1024))
         } catch (e: Throwable) {
@@ -331,6 +337,7 @@ class NativeEngineBridge(
      */
     @JavascriptInterface
     fun listProjects(): String {
+        if (!synchronized(stateLock) { appAccessAllowedLocked() }) return err("NairoClip 必须联网并完成账号/会员验证后才能使用")
         val out = org.json.JSONArray()
         try {
             val dir = appContext?.filesDir ?: return """{"projects":[]}"""
@@ -356,6 +363,7 @@ class NativeEngineBridge(
     @JavascriptInterface
         fun installModel(modelId: String, filePath: String): String {
         synchronized(stateLock) {
+        if (!appAccessAllowedLocked()) return err("NairoClip 必须联网并完成账号/会员验证后才能使用")
         if (!modelId.matches(Regex("^[a-z0-9][a-z0-9_.-]{1,63}$"))) return err("非法模型 ID")
         val root = modelRoot() ?: return err("模型目录不可用")
         val rootCanonical = try { root.canonicalFile } catch (e: Throwable) {
@@ -400,6 +408,7 @@ class NativeEngineBridge(
     @JavascriptInterface
     fun removeModel(modelId: String): String {
         synchronized(stateLock) {
+            if (!appAccessAllowedLocked()) return err("NairoClip 必须联网并完成账号/会员验证后才能使用")
             if (!modelId.matches(Regex("^[a-z0-9][a-z0-9_.-]{1,63}$"))) {
                 return err("非法模型 ID")
             }
@@ -430,7 +439,7 @@ class NativeEngineBridge(
 
     /** 模型文件应放的目录（应用私有）。 */
     @JavascriptInterface
-    fun modelsDir(): String = modelRoot()?.absolutePath ?: ""
+    fun modelsDir(): String = if (synchronized(stateLock) { appAccessAllowedLocked() }) modelRoot()?.absolutePath ?: "" else ""
 
     private fun modelRoot(): java.io.File? {
         val base = appContext?.filesDir ?: return null
@@ -441,6 +450,7 @@ class NativeEngineBridge(
     @JavascriptInterface
         fun models(): String = try {
         synchronized(stateLock) {
+        if (!appAccessAllowedLocked()) return@synchronized """{"models":[]}"""
         nativeModels(ensure())
     
         }} catch (e: Throwable) {
@@ -511,6 +521,20 @@ class NativeEngineBridge(
         ((b[off + 1].toInt() and 0xFF) shl 8) or
         ((b[off + 2].toInt() and 0xFF) shl 16) or
         ((b[off + 3].toInt() and 0xFF) shl 24)
+
+    /** Must be called while holding stateLock. No cached/offline authorization is accepted. */
+    private fun appAccessAllowedLocked(): Boolean {
+        if (editor == 0L) return false
+        return try {
+            val root = JSONObject(nativeAppAccessStatus(
+                editor, System.currentTimeMillis() / 1000, 1800L
+            ))
+            root.optBoolean("ok", false) &&
+                root.optJSONObject("result")?.optBoolean("allowed", false) == true
+        } catch (_: Throwable) {
+            false
+        }
+    }
 
     private fun err(msg: String): String =
         JSONObject().apply {
