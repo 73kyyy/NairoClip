@@ -46,7 +46,7 @@ NC_TEST(ModelManager, CatalogHasExpandedTargetCapabilities) {
         "edgetam_fp16", "tapnextpp_512_fp16", "rf_detr_large_fp16"};
     for (const char* id : expected) NC_CHECK(findBuiltinModel(id) != nullptr);
     NC_CHECK(findBuiltinModel("whisper_zh") == nullptr);
-    NC_CHECK(findBuiltinModel("practical_rife_426_fp16") == nullptr);
+    NC_CHECK(findBuiltinModel("flow_interp") == nullptr);
     NC_CHECK(findBuiltinModel("super_res_2x4x") == nullptr);
     NC_CHECK(findBuiltinModel("stem_sep") == nullptr);
     NC_CHECK(findBuiltinModel("dpdfnet8_48khz_hr") == nullptr);
