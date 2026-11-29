@@ -53,6 +53,19 @@ NC_TEST(AiTask, FeatureNamesMatchDocument) {
                 std::string("参考仿剪"));
     NC_CHECK_EQ(std::string(aiFeatureDisplayName(AiFeatureType::SpeechToSubtitle)),
                 std::string("识别字幕"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::AudioDenoise)),
+                std::string("audio_denoise"));
+    NC_CHECK_EQ(std::string(aiFeatureDisplayName(AiFeatureType::AudioDenoise)),
+                std::string("音频降噪"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::Ocr)), std::string("ocr"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::ObjectSegmentation)),
+                std::string("object_segmentation"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::PointTracking)),
+                std::string("point_tracking"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::ObjectDetection)),
+                std::string("object_detection"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::VideoSuperResolution)),
+                std::string("video_super_resolution"));
 }
 
 NC_TEST(AiTask, FeatureParse) {
