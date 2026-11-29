@@ -51,6 +51,20 @@ This is an engineering review, not a production lock. All catalog entries remain
 - COLMAP: https://github.com/colmap/colmap
 - RVM license statement: https://github.com/PeterL1n/RobustVideoMatting
 
+## Runtime integration boundary (verified 2026-11-29)
+
+The current `ModelRuntimeFacade` on Android and iOS exposes catalog, download lifecycle, installation/removal, storage statistics, and a generic AI-task lifecycle. The generic `nc_ai_task_begin(feature, target_id)` API validates the feature enum and enforces one active task per editor, but it does **not** select a model, verify that a compatible model artifact is installed, create an inference session, or execute inference. Its progress/succeed/fail methods are task-state transitions only.
+
+Consequently:
+
+- A successful `nc_ai_task_begin` is not evidence that an AI feature can run.
+- `artifact_ready` in the catalog and the C ABI pending-artifact checks govern model availability; they must not be bypassed by UI task state.
+- Before any feature is exposed as operational, add a feature-to-model/runtime binding that checks the exact installed model revision and hash, verifies platform backend availability, creates the inference session, and only then starts the task.
+- Feature families with multiple artifacts (for example OCR detector + recognizer, and EdgeTAM encoder + memory encoder + decoder) must validate the complete compatible artifact set atomically.
+- Until those adapters and device smoke tests exist, the UI must present the capability as unavailable/not yet downloaded rather than starting a placeholder task and reporting progress.
+
+This is a confirmed integration gap, not a claim that the generic task-state API is defective. The API is useful for orchestration once a real inference adapter owns task start and completion.
+
 ## Production lock criteria
 
 A row cannot move from Candidate to Locked until all of the following are attached to the exact revision:
