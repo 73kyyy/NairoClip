@@ -229,20 +229,28 @@ class NativeAuthBridge(
 
     // ---------------------------------------------------------------- 回调前端
     private fun finish(provider: String, r: Result) {
-        if (r.ok && !r.sessionToken.isNullOrBlank()) {
-            runCatching { AuthSessionStore.save(activity.applicationContext, r.sessionToken) }
-                .onFailure { Log.e(tag, "服务端会话令牌安全存储失败", it) }
+        var finalResult = r
+        if (r.ok && provider in setOf("wechat", "qq") && r.sessionToken.isNullOrBlank()) {
+            finalResult = Result(ok = false, error = "服务端未签发账号会话，不能完成会员验证")
+        } else if (r.ok && !r.sessionToken.isNullOrBlank()) {
+            val stored = runCatching {
+                AuthSessionStore.save(activity.applicationContext, r.sessionToken)
+            }
+            if (stored.isFailure) {
+                Log.e(tag, "服务端会话令牌安全存储失败", stored.exceptionOrNull())
+                finalResult = Result(ok = false, error = "账号会话安全保存失败，请重试")
+            }
         }
         val payload = JSONObject().apply {
-            put("ok", r.ok)
-            r.uid?.let { put("uid", it) }
-            r.nickname?.let { put("nickname", it) }
-            r.avatar?.let { put("avatar", it) }
-            r.error?.let { put("error", it) }
+            put("ok", finalResult.ok)
+            finalResult.uid?.let { put("uid", it) }
+            finalResult.nickname?.let { put("nickname", it) }
+            finalResult.avatar?.let { put("avatar", it) }
+            finalResult.error?.let { put("error", it) }
         }
         val js = "window.NC_AUTH_DONE && window.NC_AUTH_DONE(" +
                 "'${provider.replace("'", "")}', $payload);"
-        Log.i(tag, "auth result: $provider ok=${r.ok} ${r.error ?: ""}")
+        Log.i(tag, "auth result: $provider ok=${finalResult.ok} ${finalResult.error ?: ""}")
         activity.runOnUiThread { webView.evaluateJavascript(js, null) }
     }
 }
