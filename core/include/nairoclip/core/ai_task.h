@@ -61,6 +61,17 @@ bool aiFeatureFromString(const char* text, AiFeatureType& out);
 /// 从整数解析（0..10；非法返回 false）。
 bool aiFeatureFromInt(int value, AiFeatureType& out);
 
+/**
+ * Return the current local-model candidates for a feature.
+ *
+ * This is catalog metadata only: it does NOT assert that an artifact is installed,
+ * verified, compatible with the current platform, or executable. Unsupported
+ * features return false and leave outputModelIds empty. Production execution must
+ * still pass manifest/hash/backend/session validation before task creation.
+ */
+bool aiFeatureCandidateModelIds(AiFeatureType feature,
+                                std::vector<std::string>& outputModelIds);
+
 /// 该功能是否需要联网/登录（文档 Part 5 第 26.1 节 + Part 6 第 41 节：
 /// 9 项联网 AI 需要登录；**参考仿剪按文档同属联网功能**；
 /// 识别字幕/歌词为本地模型（whisper.cpp）不需联网）。
