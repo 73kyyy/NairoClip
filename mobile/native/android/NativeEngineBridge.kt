@@ -645,7 +645,7 @@ class NativeEngineBridge(
     }
 
     /** Typed model catalog for native settings/model-management UI. */
-    fun modelCatalog(): NativeModelCatalogSnapshot = try {
+    internal fun modelCatalog(): NativeModelCatalogSnapshot = try {
         synchronized(stateLock) {
             NativeModelCatalogParser.parse(nativeModels(ensure()))
         }
