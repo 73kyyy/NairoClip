@@ -393,7 +393,7 @@ class MainActivity : AppCompatActivity() {
                     addView(wechat)
                     addView(qq)
                 }
-                addView(accessGateLoginRow)
+                accessGateLoginRow?.let { addView(it) }
             }
             addView(content, android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
