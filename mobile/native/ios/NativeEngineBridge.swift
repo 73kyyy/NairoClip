@@ -261,6 +261,55 @@ final class NativeEngineBridge: NSObject {
         let ti = Int32(a.int("track", a.int("track_index", 0)))
         let cid = UInt64(a.int("clip_id", a.int("clip", 0)))
 
+        // Unified AI task lifecycle shared with Android JNI.
+        switch fn {
+        case "nc_ai_task_begin":
+            var error: UnsafeMutablePointer<CChar>?
+            let rc = nc_ai_task_begin(ed, Int32(a.int("feature", 0)),
+                                      UInt64(a.int("target_id", 0)), &error)
+            defer { if let error { nc_free_string(error) } }
+            return rc == NC_OK ? okJSON("{}") :
+                errJSON(error.map { String(cString: $0) } ?? "AI 任务开始失败")
+        case "nc_ai_task_progress":
+            let rc = nc_ai_task_progress(ed, a.dbl("progress", 0), a.str("stage_note"))
+            return rc == NC_OK ? okJSON("{}") : errJSON("AI 任务进度更新失败，错误码 \(rc)")
+        case "nc_ai_task_succeed":
+            let rc = nc_ai_task_succeed(ed, a.str("result_payload"))
+            return rc == NC_OK ? okJSON("{}") : errJSON("AI 任务成功状态写入失败，错误码 \(rc)")
+        case "nc_ai_task_fail":
+            let reason = a.str("reason").isEmpty ? "平台层未提供原因" : a.str("reason")
+            let rc = nc_ai_task_fail(ed, reason, Int32(a.int("retryable", 0)))
+            return rc == NC_OK ? okJSON("{}") : errJSON("AI 任务失败状态写入失败，错误码 \(rc)")
+        case "nc_ai_task_cancel":
+            let rc = nc_ai_task_cancel(ed)
+            return rc == NC_OK ? okJSON("{}") : errJSON("AI 任务取消失败，错误码 \(rc)")
+        case "nc_ai_task_reset":
+            let rc = nc_ai_task_reset(ed)
+            return rc == NC_OK ? okJSON("{}") : errJSON("AI 任务复位失败，错误码 \(rc)")
+        case "nc_ai_task_status":
+            var feature: Int32 = 0
+            var state: Int32 = 0
+            var progress: Double = 0
+            var stage: UnsafeMutablePointer<CChar>?
+            var reason: UnsafeMutablePointer<CChar>?
+            var retryable: Int32 = 0
+            var payload: UnsafeMutablePointer<CChar>?
+            let rc = nc_ai_task_status(ed, &feature, &state, &progress, &stage,
+                                       &reason, &retryable, &payload)
+            defer {
+                if let stage { nc_free_string(stage) }
+                if let reason { nc_free_string(reason) }
+                if let payload { nc_free_string(payload) }
+            }
+            if rc != NC_OK { return errJSON("AI 任务状态查询失败，错误码 \(rc)") }
+            let stageText = stage.map { String(cString: $0) } ?? ""
+            let reasonText = reason.map { String(cString: $0) } ?? ""
+            let payloadText = payload.map { String(cString: $0) } ?? ""
+            return okJSON("{\"feature\":\(feature),\"state\":\(state),\"progress\":\(progress),\"stage_note\":\"\(esc(stageText))\",\"failure_reason\":\"\(esc(reasonText))\",\"retryable\":\(retryable),\"result_payload\":\"\(esc(payloadText))\"}")
+        default:
+            break
+        }
+
         // Model lifecycle is part of the same Core C ABI contract on Android/iOS.
         let modelId = a.str("model_id")
         let nowUnix = a.int("now_unix", Int64(Date().timeIntervalSince1970))
