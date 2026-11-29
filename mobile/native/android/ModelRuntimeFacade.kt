@@ -55,6 +55,8 @@ data class ModelStorageStats(
 class ModelRuntimeFacade(
     private val bridge: NativeEngineBridge
 ) {
+    fun modelsDirectory(): String = bridge.modelsDir()
+
     @Synchronized
     fun catalog(): List<ModelCatalogEntry> {
         return try {
