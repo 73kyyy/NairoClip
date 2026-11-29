@@ -250,17 +250,20 @@ class NativeTimelineView(context: Context) : View(context) {
                 }
                 val focusOffset = detector.focusX.toDouble() -
                     NativeTimelineViewportSpec.originX(width.toFloat()).toDouble()
-                val focusTimeSeconds = (
-                    scrollOffset.toDouble() + focusOffset
-                    ) / old.toDouble()
                 pixelsPerSecond = (old * factor).coerceIn(
                     12f * density,
                     180f * density
                 )
                 // Preserve the timeline time under the pinch focus, subject to
-                // the legal scroll range at the new zoom level.
-                val requestedOffset = focusTimeSeconds * pixelsPerSecond.toDouble() - focusOffset
-                scrollOffset = requestedOffset.coerceIn(0.0, maxScrollOffset().toDouble()).toFloat()
+                // the legal scroll range at the new zoom level. The project
+                // playhead timestamp is deliberately not mutated by viewport zoom.
+                scrollOffset = NativeTimelineViewportSpec.scrollOffsetForZoom(
+                    currentScrollOffsetPx = scrollOffset.toDouble(),
+                    focusOffsetPx = focusOffset,
+                    oldPixelsPerSecond = old.toDouble(),
+                    newPixelsPerSecond = pixelsPerSecond.toDouble(),
+                    maxScrollOffsetPx = maxScrollOffset().toDouble()
+                ).toFloat()
                 // Pinch zoom changes only the viewport. The playhead is an
                 // independent project timestamp and must not jump to the
                 // viewport's left edge as a side effect of changing scale.
