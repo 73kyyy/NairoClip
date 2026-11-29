@@ -1265,3 +1265,13 @@ The earlier note in this audit describing three 40dp hit regions and a 120dp tot
 - Commits: `897e26c` (Surface callback), `62fce97` (controller handling), `df3e33c` (shared size contract), `5f429e3` (JVM tests), `b3e4089` (callback control-flow correction), and `753c0ab` (invalid-target teardown on attach).
 - S5 Android Validation for the implementation HEAD `753c0ab`: run `46235831469` was cancelled when a newer PR-head commit superseded it. The latest PR-head validation is run `46235875419` (pending at the time of the follow-up check; job list not yet populated). Full CI run `46235831457` was superseded; latest Full CI run `46235875412` has ASAN, UBSAN and build-and-test jobs running. No pass is claimed for the Surface lifecycle changes until the current S5 validation completes.
 - Validation remains CI-only; physical-device Surface zero-size/resize/destroy/recreate stress testing has not been performed. PR #32 remains Open / Draft / unmerged. Formal Activity entry, WebView fallback, and CPU Reference remain unchanged.
+
+
+## 2026-11-29 follow-up: preview render generation contract
+
+- Extracted the preview worker's request-generation and completion-delivery predicates into `NativePreviewRenderRequestSpec`. The worker now uses the same pure contract before entering JNI, before posting completion, and again when the main-thread callback is delivered.
+- A completion is eligible only when its sequence is still current, the controller is not disposed, and no newer request is waiting in the one-slot mailbox. A request superseded after posting is rejected again on the main thread.
+- Added JVM tests for current vs superseded generations, disposed controller state, and a non-empty pending mailbox.
+- Commits: `3f3e3c8` (controller integration), `788498d` (pure contract), `ecc489c` (JVM tests).
+- The latest PR head is `ecc489c83ec51efb8e79eebb93e9342db1fa0c93`. CI run `46236076422` is pending; the preceding Surface-validation run `46235932417` was tied to the earlier head and cannot validate these additional changes. Do not claim a passing result until the current-head checks complete.
+- This is deterministic predicate coverage, not an Android instrumentation test of real worker/JNI scheduling. Surface destruction while JNI is in flight, device rotation, background/foreground, and real hardware rendering remain outstanding.
