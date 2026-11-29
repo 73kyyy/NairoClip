@@ -310,11 +310,15 @@ NC_TEST(AiTask, StateNames) {
 
 NC_TEST(AiTask, CapiLoginGate) {
     NcEditor* editor = nc_editor_create();
-    authorizeForTest(editor);
-    // 应用级联网会员校验已通过；再测试单项 AI 功能的登录分类。
     std::int32_t requiresNetwork = -1;
     std::int32_t requiresPro = -1;
     char* reason = nullptr;
+    // 本地模型也不能绕过应用级在线门禁。
+    NC_CHECK_EQ(nc_ai_feature_access(editor, 3, 0, &requiresNetwork, &requiresPro, &reason), 0);
+    NC_CHECK(!takeString(reason).empty());
+    reason = nullptr;
+    authorizeForTest(editor);
+    // 应用级联网会员校验已通过；再测试单项 AI 功能的登录分类。
     NC_CHECK_EQ(nc_ai_feature_access(editor, 1, 0, &requiresNetwork, &requiresPro, &reason), 0);
     NC_CHECK_EQ(requiresNetwork, 1);
     NC_CHECK_EQ(requiresPro, 1);  // 抠像为 Pro
@@ -344,6 +348,8 @@ NC_TEST(AiTask, CapiTaskLifecycle) {
                                   nullptr),
                 NC_OK);
     NC_CHECK_EQ(state, 0);  // Idle
+    // 本地 AI 任务同样必须先通过应用级在线会员校验。
+    NC_CHECK_EQ(nc_ai_task_begin(editor, 3, 77, nullptr), NC_ERROR_LOCKED);
     // 开始任务
     authorizeForTest(editor);
     NC_CHECK_EQ(nc_ai_task_begin(editor, 3, 77, nullptr), NC_OK);  // 超分辨率
