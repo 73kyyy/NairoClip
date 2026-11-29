@@ -75,6 +75,9 @@ internal class MembershipVerifier(
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             connection.setRequestProperty("Accept", "application/json")
             connection.setRequestProperty("Cache-Control", "no-store")
+            AuthSessionStore.read(appContext)?.let { token ->
+                connection.setRequestProperty("Authorization", "Bearer $token")
+            }
             connection.outputStream.use {
                 it.write(request.toString().toByteArray(StandardCharsets.UTF_8))
             }
