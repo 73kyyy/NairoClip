@@ -117,3 +117,19 @@ This matrix distinguishes a catalog candidate from an executable feature binding
 7. If any gate fails, return a typed unavailable/error result to the UI. Do not call the generic task-begin API and then simulate progress.
 
 The current generic `nc_ai_task_begin` API remains a task ledger, not a capability resolver. This matrix is a binding specification; it does not claim any row is already executable.
+
+### Additive Core task IDs
+
+To avoid leaving local capabilities outside the common task contract, the Core enum now appends IDs 11–16 without changing the existing 0–10 values:
+
+| ID | Feature name | Candidate model ID | Status |
+|---:|---|---|---|
+| 11 | `audio_denoise` | `gtcrn_fp16` | Candidate only; pending artifact |
+| 12 | `ocr` | `pp_ocrv6_small_fp16` | Candidate only; detector/recognizer must be atomic |
+| 13 | `object_segmentation` | `edgetam_fp16` | Candidate only; not alpha matting |
+| 14 | `point_tracking` | `tapnextpp_512_fp16` | Candidate only |
+| 15 | `object_detection` | `rf_detr_nano_fp16` | Candidate only |
+| 16 | `video_super_resolution` | `video_super_resolution_candidate` | Placeholder candidate; no model selected |
+
+IDs 0–10 retain their existing numeric values for C ABI and serialized-project compatibility. The accepted integer range is now 0–16. Appending these IDs does not imply that UI entry points, inference adapters, model artifacts, or production entitlement policy are complete. In particular, ID 16 is deliberately mapped to a placeholder catalog entry and must remain unavailable until a real temporal video-SR model is selected and validated.
+
