@@ -184,6 +184,13 @@ NC_TEST(AiTask, NetworkRequirementMatchesDocument) {
     NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::DepthMap));
     // 识别字幕/歌词为本地模型（whisper.cpp）：不需联网
     NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::SpeechToSubtitle));
+    // 新增本地端侧模型功能同样不得继承云端登录门槛。
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::AudioDenoise));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::Ocr));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::ObjectSegmentation));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::PointTracking));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::ObjectDetection));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::VideoSuperResolution));
 }
 
 NC_TEST(AiTask, UndoScopeMatchesDocument) {
@@ -310,6 +317,12 @@ NC_TEST(AiTask, CapiLoginGate) {
     // 本地功能（识别字幕）未登录也可用
     NC_CHECK_EQ(nc_ai_feature_access(editor, 10, 0, &requiresNetwork, nullptr, nullptr), 1);
     NC_CHECK_EQ(requiresNetwork, 0);
+    // 新增本地推理功能未登录也可访问；模型/后端准备状态由独立运行时门控检查。
+    for (std::int32_t localFeature = 11; localFeature <= 16; ++localFeature) {
+        requiresNetwork = -1;
+        NC_CHECK_EQ(nc_ai_feature_access(editor, localFeature, 0, &requiresNetwork, nullptr, nullptr), 1);
+        NC_CHECK_EQ(requiresNetwork, 0);
+    }
     // 非法功能
     NC_CHECK_EQ(nc_ai_feature_access(editor, 99, 1, nullptr, nullptr, nullptr), -1);
     nc_editor_destroy(editor);
