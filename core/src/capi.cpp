@@ -4896,7 +4896,11 @@ int32_t nc_model_install(NcEditor* editor, const char* model_id, const uint8_t* 
     }
     const ModelInfo* info = findBuiltinModel(model_id);
     if (info == nullptr) {
-        return failNc(NC_ERROR_NOT_FOUND, "info 为空");
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (info->sizeBytes <= 0 || info->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型的 FP16 权重、精确体积与签名 manifest 尚未验收，禁止安装");
     }
     std::vector<std::uint8_t> payload;
     if (size > 0) {
