@@ -1024,15 +1024,20 @@ NC_TEST(Capi, ModelDownloadRejectsUnverifiedArtifacts) {
         "depth_anything_3_small_fp16", "edgetam_fp16", "tapnextpp_512_fp16",
         "rf_detr_nano_fp16"};
 
-    // 所有 12 个候选均无真实 artifact：下载、安装与推理/运行态不可被目录登记放行。
+    // 所有 12 个候选均无真实 artifact：任何下载生命周期或安装入口都必须 fail closed。
     std::vector<std::uint8_t> payload(16, 0x5a);
     NC_CHECK_EQ(nc_model_status(editor, modelId), 0);
     for (const char* pendingId : pendingIds) {
         NC_CHECK_EQ(nc_model_status(editor, pendingId), 0);
         NC_CHECK_EQ(nc_model_download_begin(editor, pendingId, 1024, now), NC_ERROR_UNSUPPORTED);
         NC_CHECK_EQ(nc_model_download_progress(editor, pendingId, 10, now + 1), NC_ERROR_UNSUPPORTED);
+        NC_CHECK_EQ(nc_model_download_pause(editor, pendingId, now + 2), NC_ERROR_UNSUPPORTED);
         NC_CHECK_EQ(nc_model_download_resume(editor, pendingId, now + 3), NC_ERROR_UNSUPPORTED);
+        NC_CHECK_EQ(nc_model_download_cancel(editor, pendingId, now + 4), NC_ERROR_UNSUPPORTED);
         NC_CHECK_EQ(nc_model_download_finish(editor, pendingId, now + 5), NC_ERROR_UNSUPPORTED);
+        NC_CHECK_EQ(nc_model_download_fail(editor, pendingId, "test", now + 6), NC_ERROR_UNSUPPORTED);
+        NC_CHECK_EQ(nc_model_resume_plan(editor, pendingId, 0, nullptr, nullptr, nullptr),
+                    NC_ERROR_UNSUPPORTED);
         int32_t pendingInstalled = -1;
         NC_CHECK_EQ(nc_model_install(editor, pendingId, payload.data(),
                                      static_cast<int64_t>(payload.size()), "/models/pending.bin",
