@@ -42,6 +42,30 @@ class NativeTimelineRulerSpecTest {
     }
 
     @Test
+    fun programmaticPlayheadSeekKeepsViewportOffsetInSyncAndBounded() {
+        assertEquals(
+            800.0,
+            NativeTimelineViewportSpec.scrollOffsetForTime(20_000_000L, 40.0, 1_200.0),
+            0.0
+        )
+        assertEquals(
+            1_200.0,
+            NativeTimelineViewportSpec.scrollOffsetForTime(90_000_000L, 40.0, 1_200.0),
+            0.0
+        )
+        assertEquals(
+            0.0,
+            NativeTimelineViewportSpec.scrollOffsetForTime(-1L, 40.0, 1_200.0),
+            0.0
+        )
+        assertEquals(
+            0.0,
+            NativeTimelineViewportSpec.scrollOffsetForTime(1_000_000L, Double.NaN, 1_200.0),
+            0.0
+        )
+    }
+
+    @Test
     fun pinchZoomPreservesTimeUnderFocusAndDoesNotRequirePlayheadMutation() {
         val oldOffset = 240.0
         val focusOffset = 120.0
