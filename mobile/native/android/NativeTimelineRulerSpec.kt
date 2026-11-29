@@ -20,6 +20,18 @@ internal object NativeTimelineViewportSpec {
         return (scrollOffsetPx + xPx.toDouble() - originX(widthPx).toDouble()) / pixelsPerSecond
     }
 
+    /** Center a project timestamp in the timeline viewport using a bounded offset. */
+    fun scrollOffsetForTime(
+        timeUs: Long,
+        pixelsPerSecond: Double,
+        maxScrollOffsetPx: Double
+    ): Double {
+        val maxOffset = maxScrollOffsetPx.takeIf { it.isFinite() }?.coerceAtLeast(0.0) ?: 0.0
+        if (timeUs < 0L || !pixelsPerSecond.isFinite() || pixelsPerSecond <= 0.0) return 0.0
+        val requested = timeUs.toDouble() / 1_000_000.0 * pixelsPerSecond
+        return requested.takeIf { it.isFinite() }?.coerceIn(0.0, maxOffset) ?: maxOffset
+    }
+
     /** Preserve the project time under the pinch focus while changing zoom. */
     fun scrollOffsetForZoom(
         currentScrollOffsetPx: Double,
