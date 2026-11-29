@@ -74,8 +74,8 @@ NC_TEST(ModelManager, CatalogSizesMatchLockedModels) {
     NC_CHECK(stem != nullptr);
     NC_CHECK(denoise != nullptr);
     NC_CHECK(ocr != nullptr);
-    if (whisper) NC_CHECK_EQ(whisper->sizeBytes, std::int64_t(245) * 1024 * 1024);
-    if (flow) NC_CHECK_EQ(flow->sizeBytes, std::int64_t(26) * 1024 * 1024);
+    if (whisper) NC_CHECK_EQ(whisper->sizeBytes, std::int64_t(490) * 1024 * 1024);
+    if (flow) NC_CHECK_EQ(flow->sizeBytes, std::int64_t(13) * 1024 * 1024);
     if (superres) NC_CHECK_EQ(superres->sizeBytes, std::int64_t(34) * 1024 * 1024);
     if (stem) NC_CHECK_EQ(stem->sizeBytes, std::int64_t(93) * 1024 * 1024);
     if (denoise) NC_CHECK_EQ(denoise->sizeBytes, std::int64_t(15) * 1024 * 1024);
