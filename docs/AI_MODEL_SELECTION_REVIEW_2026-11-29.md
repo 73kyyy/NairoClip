@@ -1,0 +1,68 @@
+# NairoClip AI model selection review — 2026-11-29
+
+This is an engineering review, not a production lock. All catalog entries remain blocked until an exact artifact is pinned, the model-weight license is reviewed, an FP16 ONNX export is produced, its tensor signature and numerical parity are checked, and exact size/SHA-256 are recorded.
+
+## Product limits
+
+- Android APK: maximum 500 MiB.
+- All post-install model files: maximum 1.3 GiB.
+- APK + all model files: maximum 1.8 GiB.
+- Mobile Android and iOS must use the same model artifact bytes and SHA-256. Platform-specific execution providers may differ, but model weights may not.
+- The production delivery precision is FP16. Source checkpoints may be FP32/BF16 only as conversion inputs; they are not runtime deliverables.
+- A model that fails FP16 parity/quality checks is not silently changed to INT8/FP32. It remains blocked pending an approved alternative.
+
+## Reviewed model families
+
+| Capability | Current candidate | License / evidence | Size and deployment assessment | Gate |
+|---|---|---|---|---|
+| Image super-resolution | Real-ESRGAN x4plus FP16 ONNX | Upstream code/model family BSD-3-Clause; official model zoo includes x4plus | Third-party FP16 ONNX exports exist, but exact provenance and numerical parity must be checked. Treat frame-by-frame video use as image restoration, not temporally consistent video SR. | Candidate |
+| Higher-quality image SR | HAT-S x4 FP16 ONNX | HAT repository is Apache-2.0; pretrained HAT-S checkpoint is published | FP32 checkpoint is about 81.1 MB; FP16 raw-weight estimate about 40.5 MB before ONNX graph overhead. Not a pinned production ONNX artifact yet. | Candidate |
+| Video frame interpolation | Practical-RIFE 4.26 FP16 ONNX | Upstream Practical-RIFE is MIT | A community ONNX conversion is listed around 22.7 MB. Pin the upstream revision and independently verify the converted graph against official weights. | Candidate |
+| Chinese/English ASR | Whisper Small multilingual FP16 | OpenAI Whisper code and weights are MIT | 244M parameters; FP16 raw weights are approximately 488 MB before graph/tokenizer overhead. Supports Chinese and English without a separate forced-alignment model. This is the conservative commercial-license choice; benchmark against Whisper Base before locking size/quality. | Candidate |
+| Vocal separation | Mini-BS-RoFormer V2.5 FP16 | Upstream model card declares MIT; original weights are BF16 | 46.2M parameters; FP16 raw-weight estimate about 92.4 MB. Conversion must be checked against BF16 reference outputs and long-audio chunk boundaries. | Candidate |
+| Audio denoise | GTCRN FP16 | Official implementation repository is MIT | 48.2K parameters and very low compute. Exact exported ONNX bytes and streaming-state parity still required. | Candidate |
+| OCR | PP-OCRv6 Small detector + recognizer FP16 | Official PP-OCRv6 artifacts/repository use Apache-2.0 | Two-model pipeline plus dictionary; combined source ONNX size is roughly 32 MB. Validate Chinese/English mixed text, rotated text and small fonts. | Candidate |
+| Video object segmentation / mask propagation | EdgeTAM FP16 | Qualcomm model card declares Apache-2.0; official Meta repository documents on-device video segmentation | Encoder, memory encoder and video decoder are separate components (about 61 MB total in FP32 per Qualcomm's model listing). The upstream repository provides CoreML export, not a validated shared ONNX package; mobile Android support must be proven. | Candidate / export risk |
+| Point tracking | TAPNext++ 512 FP16 | Google TAPNet model card states checkpoints are Apache-2.0 | 512×512 checkpoint is listed, but exact file size and ONNX conversion are not yet verified. This is the selected-point trajectory model, not a substitute for object detection. | Candidate |
+| Depth map | Depth Anything 3 Small FP16 | Official repository is Apache-2.0; only the Small/Base variants are considered, not Large/Giant NC variants | Small weights are reported around 131 MB FP32 (rough FP16 estimate 65.5 MB). A third-party runtime report shows high peak memory on desktop GPU; mobile peak RAM/latency is a blocking benchmark. | Candidate / mobile memory risk |
+| Object detection | RF-DETR Nano FP16 | RF-DETR documentation states Apache-2.0 | Nano is preferred over Large to avoid unnecessary model size; exact checkpoint bytes, ONNX export and Android/iOS latency remain unverified. | Candidate |
+
+## Explicit exclusions and unresolved capabilities
+
+1. **RVM is excluded** from the commercial closed-source bundle. Its official repository states that the code was re-released under GPL-3.0. A separate weight license has not been established, so do not assume the weights are commercially redistributable.
+2. **PP-MattingV2 is not yet approved for redistribution.** PaddleSeg publishes the source and pretrained weights, but the specific pretrained-weight commercial redistribution terms have not been clearly confirmed in the upstream issue tracker. Do not equate the repository license with the weight license.
+3. **3D camera tracking is not automatically a neural model download.** COLMAP is an SfM/MVS pipeline under BSD-3-Clause; its README explicitly warns that third-party dependencies have separate licenses. Integrate it as a separate native pipeline only after dependency/license and Android/iOS feasibility review. Keep the `CameraTracking3D` capability enum, but do not create a fake model artifact for it.
+4. **Video temporal super-resolution is not yet selected.** Real-ESRGAN/HAT applied per frame can introduce temporal flicker; they must not be marketed as a temporally consistent video-SR model. BasicVSR++/LIF-VSR require a separate quality, model-size, runtime and license comparison.
+5. **Video human matting remains blocked.** Do not substitute generic object segmentation for alpha matting; they are different tasks. Find a commercially redistributable weight set and validate temporal stability before adding a model ID.
+
+## References
+
+- Real-ESRGAN upstream: https://github.com/xinntao/Real-ESRGAN
+- HAT upstream: https://github.com/XPixelGroup/HAT
+- Practical-RIFE: https://github.com/hzwer/Practical-RIFE
+- Whisper: https://github.com/openai/whisper
+- Mini-BS-RoFormer V2.5 model card: https://huggingface.co/HiDolen/Mini-BS-RoFormer-V2.5
+- GTCRN: https://github.com/Xiaobin-Rong/gtcrn
+- PP-OCRv6: https://github.com/PaddlePaddle/PaddleOCR
+- EdgeTAM: https://github.com/facebookresearch/EdgeTAM and https://aihub.qualcomm.com/compute/models/edgetam
+- TAPNext++: https://huggingface.co/google/tapnet
+- Depth Anything 3: https://github.com/ByteDance-Seed/Depth-Anything-3
+- RF-DETR: https://rfdetr.roboflow.com/
+- COLMAP: https://github.com/colmap/colmap
+- RVM license statement: https://github.com/PeterL1n/RobustVideoMatting
+
+## Production lock criteria
+
+A row cannot move from Candidate to Locked until all of the following are attached to the exact revision:
+- source repository and immutable commit/model revision;
+- separate source-code and model-weight license evidence, including NOTICE/attribution obligations;
+- conversion recipe and toolchain version;
+- FP16 ONNX file(s), input/output tensor contract and opset;
+- exact file bytes and SHA-256;
+- numerical parity and task-quality test report;
+- Android arm64 and iOS arm64 runtime smoke test using the identical file hash;
+- desktop compatibility evidence;
+- measured peak RAM, latency and thermal behavior on low/mid/high device tiers;
+- cumulative size-budget report for APK (<=500 MiB) and downloaded model set (<=1.3 GiB).
+
+No model binary or production manifest is created by this review. The downloader remains fail-closed until those gates pass.
