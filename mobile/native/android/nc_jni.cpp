@@ -3252,3 +3252,76 @@ Java_com_nairoclip_app_NativeEngineBridge_nativePreviewGetCacheBudget(JNIEnv*, j
 }
 
 }  // extern "C"
+
+
+/* 应用级在线访问门禁：使用 typed JNI 入口，刻意不放入 WebView 可调用的
+   nativeCall(fn, args) 字符串分发白名单，防止页面脚本伪造服务端会员响应。 */
+JNIEXPORT jint JNICALL
+Java_com_nairoclip_app_NativeEngineBridge_nativeAppAccessSetNetworkState(
+    JNIEnv*, jobject, jlong h, jboolean connected) {
+    EditorHandleGuard guard(h);
+    NcEditor* ed = guard.get();
+    if (!ed) return NC_ERROR_INVALID_ARGUMENT;
+    return nc_app_access_set_network_state(ed, connected == JNI_TRUE ? 1 : 0);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_nairoclip_app_NativeEngineBridge_nativeAppAccessStatus(
+    JNIEnv* env, jobject, jlong h, jlong nowUnix, jlong maxAgeSeconds) {
+    EditorHandleGuard guard(h);
+    NcEditor* ed = guard.get();
+    if (!ed) return ToJStr(env, Err("引擎句柄已失效"));
+    int32_t allowed = 0;
+    char* reason = nullptr;
+    const int32_t rc = nc_app_access_status(ed, nowUnix, maxAgeSeconds, &allowed, &reason);
+    if (rc != NC_OK) {
+        if (reason) nc_free_string(reason);
+        return ToJStr(env, Err("查询应用在线授权状态失败"));
+    }
+    std::string json = "{\\"allowed\\":" + std::string(allowed == 1 ? "true" : "false");
+    json += ",\\"reason\\":\\"" + JEsc(reason ? reason : "") + "\\"}";
+    if (reason) nc_free_string(reason);
+    return ToJStr(env, Ok(json));
+}
+
+/* 仅由原生 MembershipVerifier 在验证 HTTPS 响应签名后调用。
+   不加 @JavascriptInterface，WebView 页面无法直接注入 Pro/Free 权益。 */
+JNIEXPORT jstring JNICALL
+Java_com_nairoclip_app_NativeEngineBridge_nativeHeartbeatHandle(
+    JNIEnv* env, jobject, jlong h, jstring responseJson) {
+    EditorHandleGuard guard(h);
+    NcEditor* ed = guard.get();
+    if (!ed) return ToJStr(env, Err("引擎句柄已失效"));
+    const std::string response = JStr(env, responseJson);
+    const int32_t signatureValid = JInt(response, "signature_valid", 0) == 1 ? 1 : 0;
+    const int32_t serverLocked = JInt(response, "server_locked", 0) == 1 ? 1 : 0;
+    int32_t verdict = -1;
+    char* message = nullptr;
+    const int32_t rc = nc_heartbeat_handle(
+        ed, JInt(response, "server_time_unix", 0),
+        static_cast<int32_t>(JInt(response, "tier", 0)),
+        static_cast<int32_t>(JInt(response, "lifetime", 0)),
+        JInt(response, "expires_at_unix", 0),
+        static_cast<int32_t>(JInt(response, "active_devices", 0)),
+        static_cast<int32_t>(JInt(response, "device_limit", 0)),
+        signatureValid, serverLocked, JStrField(response, "message").c_str(),
+        &verdict, &message);
+    if (rc != NC_OK) {
+        if (message) nc_free_string(message);
+        return ToJStr(env, Err("处理服务端会员校验结果失败"));
+    }
+    std::string json = "{\\"verdict\\":" + std::to_string(verdict);
+    json += ",\\"message\\":\\"" + JEsc(message ? message : "") + "\\"}";
+    if (message) nc_free_string(message);
+    return ToJStr(env, Ok(json));
+}
+
+JNIEXPORT jint JNICALL
+Java_com_nairoclip_app_NativeEngineBridge_nativeHeartbeatNetworkError(
+    JNIEnv*, jobject, jlong h) {
+    EditorHandleGuard guard(h);
+    NcEditor* ed = guard.get();
+    if (!ed) return NC_ERROR_INVALID_ARGUMENT;
+    return nc_heartbeat_network_error(ed, nullptr);
+}
+
