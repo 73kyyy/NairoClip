@@ -2002,8 +2002,13 @@ NC_TEST(Capi, HeartbeatLifecycle) {
     NC_CHECK_EQ(nc_heartbeat_status(editor, &locked, &warnings, nullptr), NC_OK);
     NC_CHECK_EQ(locked, 1);
 
-    // 解除锁定
-    NC_CHECK_EQ(nc_heartbeat_clear_lock(editor), NC_OK);
+    // 客户端不得自行解除服务端锁定；必须收到新的有效服务端响应。
+    NC_CHECK_EQ(nc_heartbeat_clear_lock(editor), NC_ERROR_LOCKED);
+    NC_CHECK_EQ(nc_heartbeat_status(editor, &locked, &warnings, nullptr), NC_OK);
+    NC_CHECK_EQ(locked, 1);
+    NC_CHECK_EQ(nc_heartbeat_handle(editor, now, 1, 0, now + 86400, 1, 3, 1, 0,
+                                   "重新验证成功", &verdict, nullptr), NC_OK);
+    NC_CHECK_EQ(verdict, 0);
     NC_CHECK_EQ(nc_heartbeat_status(editor, &locked, &warnings, nullptr), NC_OK);
     NC_CHECK_EQ(locked, 0);
     NC_CHECK_EQ(warnings, 0);
