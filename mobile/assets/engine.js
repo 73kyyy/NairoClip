@@ -337,8 +337,8 @@ const Engine = {
       return { ok: false, message: '平台未提供模型安装入口' };
     }
     try {
-      // Android bridge owns file reading + SHA-256; iOS/desktop facades
-      // implement the same semantic contract with their platform file APIs.
+      // Android and iOS bridges own file reading + SHA-256; desktop will
+      // implement this same semantic contract in its native facade.
       return parseBridge(b.installModel(modelId, filePath));
     } catch (e) {
       return { ok: false, message: String((e && e.message) || e) };
