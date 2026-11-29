@@ -45,7 +45,8 @@ import org.json.JSONObject
  */
 class NativeAuthBridge(
     private val activity: Activity,
-    private val webView: WebView
+    private val webView: WebView,
+    private val onSessionChanged: (() -> Unit)? = null
 ) {
     private val tag = "NcAuthBridge"
 
@@ -85,6 +86,15 @@ class NativeAuthBridge(
      * 前端入口。同步返回接受与否，真实结果走 JavaScript 回调。
      * 这里必须切回主线程：JavascriptInterface 方法运行在 WebView 的 JavaBridge 线程。
      */
+    @JavascriptInterface
+    fun logout() {
+        AuthSessionStore.clear(activity.applicationContext)
+        onSessionChanged?.invoke()
+        activity.runOnUiThread {
+            webView.evaluateJavascript("window.NC_AUTH_DONE && window.NC_AUTH_DONE('logout', {ok:false,error:'已退出登录'})", null)
+        }
+    }
+
     @JavascriptInterface
     fun authorize(provider: String) {
         activity.runOnUiThread {
@@ -239,6 +249,8 @@ class NativeAuthBridge(
             if (stored.isFailure) {
                 Log.e(tag, "服务端会话令牌安全存储失败", stored.exceptionOrNull())
                 finalResult = Result(ok = false, error = "账号会话安全保存失败，请重试")
+            } else {
+                onSessionChanged?.invoke()
             }
         }
         val payload = JSONObject().apply {
