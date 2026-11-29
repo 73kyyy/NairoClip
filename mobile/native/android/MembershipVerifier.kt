@@ -58,7 +58,7 @@ internal class MembershipVerifier(
                 runCatching { engine.markHeartbeatNetworkError() }
             } finally {
                 inFlight = false
-                if (!closed) android.os.Handler(android.os.Looper.getMainLooper()).post(onStateChanged)
+                if (!closed) android.os.Handler(android.os.Looper.getMainLooper()).post { onStateChanged() }
             }
         }
     }
