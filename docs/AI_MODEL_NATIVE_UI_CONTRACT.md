@@ -2,10 +2,12 @@
 
 - 状态：迁移实施基线；不是模型文件已下载或端侧推理验收声明
 - 分支：`work/ai-model-runtime-lock`
-- 容量硬约束：APK（含内置模型）≤500 MB；APK + 安装后模型 + 运行资源总占用≤1.8 GB
+- 容量硬约束：APK（含内置模型）≤500 MB；安装后下载模型总量≤1.3 GiB；APK + 模型总占用≤1.8 GB
 - 精度硬约束：所有正式交付模型均为 FP16；禁止设备档位自动降为 INT8/FP8/INT4 或桌面自动改为 FP32
 - 平台：Android / iOS / Windows / macOS / Linux；Android 与 iOS 必须使用相同模型文件、版本、opset 和 SHA-256
 - UI 约束：本次只建立模型能力与交互契约，不迁移 Compose 页面、不更换正式 Activity、不移除 WebView fallback
+
+详细模型许可证、体积、FP16 转换与移动端风险审核见 `docs/AI_MODEL_SELECTION_REVIEW_2026-11-29.md`。
 
 ## 1. 目标能力目录
 
@@ -16,15 +18,16 @@
 | `image_super_resolution` | 图片高质量超分 | Real-ESRGAN x4plus FP16；HAT-S x4 FP16 作为高质量增强模型 | APK：Real-ESRGAN；下载区：HAT-S | 两个权重的导出与许可分别验收 |
 | `video_super_resolution` | 视频时序超分 | BasicVSR++ 与 LIF-VSR 同集对比后选定一个 | 下载区 | 未选出胜者前禁止生成生产条目 |
 | `frame_interpolation` | 视频补帧 | Practical-RIFE 4.26 FP16 | APK | 4.26 导出、时序伪影与场景切换测试 |
-| `speech_to_text` | 中英/混合 ASR 自动字幕 | X-ASR-zh-en FP16 | 下载区 | 固定权重版本、tokenizer、WER/CER 和时间戳测试 |
-| `stem_separation` | 人声/伴奏分离 | BS-RoFormer 124 Bands FP16 | 下载区 | 对比 Viperx；体积、推理峰值、SDR 和许可未通过前不替换 |
+| `speech_to_text` | 中英/混合 ASR 自动字幕 | Whisper Small multilingual FP16 | 下载区 | 固定权重版本、tokenizer、WER/CER 和时间戳测试 |
+| `stem_separation` | 人声/伴奏分离 | Mini-BS-RoFormer V2.5 FP16（BF16 源权重转换） | 下载区 | 对比 Viperx；体积、推理峰值、SDR 和许可未通过前不替换 |
 | `audio_denoise` | 音频降噪 | GTCRN FP16 | APK | 风噪、音乐、混响、人声保真测试 |
 | `ocr` | 中英文文字识别 | PP-OCRv6 Small FP16（det + rec + 字典） | APK | 两个模型、字典、配置作为一个原子版本包 |
-| `depth_estimation` | 单帧/视频深度估计 | Depth Anything 3 Small FP16 | APK | 转换来源、许可、跨帧稳定性和移动端内存测试 |
+| `depth_estimation` | 单帧/视频深度估计 | Depth Anything 3 Small FP16 | 下载区（移动端峰值内存未通过前不内置） | 转换来源、许可、跨帧稳定性和移动端内存测试 |
 | `video_object_segmentation` | 视频目标分割/对象遮罩 | EdgeTAM FP16 | 下载区 | Android/iOS CPU 基线与硬件 EP 回退测试 |
 | `point_tracking` | 可选择点的物体/人物跟踪 | TAPNext++ 512 FP16 | 下载区 | FP16 转换、遮挡/长序列跟踪测试 |
-| `object_detection` | 人体/目标检测 | RF-DETR Large FP16 | 下载区 | 仅采用许可已确认的 Large 权重；禁止误用 XL/2XL 权重 |
-| `camera_tracking_3d` | 3D 摄像机跟踪 | COLMAP 几何重建 + Depth Anything 3 Small | 下载区/工具链 | COLMAP 不计作神经网络权重；DA3 权重只计一次 |
+| `object_detection` | 人体/目标检测 | RF-DETR Nano FP16 | 下载区 | 仅采用许可已确认的 Large 权重；禁止误用 XL/2XL 权重 |
+| `human_matting` | 视频人像 alpha 抠图 | PP-MattingV2 仅作待审候选；RVM 因 GPL-3.0 源码许可证排除 | 暂不打包 | PP-MattingV2 权重再分发许可未获上游明确答复前禁止自动下载/商用；不得用 EdgeTAM 对象遮罩冒充 alpha matting |
+| `camera_tracking_3d` | 3D 摄像机跟踪 | COLMAP 几何重建（可选复用 Depth Anything 3 Small 深度输出） | 桌面工具链优先 | COLMAP 是传统 SfM/MVS 软件，不新增神经模型权重；依赖许可证需逐项审查 |
 
 不新增翻译、TTS、forced-alignment 模型。ASR 只开放中文、英文和中英混合识别。系统媒体 API 负责手机编解码，不随模型迁移引入自带 H.264/H.265 编解码器。
 
