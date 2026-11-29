@@ -45,7 +45,9 @@ enum class ModelCapability {
     Tts = 6,                   ///< 智能配音（TTS；合规标识见 ai_label）
     StemSeparation = 7,        ///< 人声分离（标准/高精度）
     Translation = 8,           ///< 字幕翻译
-    Depth = 9,                 ///< 深度图（景深虚化等效果的基础）
+    Depth = 9,                 ///< 历史兼容：本产品目录不再提供
+    AudioDenoise = 10,         ///< DPDFNet 音频降噪
+    Ocr = 11,                  ///< PP-OCRv6 文本识别
 };
 
 /// 能力名称（"matting_basic" / ...；序列化与 UI 用）。
