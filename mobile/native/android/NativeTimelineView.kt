@@ -331,18 +331,18 @@ class NativeTimelineView(context: Context) : View(context) {
             pendingInitialFit = true
             if (width > 0) fitInitialTimeline()
         } else if (playheadChanged) {
-            scrollOffset = (
-                playheadUs.toDouble() / 1_000_000.0 * pixelsPerSecond.toDouble()
-            ).coerceIn(0.0, maxScrollOffset().toDouble()).toFloat()
+            scrollOffset = NativeTimelineViewportSpec.scrollOffsetForTime(
+                playheadUs, pixelsPerSecond.toDouble(), maxScrollOffset().toDouble()
+            ).toFloat()
         }
         invalidate()
     }
 
     fun setPlayhead(timeUs: Long) {
         playheadUs = timeUs.coerceIn(0L, durationUs)
-        scrollOffset = (
-            playheadUs.toDouble() / 1_000_000.0 * pixelsPerSecond.toDouble()
-        ).coerceIn(0.0, maxScrollOffset().toDouble()).toFloat()
+        scrollOffset = NativeTimelineViewportSpec.scrollOffsetForTime(
+            playheadUs, pixelsPerSecond.toDouble(), maxScrollOffset().toDouble()
+        ).toFloat()
         invalidate()
     }
 
@@ -436,7 +436,7 @@ class NativeTimelineView(context: Context) : View(context) {
                 (playheadUs - stepUs).coerceAtLeast(0L)
             else -> return super.performAccessibilityAction(action, arguments)
         }
-        playheadUs = targetUs
+        setPlayhead(targetUs)
         onPlayheadChanged?.invoke(targetUs)
         invalidate()
         sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_SELECTED)
@@ -1016,9 +1016,9 @@ class NativeTimelineView(context: Context) : View(context) {
         pixelsPerSecond = NativeTimelineViewportSpec.fitPixelsPerSecond(
             width.toFloat(), density, durationUs
         )
-        scrollOffset = (
-            playheadUs.toDouble() / 1_000_000.0 * pixelsPerSecond.toDouble()
-        ).coerceIn(0.0, maxScrollOffset().toDouble()).toFloat()
+        scrollOffset = NativeTimelineViewportSpec.scrollOffsetForTime(
+            playheadUs, pixelsPerSecond.toDouble(), maxScrollOffset().toDouble()
+        ).toFloat()
         pendingInitialFit = false
         didFitInitialTimeline = true
     }
