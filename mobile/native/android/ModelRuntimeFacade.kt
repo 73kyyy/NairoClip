@@ -183,7 +183,7 @@ class ModelRuntimeFacade(
         parseResult(bridge.installModel(modelId, filePath))
 
     fun remove(modelId: String): ModelOperationResult =
-        call("nc_model_remove", JSONObject().put("model_id", modelId))
+        parseResult(bridge.removeModel(modelId))
 
     /** Unified Core AI task state; one active AI task per editor instance. */
     fun aiTaskBegin(feature: Int, targetId: Long = 0L): ModelOperationResult =
