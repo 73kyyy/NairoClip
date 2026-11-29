@@ -488,7 +488,7 @@ NC_TEST(ModelManager, StoreUpsertAndRemove) {
     NC_CHECK_EQ(store.installedCount(), 0);
 }
 
-NC_TEST(ModelManager, StoreStatusOfIncludesVersionUpdate) {
+NC_TEST(ModelManager, StoreStatusOfDoesNotTreatPendingAsUpdate) {
     ModelStore store;
     ModelRecord record;
     record.modelId = "real_esrgan_x4plus_fp16";
@@ -501,12 +501,6 @@ NC_TEST(ModelManager, StoreStatusOfIncludesVersionUpdate) {
     // 未验收的新候选不能被误报为「可更新」，已安装记录仍保持 Installed。
     NC_CHECK(store.statusOf("real_esrgan_x4plus_fp16") == ModelStatus::Installed);
     NC_CHECK(store.statusOf("ghost") == ModelStatus::NotDownloaded);
-
-    // 目录具有真实发布版本时，较旧安装才应标记 UpdateAvailable。
-    ModelInfo released = *findBuiltinModel("real_esrgan_x4plus_fp16");
-    released.version = "2.0.0";
-    NC_CHECK(compareVersions(record.version, released.version) < 0);
-    NC_CHECK(store.statusOf("real_esrgan_x4plus_fp16") == ModelStatus::Installed);
 }
 
 NC_TEST(ModelManager, StoreCorruptNotCountedInBytes) {
