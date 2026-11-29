@@ -310,7 +310,8 @@ NC_TEST(AiTask, StateNames) {
 
 NC_TEST(AiTask, CapiLoginGate) {
     NcEditor* editor = nc_editor_create();
-    // 联网功能未登录 → 不可用（弹登录拦截）
+    authorizeForTest(editor);
+    // 应用级联网会员校验已通过；再测试单项 AI 功能的登录分类。
     std::int32_t requiresNetwork = -1;
     std::int32_t requiresPro = -1;
     char* reason = nullptr;
