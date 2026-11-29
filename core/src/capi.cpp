@@ -4720,20 +4720,29 @@ int32_t nc_model_info(const char* model_id, char** out_name, char** out_descript
     if (info == nullptr) {
         return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
     }
-    if (info->sizeBytes <= 0 || info->version == "pending-artifact-validation") {
-        return failNc(NC_ERROR_UNSUPPORTED,
-                      "该模型尚未通过 FP16 产物与签名 manifest 验收");
-    }
-    if (out_name != nullptr) *out_name = dupString(info->name);
-    if (out_description != nullptr) *out_description = dupString(info->description);
-    if (out_size_bytes != nullptr) {
-        *out_size_bytes = static_cast<int32_t>(info->sizeBytes);
-    }
-    if (out_version != nullptr) *out_version = dupString(info->version);
+    // 目录元数据必须可查询，包括尚未通过产物验收的 pending 模型。
+    // pending 仅禁止下载/安装/推理；不能让客户端无法显示模型名称和待验收状态。
+    if (out_name != nullptr) *out_name = nullptr;
+    if (out_description != nullptr) *out_description = nullptr;
+    if (out_version != nullptr) *out_version = nullptr;
+    if (out_size_bytes != nullptr) *out_size_bytes = static_cast<int32_t>(info->sizeBytes);
     if (out_requires_pro != nullptr) *out_requires_pro = info->requiresPro ? 1 : 0;
-    if (out_capability != nullptr) {
-        *out_capability = static_cast<int32_t>(info->capability);
+    if (out_capability != nullptr) *out_capability = static_cast<int32_t>(info->capability);
+
+    char* name = out_name != nullptr ? dupString(info->name) : nullptr;
+    char* description = out_description != nullptr ? dupString(info->description) : nullptr;
+    char* version = out_version != nullptr ? dupString(info->version) : nullptr;
+    if ((out_name != nullptr && name == nullptr) ||
+        (out_description != nullptr && description == nullptr) ||
+        (out_version != nullptr && version == nullptr)) {
+        delete[] name;
+        delete[] description;
+        delete[] version;
+        return failNc(NC_ERROR_INTERNAL, "模型元数据分配失败");
     }
+    if (out_name != nullptr) *out_name = name;
+    if (out_description != nullptr) *out_description = description;
+    if (out_version != nullptr) *out_version = version;
     return NC_OK;
 }
 
