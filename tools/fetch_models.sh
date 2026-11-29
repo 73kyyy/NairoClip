@@ -65,7 +65,7 @@ while IFS= read -r item; do
   [[ "$expected_sha" =~ ^[a-fA-F0-9]{64}$ ]] || die "无效 SHA-256：$model_id/$rel"
   [[ "$precision" == "fp16" ]] || die "生产模型只允许 FP16：$model_id/$rel"
   [[ -n "$license" && "$license_url" == https://* ]] || die "模型许可证标识/链接缺失：$model_id/$rel"
-  [[ -n "$version" && -n "$revision" && -n "$runtime_version" ]] || die "模型版本/上游 revision/运行时版本缺失：$model_id/$rel"
+  [[ -n "$version" && "$revision" =~ ^[a-fA-F0-9]{7,64}$ && -n "$runtime_version" ]] || die "模型版本/不可变上游 commit revision/运行时版本缺失或无效：$model_id/$rel"
   [[ "$opset" =~ ^[0-9]+$ ]] && (( opset > 0 )) || die "ONNX opset 无效：$model_id/$rel"
   [[ "$input_count" =~ ^[0-9]+$ ]] && (( input_count > 0 )) || die "模型输入签名缺失：$model_id/$rel"
   [[ "$output_count" =~ ^[0-9]+$ ]] && (( output_count > 0 )) || die "模型输出签名缺失：$model_id/$rel"
