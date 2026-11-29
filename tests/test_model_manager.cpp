@@ -41,9 +41,9 @@ NC_TEST(ModelManager, CatalogHasExpandedTargetCapabilities) {
     NC_CHECK_EQ(catalog.size(), std::size_t(12));
     const char* expected[] = {
         "real_esrgan_x4plus_fp16", "hat_s_x4_fp16", "video_super_resolution_candidate",
-        "practical_rife_426_fp16", "x_asr_zh_en_fp16", "bs_roformer_124_fp16",
+        "practical_rife_426_fp16", "whisper_small_multilingual_fp16", "mini_bs_roformer_v2_5_fp16",
         "gtcrn_fp16", "pp_ocrv6_small_fp16", "depth_anything_3_small_fp16",
-        "edgetam_fp16", "tapnextpp_512_fp16", "rf_detr_large_fp16"};
+        "edgetam_fp16", "tapnextpp_512_fp16", "rf_detr_nano_fp16"};
     for (const char* id : expected) NC_CHECK(findBuiltinModel(id) != nullptr);
     NC_CHECK(findBuiltinModel("whisper_zh") == nullptr);
     NC_CHECK(findBuiltinModel("flow_interp") == nullptr);
