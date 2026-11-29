@@ -19,6 +19,22 @@ on:
 # 「本地绿 + CI 绿」就不代表同一件事。因此这里显式安装 ORT 并断言其生效。
 
 jobs:
+  android-kotlin-facade:
+    name: android-kotlin-facade
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile Android Kotlin sources
+        run: |
+          cd android
+          chmod +x ./gradlew
+          ./gradlew :app:compileDebugKotlin --no-daemon
+
   build-and-test:
     name: build-and-test
     runs-on: ubuntu-latest
