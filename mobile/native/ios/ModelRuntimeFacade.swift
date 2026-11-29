@@ -103,6 +103,8 @@ final class ModelRuntimeFacade {
         bridge.modelDirectoryPath()
     }
 
+    /// Core task ledger only. Call only after model artifacts, hashes, provider and a real
+    /// inference session have been validated/created. This method does not run inference.
     func aiTaskBegin(feature: Int, targetId: Int64 = 0) -> NativeModelOperationResult {
         action("nc_ai_task_begin", ["feature": feature, "target_id": targetId])
     }
