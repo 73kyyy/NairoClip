@@ -1895,6 +1895,63 @@ NC_TEST(Capi, WatermarkRealExportEndToEnd) {
 }
 #endif
 
+NC_TEST(Capi, AppAccessGateFailsClosedAndRequiresFreshHeartbeat) {
+    NcEditor* editor = nc_editor_create();
+    NC_CHECK(editor != nullptr);
+    const int64_t now = static_cast<int64_t>(std::time(nullptr));
+    int32_t allowed = -1;
+    char* reason = nullptr;
+
+    // 新建实例默认锁定：既无网络状态，也没有服务端会员心跳。
+    NC_CHECK_EQ(nc_app_access_status(editor, now, 1800, &allowed, &reason), NC_OK);
+    NC_CHECK_EQ(allowed, 0);
+    NC_CHECK(reason != nullptr);
+    nc_free_string(reason);
+    reason = nullptr;
+
+    // 只有网络连接仍不够，必须有有效的服务端响应。
+    NC_CHECK_EQ(nc_app_access_set_network_state(editor, 1), NC_OK);
+    NC_CHECK_EQ(nc_app_access_status(editor, now, 1800, &allowed, &reason), NC_OK);
+    NC_CHECK_EQ(allowed, 0);
+    nc_free_string(reason);
+    reason = nullptr;
+
+    int32_t verdict = -1;
+    NC_CHECK_EQ(nc_heartbeat_handle(editor, now, 0, 0, 0, 1, 3, 1, 0,
+                                    "Free 用户校验成功", &verdict, nullptr), NC_OK);
+    NC_CHECK_EQ(verdict, 0);
+    NC_CHECK_EQ(nc_app_access_status(editor, now, 1800, &allowed, &reason), NC_OK);
+    NC_CHECK_EQ(allowed, 1);
+    NC_CHECK(reason != nullptr);
+    NC_CHECK_EQ(std::string(reason).empty(), true);
+    nc_free_string(reason);
+    reason = nullptr;
+
+    // 断网立即撤销访问资格；重连不能复用断网前的会员快照。
+    NC_CHECK_EQ(nc_app_access_set_network_state(editor, 0), NC_OK);
+    NC_CHECK_EQ(nc_app_access_status(editor, now, 1800, &allowed, &reason), NC_OK);
+    NC_CHECK_EQ(allowed, 0);
+    nc_free_string(reason);
+    reason = nullptr;
+    NC_CHECK_EQ(nc_app_access_set_network_state(editor, 1), NC_OK);
+    NC_CHECK_EQ(nc_app_access_status(editor, now, 1800, &allowed, &reason), NC_OK);
+    NC_CHECK_EQ(allowed, 0);
+    nc_free_string(reason);
+    reason = nullptr;
+
+    // 重新验证后放行；超出心跳有效期再次锁定。
+    NC_CHECK_EQ(nc_heartbeat_handle(editor, now, 1, 0, now + 86400, 1, 3, 1, 0,
+                                    "Pro 用户校验成功", &verdict, nullptr), NC_OK);
+    NC_CHECK_EQ(verdict, 0);
+    NC_CHECK_EQ(nc_app_access_status(editor, now + 1801, 1800, &allowed, &reason), NC_OK);
+    NC_CHECK_EQ(allowed, 0);
+    nc_free_string(reason);
+
+    NC_CHECK_EQ(nc_app_access_set_network_state(editor, 2), NC_ERROR_INVALID_ARGUMENT);
+    NC_CHECK_EQ(nc_app_access_status(nullptr, now, 1800, &allowed, nullptr), NC_ERROR_INVALID_ARGUMENT);
+    nc_editor_destroy(editor);
+}
+
 // ---- 会员心跳校验（文档第 8 部分「五」）----
 
 NC_TEST(Capi, HeartbeatLifecycle) {
