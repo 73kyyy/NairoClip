@@ -55,7 +55,7 @@ class NativeEditorToolbarSpecTest {
 
     @Test
     fun repeatedTapCollapsesAndSwitchingReplacesExpandedGroup() {
-        assertEquals(null, NativeEditorToolbarSpec.nextExpandedTool(null, "剪辑"))
+        assertEquals("剪辑", NativeEditorToolbarSpec.nextExpandedTool(null, "剪辑"))
         assertEquals("剪辑", NativeEditorToolbarSpec.nextExpandedTool("音频", "剪辑"))
         assertEquals(null, NativeEditorToolbarSpec.nextExpandedTool("剪辑", "剪辑"))
     }
