@@ -2,7 +2,7 @@
 // 超分辨率 AI 测试（真实推理 + 分块/回退语义）
 // =============================================================================
 // 说明：
-//   · 推理类用例需 ONNX Runtime + 模型文件（models/super_res_2x4x/model.onnx）；
+//   · 推理类用例需 ONNX Runtime + 模型文件（models/real_esrgan_x4plus_fp16/model.onnx）；
 //     缺任一自动跳过（CI 无模型时不失败）；
 //   · 双线性兜底与分块参数推导为纯函数，始终执行。
 #include "test_framework.h"
@@ -108,7 +108,7 @@ NC_TEST(SuperRes, SuggestedTileFromShape) {
 // ---------------------------------------------------------------------------
 
 NC_TEST(SuperRes, RealInferenceProducesUpscaledFrame) {
-    const char* model = "models/super_res_2x4x/model.onnx";
+    const char* model = "models/real_esrgan_x4plus_fp16/model.onnx";
     if (!modelAvailable(model)) {
         std::printf("    [skip] 模型缺失：%s\n", model);
         return;
