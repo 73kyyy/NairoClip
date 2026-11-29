@@ -22,6 +22,17 @@ void authorizeForTest(NcEditor* editor) {
     (void)nc_heartbeat_handle(editor, now, 0, 0, 0, 1, 3, 1, 0,
                               "test heartbeat", nullptr, nullptr);
 }
+
+int32_t setServerEntitlementForTest(NcEditor* editor, int32_t tier, int32_t lifetime,
+                                    int64_t expiresAtUnix) {
+    const auto now = static_cast<std::int64_t>(std::time(nullptr));
+    (void)nc_app_access_set_network_state(editor, 1);
+    int32_t verdict = -1;
+    const int32_t rc = nc_heartbeat_handle(editor, now, tier, lifetime, expiresAtUnix,
+                                           1, 3, 1, 0, "test entitlement heartbeat",
+                                           &verdict, nullptr);
+    return rc == NC_OK && verdict == 0 ? NC_OK : NC_ERROR_INTERNAL;
+}
 }  // namespace
 
 NC_TEST(Capi, AbiVersion) {
@@ -589,7 +600,7 @@ NC_TEST(Capi, EntitlementSetGetAndTrackGate) {
     NC_CHECK(nc_add_track(editor, "T4", 1) != 0);
     NC_CHECK_EQ(nc_can_add_track(editor), 0);  // 已达 4 条
     // 升级 Pro → 无限轨道
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, 0), NC_OK);
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, 0), NC_OK);
     NC_CHECK_EQ(nc_get_entitlement(editor), 1);
     NC_CHECK_EQ(nc_can_add_track(editor), 1);
     NC_CHECK(nc_add_track(editor, "T5", 1) != 0);
@@ -610,11 +621,11 @@ NC_TEST(Capi, EntitlementExportClampQuery) {
     NC_CHECK_EQ(nc_would_clamp_export(editor, 1080, 1920), 0);
     NC_CHECK_EQ(nc_would_clamp_export(editor, 2160, 3840), 1);
     // Pro：不降级
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 1, 0), NC_OK);  // 永久买断
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 1, 0), NC_OK);  // 永久买断
     NC_CHECK_EQ(nc_would_clamp_export(editor, 3840, 2160), 0);
     // 到期 Pro：恢复降级（fail-closed，文档 3.10）
     const int64_t past = 100;  // 1970 年的时间戳 → 必然过期
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, past), NC_OK);
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, past), NC_OK);
     NC_CHECK_EQ(nc_would_clamp_export(editor, 3840, 2160), 1);
     // 参数错误
     NC_CHECK_EQ(nc_would_clamp_export(editor, 0, 1080), -1);
@@ -1094,7 +1105,7 @@ NC_TEST(Capi, ModelAccessGating) {
     NC_CHECK_EQ(nc_model_access_allowed(editor, "practical_rife_426_fp16"), 1);
     NC_CHECK_EQ(nc_model_access_allowed(editor, "whisper_small_multilingual_fp16"), 1);
 
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, 1), NC_OK);
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, 1), NC_OK);
     NC_CHECK_EQ(nc_model_access_allowed(editor, "practical_rife_426_fp16"), 0);
     NC_CHECK_EQ(nc_model_access_allowed(editor, "whisper_small_multilingual_fp16"), 1);
 
