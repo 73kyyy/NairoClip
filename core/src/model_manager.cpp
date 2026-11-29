@@ -413,13 +413,12 @@ DeviceTier classifyDeviceTier(const DeviceProfile& profile) {
 }
 
 QuantizationLevel recommendedQuantization(const DeviceProfile& profile, DeviceTier tier) {
-    // 桌面：恒 FP32（文档 5.2；用户主动性能模式才切 FP16——由
-    // buildModelDownloadRequest 按 userPerformanceMode 处理）
-    if (profile.platform == DevicePlatform::Desktop) {
-        return QuantizationLevel::Fp32;
-    }
-    // 移动：High/Mid → FP16；Low → INT8（文档 3.1 规格表）
-    return tier == DeviceTier::Low ? QuantizationLevel::Int8 : QuantizationLevel::Fp16;
+    // NairoClip 的模型交付精度统一为 FP16：不因设备档位或平台自动切换
+    // INT8/FP32。低档设备通过 CPU fallback、分块/降并发、按需加载和任务
+    // 能力门控控制资源占用；不得静默更换模型精度或权重文件。
+    (void)profile;
+    (void)tier;
+    return QuantizationLevel::Fp16;
 }
 
 std::string ModelDownloadRequestParams::summary() const {
