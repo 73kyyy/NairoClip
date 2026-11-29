@@ -116,8 +116,12 @@ class NativePreviewSurfaceController(
     private fun attachCurrentSurface(): Boolean {
         val surface = currentSurface
         if (disposed || surface?.isValid != true ||
-            bufferWidth <= 0 || bufferHeight <= 0
+            !NativePreviewSurfaceSizeSpec.isUsable(bufferWidth, bufferHeight)
         ) {
+            // A stale/invalid Surface must never leave an older native target
+            // attached merely because attachCurrentSurface was called again.
+            if (attached) NativeEngineBridge.detachSurface()
+            attached = false
             return false
         }
 
