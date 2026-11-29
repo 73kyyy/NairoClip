@@ -335,6 +335,15 @@ char* nc_apply_command(NcEditor* editor, const char* request_json) {
     if (editor == nullptr || request_json == nullptr || editor->dispatcher == nullptr) {
         return nullptr;
     }
+    std::string accessReason;
+    if (!appAccessAllowed(editor, static_cast<std::int64_t>(std::time(nullptr)), 1800,
+                          &accessReason)) {
+        contract::CommandResult denied;
+        denied.status = contract::CommandStatus::Rejected;
+        denied.error = contract::makeError(contract::ErrorDomain::Project, "APP_ACCESS_LOCKED",
+                                            accessReason, std::string(), false);
+        return dupString(toJsonString(contract::commandResultToJson(denied)));
+    }
     JsonValue parsed;
     JsonParseError parseError;
     if (!parseJson(request_json, parsed, parseError)) {
@@ -4574,6 +4583,14 @@ static int64_t ncExportRunImpl(NcEditor* editor, const char* out_path, int32_t c
                                int32_t include_audio, int32_t attach_ai_label,
                                const char* ai_label_text, const char* video_codec,
                                int32_t (*progress_cb)(double), char** out_error) {
+    if (editor != nullptr) {
+        std::string accessReason;
+        if (!appAccessAllowed(editor, static_cast<std::int64_t>(std::time(nullptr)), 1800,
+                              &accessReason)) {
+            if (out_error != nullptr) *out_error = dupString(accessReason);
+            return -1;
+        }
+    }
     if (editor == nullptr || out_path == nullptr) {
         if (out_error != nullptr) *out_error = dupString("参数为空");
         return -1;
