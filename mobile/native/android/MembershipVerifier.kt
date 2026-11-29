@@ -12,6 +12,7 @@ import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 import java.util.UUID
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import javax.net.ssl.HttpsURLConnection
 
 /**
@@ -25,13 +26,22 @@ internal class MembershipVerifier(
     private val onStateChanged: () -> Unit
 ) : AutoCloseable {
     private val appContext = context.applicationContext
-    private val executor = Executors.newSingleThreadExecutor { runnable ->
+    private val executor = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "nc-membership-verifier").apply { isDaemon = true }
     }
     @Volatile private var inFlight = false
     @Volatile var lastError: String? = null
         private set
     @Volatile private var lastAttemptAtMs = 0L
+
+    init {
+        // Refresh before the Core's 30-minute authorization lease expires.
+        executor.scheduleWithFixedDelay({
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                verifyNow(force = true)
+            }
+        }, HEARTBEAT_REFRESH_MINUTES, HEARTBEAT_REFRESH_MINUTES, TimeUnit.MINUTES)
+    }
 
     @Synchronized
     fun verifyNow(force: Boolean = false) {
@@ -85,10 +95,13 @@ internal class MembershipVerifier(
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val responseText = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
+            require(responseText.length <= MAX_RESPONSE_CHARS) { "会员服务器响应超过大小限制" }
             require(status in 200..299) { "会员服务器返回 HTTP $status" }
             val response = JSONObject(responseText)
             val compactJws = response.optString("token")
-            require(compactJws.isNotBlank()) { "会员服务器未返回签名授权令牌" }
+            require(compactJws.isNotBlank() && compactJws.length <= MAX_TOKEN_CHARS) {
+                "会员服务器未返回有效签名授权令牌"
+            }
 
             val claims = verifyJws(compactJws, publicKeyPem)
             val now = System.currentTimeMillis() / 1000
@@ -198,5 +211,8 @@ internal class MembershipVerifier(
         private const val RETRY_INTERVAL_MS = 10_000L
         private const val CLOCK_SKEW_SECONDS = 300L
         private const val MAX_TOKEN_LIFETIME_SECONDS = 1800L
+        private const val HEARTBEAT_REFRESH_MINUTES = 25L
+        private const val MAX_RESPONSE_CHARS = 65_536
+        private const val MAX_TOKEN_CHARS = 16_384
     }
 }
