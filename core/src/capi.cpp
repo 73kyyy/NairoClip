@@ -4768,8 +4768,13 @@ int32_t nc_model_download_begin(NcEditor* editor, const char* model_id, int64_t 
     if (model_id == nullptr) {
         return failNc(NC_ERROR_INVALID_ARGUMENT, "model_id 为空");
     }
-    if (findBuiltinModel(model_id) == nullptr) {
-        return failNc(NC_ERROR_NOT_FOUND, "editor、model_id 为空");
+    const ModelInfo* model = findBuiltinModel(model_id);
+    if (model == nullptr) {
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (model->sizeBytes <= 0 || model->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型的 FP16 权重、精确体积与签名 manifest 尚未验收，禁止下载");
     }
     return failResult(modelDownloads().begin(model_id, total_bytes, now_unix));
 }
