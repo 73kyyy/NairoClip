@@ -60,7 +60,8 @@ class MainActivity : AppCompatActivity() {
         val manager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
         val network = manager.activeNetwork
         val caps = network?.let { manager.getNetworkCapabilities(it) }
-        val connected = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+        val connected = caps != null &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 
         runCatching { bridge.appAccessSetNetworkState(connected) }
