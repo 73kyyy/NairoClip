@@ -211,6 +211,7 @@ final class NativeEngineBridge: NSObject {
         defer { lock.unlock() }
 
         guard let ed = ensure() else { return errJSON("引擎未初始化") }
+        if let denial = appAccessDenialReason(ed) { return errJSON(denial) }
 
         switch op {
         case "state":
@@ -328,9 +329,24 @@ final class NativeEngineBridge: NSObject {
         return okJSON(json)
     }
 
+    private func appAccessDenialReason(_ ed: OpaquePointer) -> String? {
+        var allowed: Int32 = 0
+        var reason: UnsafeMutablePointer<CChar>?
+        let rc = nc_app_access_status(ed, Int64(Date().timeIntervalSince1970), 1800,
+                                      &allowed, &reason)
+        defer { if let reason { nc_free_string(reason) } }
+        guard rc == NC_OK else { return "无法读取应用在线授权状态" }
+        guard allowed == 1 else {
+            return reason.map { String(cString: $0) }.flatMap { $0.isEmpty ? nil : $0 }
+                ?? "NairoClip 必须联网并完成账号/会员验证后才能使用"
+        }
+        return nil
+    }
+
     // MARK: - 写入
 
     private func dispatchEdit(_ ed: OpaquePointer, fn: String, args: String) -> String {
+        if let denial = appAccessDenialReason(ed) { return errJSON(denial) }
         let a = Args(args)
         let ti = Int32(a.int("track", a.int("track_index", 0)))
         let cid = UInt64(a.int("clip_id", a.int("clip", 0)))
