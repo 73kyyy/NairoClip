@@ -189,8 +189,6 @@ dependencies {
        与 appcompat 1.7.0 配套的是 activity 1.8.x，这里锁 1.8.2。 */
     implementation("androidx.activity:activity-ktx:1.8.2")
     implementation("androidx.webkit:webkit:1.11.0")
-    // ONNX Runtime C++/Kotlin shared runtime; same pinned version as core/CI.
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     implementation(files("libs/wechat-sdk-6.8.40.aar"))
     implementation(files("libs/open_sdk_3.5.19_r9483ffc7_lite.jar"))
 }
