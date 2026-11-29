@@ -301,7 +301,12 @@ const Engine = {
       { device_total_bytes: deviceTotalBytes, device_free_bytes: deviceFreeBytes });
   },
   modelRemove(modelId) {
-    return this.modelAction('nc_model_remove', { model_id: modelId });
+    const b = this.bridge;
+    if (!b || typeof b.removeModel !== 'function') {
+      return { ok: false, message: '平台未提供安全模型文件清理入口' };
+    }
+    try { return parseBridge(b.removeModel(modelId)); }
+    catch (e) { return { ok: false, message: String((e && e.message) || e) }; }
   },
 
   /* AI 工具统一任务状态：所有模型功能共用 Core 的单活动任务状态机。 */
