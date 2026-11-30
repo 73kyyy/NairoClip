@@ -30,11 +30,17 @@ def digest_file(path: Path) -> str:
 def safe_relative_path(value: Any) -> bool:
     if not isinstance(value, str) or not value or "\\" in value:
         return False
+    raw_parts = value.split("/")
     path = PurePosixPath(value)
-    return not path.is_absolute() and all(part not in ("", ".", "..") for part in path.parts)
+    return (
+        not path.is_absolute()
+        and path.as_posix() == value
+        and all(part not in ("", ".", "..") for part in raw_parts)
+        and not (raw_parts and ":" in raw_parts[0])
+    )
 
 
-def verify(manifest_path: Path, root: Path) -> dict[str, Any]:
+def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict[str, Any]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if not isinstance(manifest, dict) or manifest.get("schema_version") != 1:
         raise ValueError("unsupported or malformed manifest")
@@ -44,8 +50,10 @@ def verify(manifest_path: Path, root: Path) -> dict[str, Any]:
         raise ValueError("max_models_bytes must be an integer in (0, 1395864371]")
     if not isinstance(artifacts, list) or not artifacts:
         raise ValueError("manifest artifacts must be a non-empty array")
-    if not root.is_dir():
-        raise ValueError(f"model root does not exist: {root}")
+    if delivery not in (None, "apk", "download"):
+        raise ValueError("delivery must be apk, download, or omitted")
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError(f"model root must be a real directory: {root}")
 
     blockers: list[str] = []
     expected: dict[str, dict[str, Any]] = {}
@@ -56,6 +64,12 @@ def verify(manifest_path: Path, root: Path) -> dict[str, Any]:
             continue
         model_id, rel = artifact.get("model_id"), artifact.get("path")
         size, sha = artifact.get("size_bytes"), artifact.get("sha256")
+        artifact_delivery = artifact.get("delivery")
+        if artifact_delivery not in ("apk", "download"):
+            blockers.append(f"artifact[{index}] has invalid delivery")
+            continue
+        if delivery is not None and artifact_delivery != delivery:
+            continue
         if not isinstance(model_id, str) or not MODEL_ID_RE.fullmatch(model_id):
             blockers.append(f"artifact[{index}] has invalid model_id")
             continue
@@ -109,6 +123,7 @@ def verify(manifest_path: Path, root: Path) -> dict[str, Any]:
 
     return {
         "schema_version": 1,
+        "delivery_filter": delivery,
         "complete": not blockers,
         "manifest_artifact_count": len(expected),
         "actual_file_count": len(actual),
@@ -123,10 +138,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=Path("config/ai-models/manifest.json"))
     parser.add_argument("--root", type=Path, default=Path("models"))
+    parser.add_argument("--delivery", choices=("apk", "download"), help="verify only one delivery partition")
     parser.add_argument("--json", dest="json_path", type=Path)
     args = parser.parse_args()
     try:
-        report = verify(args.manifest, args.root)
+        report = verify(args.manifest, args.root, args.delivery)
     except (OSError, ValueError, json.JSONDecodeError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 2
