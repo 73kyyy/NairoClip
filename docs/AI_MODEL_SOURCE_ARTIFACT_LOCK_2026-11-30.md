@@ -317,3 +317,34 @@ Primary evidence:
 - SIDD's official dataset page states MIT: https://abdokamel.github.io/sidd/
 - SCUNet official license: https://github.com/cszn/SCUNet/blob/main/LICENSE
 - NAFNet checkpoint-scope clarification issue: https://github.com/megvii-research/NAFNet/issues/194
+
+
+## Fifteenth source group: PP-OCRv6 and Real-ESRGAN exact checkpoint disposition (2026-11-30)
+
+### PP-OCRv6 Small — weight license is now evidenced; training-data chain remains unresolved
+
+Exact candidate pair:
+- Detection: https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det
+- Recognition: https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec
+- Safetensors alternatives: https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_safetensors and https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_safetensors
+- Official model family technical documentation: https://github.com/PaddlePaddle/PaddleOCR/blob/main/docs/version3.x/algorithm/PP-OCRv6/PP-OCRv6.en.md
+
+Both official Hugging Face small model cards explicitly declare Apache-2.0. The small family supports 50 languages including Simplified/Traditional Chinese, English and Japanese, and is positioned for mobile/desktop. The official report gives PP-OCRv6_small 84.1 detection Hmean and 81.3 recognition accuracy on PaddlePaddle's in-house multi-scenario benchmark; these are upstream-reported figures, not NairoClip device results.
+
+**Disposition: CONDITIONAL / NOT PRODUCTION-APPROVED.** The explicit Apache-2.0 model-card declarations resolve the earlier uncertainty about whether there is any weight-level license declaration. They do not resolve the separate training-data chain: the inspected model cards and technical report do not publish a complete source/version/license inventory for the training corpora or a per-source commercial training and derived-weight redistribution matrix. The report describes data-centric optimization and in-house benchmarks but does not supply that rights ledger. Thus the small detector and recognizer remain blocked from the signed NairoClip catalog until the publisher provides a sufficiently complete training-data rights statement or NairoClip trains replacement weights on fully cleared corpora.
+
+For a later artifact review, pin the exact immutable Hugging Face commit for both repositories and all required config/dictionary files; archive Apache-2.0, copyright and notices; compute exact file sizes and SHA-256; inspect the recognizer dictionary and any sidecar licenses; export/validate ONNX with actual FP16 graph computation; and test Chinese/English/Japanese recognition, vertical/rotated text, stylized text, subtitles and editor overlays on Android and iOS. No PP-OCRv6 binaries have been downloaded or added in this review.
+
+### Real-ESRGAN — code license is not a pretrained-weight/data clearance
+
+The official repository's source code declares BSD-3-Clause, and its training guide says the documented training recipe uses DF2K (DIV2K + Flickr2K) and OST. However, an open upstream issue specifically asks whether released pretrained weights may be used commercially and points out unresolved restrictions in DIV2K's academic-research-only terms and OST's ImageNet provenance. The repository's BSD source license does not settle the checkpoint's derived-weight rights.
+
+**Disposition: PRETRAINED WEIGHTS EXCLUDED / ARCHITECTURE-LEVEL RESEARCH ONLY.** Do not use RealESRGAN_x4plus, realesr-general-x4v3, anime checkpoints or converted ONNX derivatives in the commercial product unless exact checkpoint rights and all training data rights are authoritatively resolved. Architecture/code may inform an independently trained implementation only after auditing every reused source file and training component; do not initialize from uncleared ESRGAN/Real-ESRGAN checkpoints or use them as teacher weights. A clean NairoClip checkpoint requires a fully documented commercially cleared dataset and teacher chain.
+
+Primary evidence:
+- PP-OCRv6 Small detector card declares Apache-2.0: https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det
+- PP-OCRv6 Small recognizer card declares Apache-2.0: https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec
+- PP-OCRv6 technical documentation describes language support and upstream metrics: https://github.com/PaddlePaddle/PaddleOCR/blob/main/docs/version3.x/algorithm/PP-OCRv6/PP-OCRv6.en.md
+- Real-ESRGAN source code license: https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE
+- Real-ESRGAN training guide names DF2K + OST: https://github.com/xinntao/Real-ESRGAN/blob/master/docs/Training.md
+- Open pretrained-weight and training-data commercial-use question: https://github.com/xinntao/Real-ESRGAN/issues/1015
