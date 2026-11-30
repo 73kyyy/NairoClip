@@ -5,7 +5,6 @@ This is an engineering review, not a production lock. All catalog entries remain
 ## Product limits
 
 - Android APK: no independent 500 MiB ceiling; final installed application plus all model artifacts must remain within 1.8 GiB.
-- All post-install model files: maximum 1.3 GiB.
 - APK + all model files: maximum 1.8 GiB.
 - Mobile Android and iOS must use the same model artifact bytes and SHA-256. Platform-specific execution providers may differ, but model weights may not.
 - The production delivery precision is FP16. Source checkpoints may be FP32/BF16 only as conversion inputs; they are not runtime deliverables.
