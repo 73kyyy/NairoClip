@@ -113,7 +113,12 @@ final class ModelRuntimeFacade {
     /// Core task ledger only. Call only after model artifacts, hashes, provider and a real
     /// inference session have been validated/created. This method does not run inference.
     func aiTaskBegin(feature: Int, targetId: Int64 = 0) -> NativeModelOperationResult {
-        action("nc_ai_task_begin", ["feature": feature, "target_id": targetId])
+        NativeModelOperationResult(
+            ok: false,
+            code: -1,
+            message: "AI 推理运行时尚未就绪：当前没有已验收的模型解析器、执行适配器和推理 Session",
+            result: [:]
+        )
     }
 
     func aiTaskProgress(progress: Double, stageNote: String) -> NativeModelOperationResult {
