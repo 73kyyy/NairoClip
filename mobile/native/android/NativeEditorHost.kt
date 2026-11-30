@@ -236,10 +236,10 @@ fun NativeEditorHost(
         val revision = (panelMutationRevisions[field] ?: 0L) + 1L
         panelMutationRevisions = panelMutationRevisions + (field to revision)
         scope.launch {
-            job.join()
+            val operation = controller.awaitOperationResult(job)
             currentCoroutineContext().ensureActive()
             if (latestSelectedClip != target || panelMutationRevisions[field] != revision) return@launch
-            val error = controller.state.value.errorMessage
+            val error = operation.error.takeUnless { operation.ok }
             clipPanelReadErrors = if (error == null) {
                 clipPanelReadErrors - field
             } else {
@@ -259,8 +259,8 @@ fun NativeEditorHost(
         val revision = (panelMutationRevisions[field] ?: 0L) + 1L
         panelMutationRevisions = panelMutationRevisions + (field to revision)
         scope.launch {
-            job.join()
-            val mutationError = controller.state.value.errorMessage
+            val operation = controller.awaitOperationResult(job)
+            val mutationError = operation.error.takeUnless { operation.ok }
             val result = withContext(Dispatchers.IO) { readback() }
             currentCoroutineContext().ensureActive()
             if (latestSelectedClip != target || panelMutationRevisions[field] != revision) return@launch
@@ -618,8 +618,8 @@ fun NativeEditorHost(
             val revision = transformIntentRevision
             val job = controller.setTransform(target, value, anchor = nextAnchor)
             scope.launch {
-                job.join()
-                val mutationError = controller.state.value.errorMessage
+                val operation = controller.awaitOperationResult(job)
+                val mutationError = operation.error.takeUnless { operation.ok }
                 val readback = withContext(Dispatchers.IO) { adapter.getTransform(target) }
                 currentCoroutineContext().ensureActive()
                 if (latestSelectedClip != target || revision != transformIntentRevision) return@launch
@@ -651,8 +651,8 @@ fun NativeEditorHost(
             val revision = transformIntentRevision
             val job = controller.setTransform(target, nextTransform, anchor = value)
             scope.launch {
-                job.join()
-                val mutationError = controller.state.value.errorMessage
+                val operation = controller.awaitOperationResult(job)
+                val mutationError = operation.error.takeUnless { operation.ok }
                 val readback = withContext(Dispatchers.IO) { adapter.getTransform(target) }
                 currentCoroutineContext().ensureActive()
                 if (latestSelectedClip != target || revision != transformIntentRevision) return@launch
@@ -818,12 +818,12 @@ fun NativeEditorHost(
             panelMutationRevisions = panelMutationRevisions + ("transitions" to revision)
             val job = controller.addTransition(track, fromClipId, toClipId, type, durationUs)
             scope.launch {
-                job.join()
+                val operation = controller.awaitOperationResult(job)
                 currentCoroutineContext().ensureActive()
                 if (latestSelectedClip?.trackIndex == track &&
                     panelMutationRevisions["transitions"] == revision
                 ) {
-                    clipTransitionReadError = controller.state.value.errorMessage
+                    clipTransitionReadError = operation.error.takeUnless { operation.ok }
                     keyframeRevision += 1
                 }
             }
@@ -833,12 +833,12 @@ fun NativeEditorHost(
             panelMutationRevisions = panelMutationRevisions + ("transitions" to revision)
             val job = controller.removeTransition(track, transitionId)
             scope.launch {
-                job.join()
+                val operation = controller.awaitOperationResult(job)
                 currentCoroutineContext().ensureActive()
                 if (latestSelectedClip?.trackIndex == track &&
                     panelMutationRevisions["transitions"] == revision
                 ) {
-                    clipTransitionReadError = controller.state.value.errorMessage
+                    clipTransitionReadError = operation.error.takeUnless { operation.ok }
                     keyframeRevision += 1
                 }
             }
