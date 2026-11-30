@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from verify_model_artifact_set import verify
+
+
+class VerifyModelArtifactSetTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.base = Path(self.temp.name)
+        self.root = self.base / "models"
+        (self.root / "whisper").mkdir(parents=True)
+        self.payload = b"onnx-and-external-data"
+        (self.root / "whisper" / "model.onnx").write_bytes(self.payload)
+        self.manifest = self.base / "manifest.json"
+        self.write_manifest()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def write_manifest(self, **overrides):
+        artifact = {
+            "model_id": "whisper",
+            "path": "model.onnx",
+            "size_bytes": len(self.payload),
+            "sha256": hashlib.sha256(self.payload).hexdigest(),
+        }
+        data = {
+            "schema_version": 1,
+            "manifest_version": "test",
+            "max_models_bytes": 1024,
+            "artifacts": [artifact],
+        }
+        data.update(overrides)
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+
+    def test_exact_manifest_set_passes(self):
+        report = verify(self.manifest, self.root)
+        self.assertTrue(report["complete"])
+        self.assertEqual(report["declared_total_bytes"], len(self.payload))
+        self.assertEqual(report["verified_total_bytes"], len(self.payload))
+
+    def test_missing_artifact_fails(self):
+        (self.root / "whisper" / "model.onnx").unlink()
+        report = verify(self.manifest, self.root)
+        self.assertFalse(report["complete"])
+        self.assertTrue(any("missing artifact" in item for item in report["blockers"]))
+
+    def test_unlisted_sidecar_fails_until_manifested(self):
+        (self.root / "whisper" / "model.onnx.data").write_bytes(b"external weights")
+        report = verify(self.manifest, self.root)
+        self.assertFalse(report["complete"])
+        self.assertTrue(any("unlisted artifact" in item for item in report["blockers"]))
+
+    def test_size_and_hash_mismatch_fail(self):
+        (self.root / "whisper" / "model.onnx").write_bytes(b"tampered")
+        report = verify(self.manifest, self.root)
+        self.assertFalse(report["complete"])
+        self.assertTrue(any("size mismatch" in item for item in report["blockers"]))
+
+    def test_budget_overflow_fails(self):
+        self.write_manifest(max_models_bytes=1)
+        report = verify(self.manifest, self.root)
+        self.assertFalse(report["complete"])
+        self.assertTrue(any("exceeds budget" in item for item in report["blockers"]))
+
+    def test_path_traversal_fails(self):
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        data["artifacts"][0]["path"] = "../outside.bin"
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        report = verify(self.manifest, self.root)
+        self.assertFalse(report["complete"])
+        self.assertTrue(any("unsafe artifact path" in item for item in report["blockers"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
