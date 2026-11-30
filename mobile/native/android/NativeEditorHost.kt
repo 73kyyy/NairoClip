@@ -64,6 +64,7 @@ fun NativeEditorHost(
     var pendingTransform by remember(projectName, state.selectedClip) { mutableStateOf<NativeTransform?>(null) }
     var pendingAnchor by remember(projectName, state.selectedClip) { mutableStateOf<Int?>(null) }
     var transformIntentRevision by remember(projectName, state.selectedClip) { mutableStateOf(0L) }
+    var panelMutationRevisions by remember(projectName) { mutableStateOf(emptyMap<String, Long>()) }
     var isImportingImages by remember(projectName) { mutableStateOf(false) }
     var imagePanelMessage by remember(projectName) { mutableStateOf<String?>(null) }
     var isImportingMedia by remember(projectName) { mutableStateOf(false) }
@@ -232,12 +233,14 @@ fun NativeEditorHost(
         readback: suspend () -> NativeEditorCommandAdapter.Result<T>,
         publish: (T) -> Unit
     ) {
+        val revision = (panelMutationRevisions[field] ?: 0L) + 1L
+        panelMutationRevisions = panelMutationRevisions + (field to revision)
         scope.launch {
             job.join()
             val mutationError = controller.state.value.errorMessage
             val result = withContext(Dispatchers.IO) { readback() }
             currentCoroutineContext().ensureActive()
-            if (latestSelectedClip != target) return@launch
+            if (latestSelectedClip != target || panelMutationRevisions[field] != revision) return@launch
             val confirmed = result.value
             if (result.ok && confirmed != null) {
                 publish(confirmed)
