@@ -176,6 +176,30 @@ class NativeTimelineRulerSpecTest {
     }
 
     @Test
+    fun playheadReadoutCollisionUsesItsClampedViewportCenter() {
+        assertEquals(
+            20f,
+            NativeTimelineRulerSpec.clampedReadoutCenterX(300f, 0f, 40f),
+            0f
+        )
+        assertEquals(
+            280f,
+            NativeTimelineRulerSpec.clampedReadoutCenterX(300f, 300f, 40f),
+            0f
+        )
+        assertEquals(
+            150f,
+            NativeTimelineRulerSpec.clampedReadoutCenterX(300f, 150f, 400f),
+            0f
+        )
+        assertEquals(
+            0f,
+            NativeTimelineRulerSpec.clampedReadoutCenterX(Float.NaN, 10f, 20f),
+            0f
+        )
+    }
+
+    @Test
     fun initialTimelineZoomFitsTheSequenceAroundTheCenteredPlayhead() {
         val cssPixelScale = NativeTimelineViewportSpec.fitPixelsPerSecond(
             widthPx = 692f,
