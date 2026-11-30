@@ -16,7 +16,7 @@
 | 能力 ID | 用途 | 目标模型/方案 | 部署分配 | 当前门禁 |
 |---|---|---|---|---|
 | `image_super_resolution` | 图片高质量超分 | Real-ESRGAN x4plus FP16；HAT-S x4 FP16 作为高质量增强模型 | APK：Real-ESRGAN；下载区：HAT-S | 两个权重的导出与许可分别验收 |
-| `video_super_resolution` | 视频时序超分 | BasicVSR++ 与 LIF-VSR 同集对比后选定一个 | 下载区 | 未选出胜者前禁止生成生产条目 |
+| `video_super_resolution` | 视频时序超分 | FANI Mobile RRN（Feature Aggregating Network with Inter-Frame Interaction）FP16 | 下载区 | 已确定具体模型；固定上游 revision、FP16 ONNX 转换、时序质量和 Android/iOS 性能仍需验收 |
 | `frame_interpolation` | 视频补帧 | Practical-RIFE 4.26 FP16 | APK | 4.26 导出、时序伪影与场景切换测试 |
 | `speech_to_text` | 中英/混合 ASR 自动字幕 | Whisper Small multilingual FP16 | 下载区 | 固定权重版本、tokenizer、WER/CER 和时间戳测试 |
 | `stem_separation` | 人声/伴奏分离 | Mini-BS-RoFormer V2.5 FP16（BF16 源权重转换） | 下载区 | 对比 Viperx；体积、推理峰值、SDR 和许可未通过前不替换 |
@@ -54,7 +54,7 @@
 - 原生 UI、WebView fallback、Android JNI、iOS Swift Facade、C ABI 和模型/任务执行入口必须共享同一授权会话，不能只在 UI 层拦截。
 - 网络/授权失效时任务安全取消或收尾；恢复连接并重新授权后才允许新任务。
 
-当前实现状态（2026-11-30）：Core 已增加 fail-closed `nc_app_access_status` / `nc_app_access_set_network_state`，新 Editor 默认拒绝；断网会撤销心跳授权，重新联网必须再次通过服务端心跳；会员/心跳锁定只能由新的有效服务端响应解除。`nc_ai_task_begin`、模型访问/下载开始/进度/续传/完成/安装、命令入口和导出入口已增加 Core 门禁。AI Pro 功能 ID 1/2/3/4/8 与模型目录已对齐：RIFE 补帧、Real-ESRGAN/HAT-S 超分、Mini-BS-RoFormer 人声分离、Depth Anything 深度模型均标记 `requiresPro=true`；Whisper、GTCRN、OCR、EdgeTAM、TAPNext++、RF-DETR Nano 与未选定的视频超分候选按免费功能策略登记。C API 的模型访问、下载、续传、完成和安装入口会再次检查当前有效 Pro 权益。Android 已增加 typed JNI（不向 WebView 暴露会员回填入口）、网络状态监听、全屏锁定遮罩，并在 WebView 引擎桥拦截命令、模型、预览、工程列表等操作；iOS Swift Facade 已增加 native-only 门禁方法，但尚无 iOS App Shell 接入。
+当前实现状态（2026-11-30）：Core 已增加 fail-closed `nc_app_access_status` / `nc_app_access_set_network_state`，新 Editor 默认拒绝；断网会撤销心跳授权，重新联网必须再次通过服务端心跳；会员/心跳锁定只能由新的有效服务端响应解除。`nc_ai_task_begin`、模型访问/下载开始/进度/续传/完成/安装、命令入口和导出入口已增加 Core 门禁。AI Pro 功能 ID 1/2/3/4/8 与模型目录已对齐：RIFE 补帧、Real-ESRGAN/HAT-S 超分、Mini-BS-RoFormer 人声分离、Depth Anything 深度模型均标记 `requiresPro=true`；Whisper Small ASR、GTCRN、PP-OCRv6 Small、EdgeTAM、TAPNext++ 512、RF-DETR Nano 与 FANI Mobile RRN 按免费功能策略登记。C API 的模型访问、下载、续传、完成和安装入口会再次检查当前有效 Pro 权益。Android 已增加 typed JNI（不向 WebView 暴露会员回填入口）、网络状态监听、全屏锁定遮罩，并在 WebView 引擎桥拦截命令、模型、预览、工程列表等操作；iOS Swift Facade 已增加 native-only 门禁方法，但尚无 iOS App Shell 接入。
 
 **尚未完成、不可宣称已验收**：Android 客户端侧已实现原生 `MembershipVerifier`（HTTPS 心跳请求、RS256 JWS 验签、issuer/audience/nonce/iat/exp 校验、在线状态复核和 Core 心跳回填）、`AuthSessionStore`（Android Keystore AES-GCM 加密保存 session token），以及 WeChat `/auth/wechat`、QQ `/auth/qq` 会话交换客户端调用。Gradle 已提供 `AUTH_BACKEND` 与 `MEMBERSHIP_JWS_PUBLIC_KEY` 配置入口；未配置正式公钥时 fail-closed。**仓库仍没有可确认的后端 `/auth/wechat`、`/auth/qq`、`/v1/app/access/heartbeat` 服务端实现，也没有正式生产 RSA 公钥**，因此 Android 当前不能完成真实线上会员验证，网络在线但收不到有效签名授权时仍保持锁定。`auth.js` 的本地 UID 只能用于本地体验，不得当作服务端账号/会员凭证。iOS 尚未实现等价的 Keychain session store、OAuth 会话交换与 JWS 心跳验证器，且尚无 iOS App Shell 接入。
 
@@ -99,7 +99,7 @@ Core 的 AI 功能级 Pro 策略（`aiFeatureRequiresPro`）为：功能 ID `1/2
 | 深度图（8） | `depth_anything_3_small_fp16` | 禁止访问/下载/安装/启动 | 权益通过后允许（仍需模型产物验收） |
 | 智能抠像（1） | 暂无获批本地模型 | 禁止 Pro 功能 | 仅服务端确认 Pro 后允许 |
 
-当前免费模型目录项：Whisper ASR、GTCRN、PP-OCRv6、EdgeTAM、TAPNext++、RF-DETR Nano；视频时序超分候选尚未选定生产模型，当前暂按非 Pro 功能策略登记。以上“允许”只表示会员门控通过，不代表模型已下载、产物已验收或推理 Session 可执行。所有模型仍受全软件在线心跳门禁约束。 `nc_ai_feature_access` 的返回值也只代表全局在线授权与登录/Pro 权益门控，不代表模型或推理运行时已就绪。Android/iOS Facade 已分别暴露 `entitlementAllowed`、`canDownload` 与 `runtimeReady`：前两项分别表示授权状态和签名模型清单可下载状态；由于 feature→model resolver、真实 Adapter、Execution Provider 与 Session readiness 尚未交付，当前 `runtimeReady` 必须保持 `false`。UI 不得仅凭 `nc_ai_feature_access == 1` 或 `allowed == 1` 启动 AI 任务；只有运行时真实 Session 验证通过后，才可开放任务执行。
+当前免费模型目录项：Whisper Small 多语言 ASR、GTCRN 语音增强降噪、PP-OCRv6 Small（detector + recognizer + 字典）、EdgeTAM 视频对象分割与遮罩传播、TAPNext++ 512 点跟踪、RF-DETR Nano 通用目标检测、FANI Mobile RRN 视频时序超分。以上模型身份均已确定，不再使用泛化占位 ID；但产物仍须通过固定 revision、FP16 转换、SHA-256、张量签名、移动端性能和真实 Session 验收。以上“允许”只表示会员门控通过，不代表模型已下载、产物已验收或推理 Session 可执行。所有模型仍受全软件在线心跳门禁约束。 `nc_ai_feature_access` 的返回值也只代表全局在线授权与登录/Pro 权益门控，不代表模型或推理运行时已就绪。Android/iOS Facade 已分别暴露 `entitlementAllowed`、`canDownload` 与 `runtimeReady`：前两项分别表示授权状态和签名模型清单可下载状态；由于 feature→model resolver、真实 Adapter、Execution Provider 与 Session readiness 尚未交付，当前 `runtimeReady` 必须保持 `false`。UI 不得仅凭 `nc_ai_feature_access == 1` 或 `allowed == 1` 启动 AI 任务；只有运行时真实 Session 验证通过后，才可开放任务执行。
 
 ### 统一任务语义
 
@@ -181,7 +181,7 @@ UI 必须提供：下载同意/拒绝、下载进度/暂停/继续/取消、模�
 - 旧 `tools/fetch_models.sh` 的浮动旧模型下载 URL 已移除，改为只接受签名 manifest、HTTPS、精确字节数和 SHA-256 的下载器。
 
 已在本分支补齐的接口接线：
-- Core 生产 catalog 已替换旧模型 ID，新增 12 个候选能力条目；全部保持 size=0 / pending-artifact-validation，禁止未验收模型下载或安装。
+- Core 生产 catalog 已替换旧模型 ID，登记 12 个明确的模型家族/模型 ID（含 FANI Mobile RRN 视频时序超分）；全部保持 size=0 / pending-artifact-validation，禁止未验收模型下载或安装。
 - Android JNI 已增加模型下载 begin/progress/pause/resume/cancel/finish/fail/state、resume-plan、storage-stats，以及 AI task begin/progress/succeed/fail/cancel/reset/status 操作，统一转调现有 C ABI。
 - Android ModelRuntimeFacade.kt 已提供 UI 框架无关的 Kotlin 类型化模型管理与 AI task 接口、模型目录路径和安全删除；后续 Compose 可直接复用。
 - iOS NativeEngineBridge.swift 已增加相同模型目录、下载生命周期、续传、存储统计、文件安装/删除和 AI task 生命周期调用；ModelRuntimeFacade.swift 提供 SwiftUI/原生 UI 类型化接口。
