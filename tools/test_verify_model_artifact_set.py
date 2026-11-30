@@ -123,6 +123,16 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify(self.manifest, link)
 
+    def test_symlink_ancestor_of_root_is_rejected(self):
+        real_parent = self.base / "real-parent"
+        real_parent.mkdir()
+        real_root = real_parent / "models"
+        real_root.mkdir()
+        link_parent = self.base / "linked-parent"
+        link_parent.symlink_to(real_parent, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            verify(self.manifest, link_parent / "models")
+
     def test_nested_symlink_is_rejected(self):
         outside = self.base / "outside"
         outside.mkdir()
