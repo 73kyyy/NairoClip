@@ -189,8 +189,10 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
 
     def test_manifest_requires_explicit_commercial_and_training_data_rights(self):
         mutations = [
+            (lambda artifact: artifact.update(license_url="http://example.com/license"), "HTTPS weight license evidence URL"),
             (lambda artifact: artifact.update(commercial_use_approved=False), "commercial use"),
             (lambda artifact: artifact.update(weight_redistribution_approved=False), "weight redistribution"),
+            (lambda artifact: artifact.pop("training_data_rights"), "missing training_data_rights review"),
             (lambda artifact: artifact["training_data_rights"].update(status="pending"), "training-data rights status"),
             (lambda artifact: artifact["training_data_rights"].update(commercial_training_approved=False), "commercial training rights"),
             (lambda artifact: artifact["training_data_rights"].update(derived_weights_distribution_approved=False), "derived-weight distribution rights"),
