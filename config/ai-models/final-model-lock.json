@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "project": "NairoClip",
+  "decisionDate": "2026-11-30",
+  "selectionStatus": "ARCHITECTURE_LOCKED_WEIGHTS_NOT_PRODUCED",
+  "commercialPolicy": {
+    "thirdPartyPretrainedWeights": "NOT_SELECTED",
+    "trainingMode": "FROM_SCRATCH",
+    "allowedCodeAndRuntimeLicenses": [
+      "Apache-2.0",
+      "MIT",
+      "BSD-2-Clause",
+      "BSD-3-Clause",
+      "ISC",
+      "Zlib"
+    ],
+    "preferredTrainingDataLicense": "CC0-1.0",
+    "requiresCommercialTrainingRights": true,
+    "requiresDerivedWeightRedistributionRights": true,
+    "requiresPerFileProvenanceAndSha256": true,
+    "unclearOrRestrictiveRights": "REJECT"
+  },
+  "platformContract": {
+    "androidIosArtifactBytesIdentical": true,
+    "fp16MeansGraphCompute": true,
+    "format": "ONNX",
+    "runtime": "ONNX Runtime C/C++",
+    "cpuReferenceRequired": true,
+    "maxCombinedInstalledBytes": 1932735283,
+    "maxCombinedInstalledBytesNote": "1.8 GiB decimal value in bytes (1.8 * 1024^3); acceptance must measure actual installed application plus every model file."
+  },
+  "models": [
+    {
+      "id": "nairoclip_image_sr_rrdb4x",
+      "capability": "image_super_resolution",
+      "architecture": "RRDB-style 4x residual dense network",
+      "training": "from_scratch",
+      "inputOutput": "single image to 4x image",
+      "artifactStatus": "NOT_PRODUCED",
+      "productionEnabled": false
+    },
+    {
+      "id": "nairoclip_video_temporal_sr",
+      "capability": "video_super_resolution",
+      "architecture": "compact recurrent alignment and multi-frame residual fusion network",
+      "training": "from_scratch",
+      "inputOutput": "video frames to temporally consistent 2x/4x frames",
+      "artifactStatus": "NOT_PRODUCED",
+      "productionEnabled": false
+    },
+    {
+      "id": "nairoclip_image_denoise",
+      "capability": "image_denoise",
+      "architecture": "compact multi-scale residual encoder-decoder",
+      "training": "from_scratch",
+      "inputOutput": "noisy image to restored image",
+      "artifactStatus": "NOT_PRODUCED",
+      "productionEnabled": false
+    },
+    {
+      "id": "nairoclip_video_denoise",
+      "capability": "video_denoise",
+      "architecture": "recurrent multi-frame feature-fusion network",
+      "training": "from_scratch",
+      "inputOutput": "noisy video to temporally stable restored video",
+      "artifactStatus": "NOT_PRODUCED",
+      "productionEnabled": false
+    },
+    {
+      "id": "nairoclip_speech_enhance",
+      "capability": "audio_denoise",
+      "architecture": "compact causal complex-spectral recurrent mask network",
+      "training": "from_scratch",
+      "inputOutput": "streaming 48 kHz speech enhancement",
+      "artifactStatus": "NOT_PRODUCED",
+      "productionEnabled": false
+    },
+    {
+      "id": "nairoclip_ocr_zh_en",
+      "capability": "ocr",
+      "architecture": "DB-style detector plus compact SVTR-style recognizer",
+      "training": "from_scratch",
+      "inputOutput": "Chinese/English text regions, transcription and confidence",
+      "artifactStatus": "NOT_PRODUCED",
+      "productionEnabled": false
+    },
+    {
+      "id": "nairoclip_alpha_matting",
+      "capability": "video_human_subject_matting",
+      "architecture": "lightweight MobileNetV3-class encoder, multi-scale alpha decoder and temporal refinement",
+      "training": "from_scratch",
+      "inputOutput": "video frames to continuous soft alpha matte",
+      "artifactStatus": "NOT_PRODUCED",
+      "productionEnabled": false
+    },
+    {
+      "id": "nairoclip_mobile_depth",
+      "capability": "depth_map",
+      "architecture": "compact encoder with lightweight multi-scale depth decoder",
+      "training": "from_scratch",
+      "inputOutput": "image/video frame to relative depth map",
+      "artifactStatus": "NOT_PRODUCED",
+      "productionEnabled": false
+    },
+    {
+      "id": "nairoclip_point_tracker",
+      "capability": "user_selected_multi_point_tracking",
+      "architecture": "TAPIR-style correspondence, trajectory and visibility network",
+      "training": "from_scratch",
+      "inputOutput": "user seed points to per-frame trajectories and occlusion visibility",
+      "artifactStatus": "NOT_PRODUCED",
+      "productionEnabled": false
+    },
+    {
+      "id": "nairoclip_bilingual_asr_zipformer2",
+      "capability": "speech_to_text",
+      "architecture": "compact Zipformer2 encoder with RNN-T predictor and joiner",
+      "training": "from_scratch",
+      "languages": [
+        "zh",
+        "en"
+      ],
+      "forcedAlignment": false,
+      "translation": false,
+      "artifactStatus": "NOT_PRODUCED",
+      "productionEnabled": false
+    }
+  ],
+  "nonModelPipeline": [
+    {
+      "id": "nairoclip_camera_tracking_3d",
+      "capability": "camera_tracking_3d",
+      "implementation": "COLMAP-based classical structure-from-motion pipeline",
+      "isAiModel": false,
+      "licenseAndDependencyAuditRequired": true,
+      "productionEnabled": false
+    }
+  ],
+  "acceptance": {
+    "requiresExactSourceRevision": true,
+    "requiresExactArtifactBytesAndSha256": true,
+    "requiresFp16ComputeGraphProof": true,
+    "requiresAndroidIosByteIdentity": true,
+    "requiresTaskQualityBenchmarks": true,
+    "requiresLatencyMemoryThermalAndLongSessionTests": true,
+    "requiresMeasuredCombinedInstalledFootprint": true,
+    "releaseGate": "ONE_COORDINATED_FULL_MODEL_SUITE_BATCH"
+  }
+}
