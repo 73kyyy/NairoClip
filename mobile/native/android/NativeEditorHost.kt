@@ -636,15 +636,23 @@ fun NativeEditorHost(
             }
         },
         onAddClipEffect = { track, clipId, effectType ->
-            val value = clipEffectSpecs[effectType]?.defaultValue ?: 0.0
-            val job = controller.addEffect(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                effectType,
-                value
-            )
-            scope.launch {
-                job.join()
-                keyframeRevision += 1
+            val spec = clipEffectSpecs[effectType]
+            if (spec == null) {
+                Toast.makeText(
+                    context,
+                    "特效参数范围尚未读取，暂时无法添加该特效",
+                    Toast.LENGTH_LONG
+                ).show()
+            } else {
+                val job = controller.addEffect(
+                    NativeEditorCommandAdapter.ClipTarget(track, clipId),
+                    effectType,
+                    spec.defaultValue
+                )
+                scope.launch {
+                    job.join()
+                    keyframeRevision += 1
+                }
             }
         },
         onUpdateClipEffect = { track, clipId, effect, value ->
