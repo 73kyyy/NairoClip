@@ -266,3 +266,13 @@ No image/video denoising weights were downloaded or added. Video denoising remai
 ### TAPIR checkpoint sizing and hash evidence (2026-11-30)
 
 The official tapir_checkpoint_panning.pt file page reports 124 MB and publishes SHA-256 `628611c656b3bd65d4a70fbf5526b62afe82d1b085ce6044685287fb78509daa`. Upstream identifies it as offline TAPIR at 256×256 with DAVIS First AJ 58.5%. The displayed 124 MB is rounded hosting metadata, not a locally verified byte count. No download or independent hash verification has occurred. This is a materially more budget-plausible candidate than TAPNext++ 512, whose listed file size is 2.53 GB and exceeds the entire 1.8 GiB cap. TAPIR remains conditional pending exact Kubric training-asset rights, immutable revision, exact byte/hash verification, ONNX true-FP16 conversion and device tests.
+
+
+
+## 2026-11-30 ASR candidate gate update — SenseVoiceSmall
+
+SenseVoiceSmall is functionally relevant for Chinese/English recognition and has an official ONNX export path, but it is **excluded** from the production candidate pool. The upstream implementation repository's MIT license covers its source code; the upstream README explicitly says model weights are separately licensed and the official weight card points to FunASR Model Open Source License Agreement v1.1. That custom agreement is outside NairoClip's allowlist of Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC and Zlib. ModelScope currently displays an Apache-2.0 label, but the publisher's own model-license statements and separate-weight agreement take precedence over an inconsistent hosting metadata label. The agreement also includes attribution/model-name retention, conduct-based forfeiture and automatic revision language. Maintainer clarification says commercial use of official weights is permitted, but this does not convert the agreement into an allowlisted permissive SPDX license or conclusively settle fixed-revision ONNX/quantized redistribution scope.
+
+The training-data provenance ledger for the released checkpoint is also not complete in the inspected primary sources. The displayed ModelScope size (940.02 MB) is rounded metadata, not an exact acquired artifact size. No checkpoint was downloaded or converted. Keep Chinese/English ASR as a required capability; seek an alternative whose exact weight license and training-data rights satisfy the existing gate, or train from cleared corpora. Do not relax the allowlist to admit SenseVoiceSmall.
+
+See `docs/AI_MODEL_SOURCE_ARTIFACT_LOCK_2026-11-30.md`, section "Seventeenth source candidate".
