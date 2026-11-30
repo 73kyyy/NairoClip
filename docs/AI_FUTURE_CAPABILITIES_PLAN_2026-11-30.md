@@ -21,7 +21,7 @@
 | 图片 AI 去模糊 | 修复静态照片失焦/运动模糊；不与图片超分合并 | Pro | NAFNet GoPro width32 deblurring checkpoint；优先使用 OpenCV 发布的 MIT ONNX 参考导出，再按官方权重自行转换 FP16 | 上游公开 checkpoint 约 66 MB FP32，FP16 原始权重粗估约 33 MB；最终 ONNX 大小待实测 | 模型家族已选；训练域泛化、FP16 画质和手机内存待验收 |
 | AI 智能调色 | 自动分析照片并预测摄影师可理解的局部参数滤镜；输出可编辑参数/LUT，而非不可逆地重绘每个像素 | Pro | DeepLPF（Deep Local Parametric Filters）；预测 cubic/tone、graduated、elliptical 等局部参数滤镜 | 1.7M 参数；上游约 6.9 MB FP32，FP16 原始权重约 3.45 MB；ONNX 产物待实测 | 模型家族已选；代码许可存在来源差异：原始 `parisots/DeepLPF` 文件声明 BSD-0-Clause，作者维护的 `sjmoran/deeplpf-image-enhancement` 仓库声明 MIT 并提供 Adobe-DPE checkpoint。两个仓库的代码许可不能自动证明该 checkpoint 的再分发权；MIT-Adobe FiveK 数据集及衍生权重的商业使用/分发权仍需单独核验。未完成前不得下载、打包或发布；必要时用商业授权数据重训同一架构。FP16 导出和视频时序一致性仍待验证 |
 | 运动模糊特效 | 用户主动添加运动拖影；支持线性、径向、变焦、旋转和方向/速度驱动模糊 | **Free** | 不下载 AI 模型；GPU shader + 时间采样/方向控制 + 可调快门角度 | 0 MB 模型新增 | 免费基础效果；必须同时接预览与导出 |
-| 运动补偿 | 估计连续帧运动，供防抖、时序重建、补帧前处理等使用 | Pro | NeuFlow v2 官方 mixed checkpoint（9M 参数级 edge 模型，固定上游 commit `204b5e3744461d90303b9ff82caa7a1bb56a2ca2`）；官方仓库声明 Apache-2.0 并包含 mixed checkpoint。与陀螺仪/加速度计数据融合；光流模型只负责图像运动估计，不代替传感器同步 | 官方 `neuflow_mixed.pth` 约 34.5 MB FP32；FP16 原始权重约 17.25 MB；ONNX 导出与手机算子/时延验收仍待完成 | 上游仓库 README 列出 FlyingChairs、FlyingThings3D、Sintel、KITTI、HD1K 训练/评测数据。部分相关数据集的商业使用限制需要逐项核查；checkpoint 文件的 Apache-2.0 适用范围也须确认。当前无完整权利链证据，保持发布阻断，不下载/打包/分发；ONNX 导出、算子和低端机延迟也未验收 |
+| 运动补偿 | 估计连续帧运动，供防抖、时序重建、补帧前处理等使用 | Pro | NeuFlow v2 官方 mixed checkpoint（9M 参数级 edge 模型，固定上游 commit `204b5e3744461d90303b9ff82caa7a1bb56a2ca2`）；官方仓库声明 Apache-2.0 并包含 mixed checkpoint。与陀螺仪/加速度计数据融合；光流模型只负责图像运动估计，不代替传感器同步 | 官方 `neuflow_mixed.pth` 约 34.5 MB FP32；FP16 原始权重约 17.25 MB；ONNX 导出与手机算子/时延验收仍待完成 | **商用发布阻断**：官方 README 列出 FlyingChairs、FlyingThings3D、Sintel、KITTI、HD1K。Freiburg 官方条款明确 FlyingChairs / SceneFlow（FlyingThings3D）仅供研究、禁止商业用途；KITTI 为 CC BY-NC-SA 3.0；Sintel 仅允许非商业科学研究，且明确禁止将其用于商业产品/服务或训练商业神经网络；HD1K 权利仍不明。官方 mixed checkpoint 的训练数据逐项组成也未完整披露。除非权利人书面许可覆盖模型训练/衍生权重商业分发，或以商业授权数据重训，否则不得下载、打包或发布。FP16 ONNX、算子和低端机延迟亦未验收 |
 | 果冻效应校正（基础） | 使用相机陀螺仪/逐行读出时间修正 CMOS rolling-shutter 造成的斜切、弯曲和摇摆 | **Free** | 纯 IMU + readout-time 几何校正，不依赖神经模型；设备缺少可靠传感器数据时明确提示基础校正受限 | 0 MB 模型新增 | 免费基础版；不得复制 Gyroflow GPL-3.0 代码 |
 
 ### 2.1 老照片修复模型组合说明
@@ -34,7 +34,7 @@
 6. DDColor 使用 `ddcolor_paper_tiny.pth`，不使用 912 MB 的 full `ddcolor_paper.pth`。FP16 ONNX 的精确字节数仍须实际转换后测量。
 
 7. DeepLPF 存在不同上游仓库：原始 `parisots/DeepLPF` 文件声明 BSD-0-Clause；作者维护的 `sjmoran/deeplpf-image-enhancement` 仓库声明 MIT，并提供 Adobe-DPE checkpoint。必须锁定唯一代码/权重来源并分别审查权重再分发和 Adobe FiveK 数据衍生权利；不能将两个仓库的许可混为一谈。未取得明确商用权利前不得使用公开 checkpoint，优先以商业授权数据重训同一架构。
-8. NeuFlow v2 官方仓库声明 Apache-2.0 并包含 mixed checkpoint，但 README 所列训练/评测数据涉及 FlyingChairs、FlyingThings3D、Sintel、KITTI、HD1K。需确认 checkpoint 许可适用范围及每个数据集的商业使用/衍生权利；部分数据集可能限制商业用途，未形成完整权利链前不得分发权重。
+8. NeuFlow v2 官方仓库声明 Apache-2.0 并包含 mixed checkpoint，但这只说明代码/仓库分发许可，不能覆盖训练数据。上游 README 列出的 FlyingChairs 与 Freiburg SceneFlow/FlyingThings3D 官方条款均明确禁止商业使用；KITTI 为 CC BY-NC-SA 3.0；MPI Sintel 许可仅限非商业科学研究，并明确禁止用于商业产品/服务或训练商业神经网络；HD1K 权利未明确。上游未充分披露 mixed checkpoint 的逐项训练数据组成。当前按商用发布阻断处理：需取得相关数据权利人对训练及衍生权重商业分发的书面许可，或以明确商用授权数据重训后再评估。
 
 ## 3. 模型/算法复用与避免重复
 
