@@ -1459,3 +1459,12 @@ The task DAG and approval gates are unchanged: S1-3 + S3-1 precede S5-0B; S1-8D 
 6. 播放、导出、分享、预览展开、场景检测、比例、模板、音频生成/录制、批量应用、重置全部等未接通项，不得因按钮视觉完成而被标记为功能完成。
 
 本表基于当前分支源码静态对照；对特效目录类别、PIP 专属语义、色度键、转场专属关键帧及随机填充策略仍有待进一步核对。没有执行 Gradle 构建、单元测试或设备验证。
+
+
+### 2026-11-30 follow-up: stable second-level toolbar action identifiers
+
+- `NativeEditorToolbarSpec.Category` 新增与 `subTools` 一一对应的 `actionIds`。13 个一级分类的全部 68 个二级功能现均具有稳定 ID，ID 与旧 `mobile/assets/editor.js` 的 L2 dispatch 标识一致。
+- 现有 `subTools` 显示文案和分类顺序未改变；`nextExpandedTool` 展开/折叠行为未改变。该改动不接入新 UI、不执行命令、不改变 Legacy 回退。
+- Category 构造时校验标签数与 action ID 数一致，并拒绝分类内重复 ID；新增 JVM 单元测试锁定 13 组标签—ID 映射，并验证所有 68 个 ID 全局唯一。
+- 该清单解决“用显示文案作为业务标识”的设计缺口，但 **action ID 存在不代表命令已实现**。原生可用性仍必须按上一节 Native command / Partial / Legacy 覆盖矩阵判断。
+- 变更文件：`mobile/native/android/NativeEditorToolbarSpec.kt`、`android/app/src/test/java/com/nairoclip/app/NativeEditorToolbarSpecTest.kt`。测试已添加，未执行 Kotlin/JVM 编译或测试；不得声称通过。
