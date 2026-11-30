@@ -63,6 +63,8 @@
 - EdgeTAM：视频对象分割/遮罩传播（不是人像 Alpha 抠像）。
 - RF-DETR Nano：通用目标检测。
 - NanoVSR-644k：视频时序超分，作为免费旗舰福利。
+- GPU 运动模糊特效：不使用 AI 模型，免费。
+- 基础果冻效应/滚动快门校正：IMU + readout-time 几何算法，不使用 AI 模型，免费。
 
 ### Pro（既有 + 本次新增）
 
@@ -79,12 +81,11 @@
 - 图片 AI 去模糊（NAFNet GoPro width32）。
 - AI 智能调色（DeepLPF）。
 - 运动补偿（NeuFlow v2）。
-- 运动补偿（NeuFlow v2）。
 - NeuFlow 光流增强型果冻效应校正（Pro；与基础 IMU 校正分开标识）。
 
-Free 新增：GPU 运动模糊特效；IMU/逐行读出时间驱动的基础果冻效应校正。
+本次新增 Free：GPU 运动模糊特效；IMU/逐行读出时间驱动的基础果冻效应校正。
 
-Pro 新增：NeuFlow v2 运动补偿，以及基于 NeuFlow 光流的增强型果冻效应校正。
+本次新增 Pro：NeuFlow v2 运动补偿，以及基于 NeuFlow 光流的增强型果冻效应校正。
 
 后期若加入，背景生成与智能扩图作为一个 Pro 功能组。
 
