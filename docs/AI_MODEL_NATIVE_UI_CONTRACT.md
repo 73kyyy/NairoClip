@@ -121,7 +121,7 @@ Core 的 AI 功能级 Pro 策略（`aiFeatureRequiresPro`）为：功能 ID `1/2
 | 能力 | Core 适配器目标 | 现有状态 | 需要接线 |
 |---|---|---|---|
 | 图片超分 | SuperResolutionAdapter | 有旧超分入口 | x4 输入/输出签名、分块 halo、色彩空间、2x/4x 结果语义 |
-| 视频超分 | VideoSuperResolutionAdapter | 未完成 | 帧序列窗口、时序缓存、边界帧、取消和内存卸载 |
+| 视频超分 | VideoSuperResolutionAdapter | 未完成 | NanoVSR 固定 T=15 帧窗口、时序缓存、首尾边界帧补齐/裁剪、4× 输出、取消和内存卸载 |
 | 补帧 | FrameInterpolationAdapter | 有旧 RIFE 入口 | RIFE 4.26 输入签名、timestep、padding、色彩空间 |
 | ASR | Whisper Small Adapter | 当前 Whisper-tiny 专用 | 新模型 tokenizer、动态维度、KV cache、分段、语言限制和时间戳 |
 | 人声分离 | RoFormerAdapter | 当前 UVR-MDX 形状 | STFT/复数谱、归一化、overlap-add、声道和 44.1kHz 适配 |
