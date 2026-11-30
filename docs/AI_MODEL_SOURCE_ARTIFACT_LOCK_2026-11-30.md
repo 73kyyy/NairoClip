@@ -167,6 +167,39 @@ Evidence:
 Decision: **do not ship this checkpoint** unless Meta and all applicable dataset rights holders provide written permission covering commercial training and redistribution of derivative weights. Keep video object segmentation and mask propagation in the product capability plan; replace this checkpoint with a commercially cleared retrained model or a separately cleared checkpoint. The official checkpoint is exactly identified but its SHA-256 has not been computed from the official binary, and it has not been converted or admitted to the production manifest.
 
 
+
+## Ninth source candidate: TAPNext++ 512 (checkpoint license Apache-2.0; training-data rights hold)
+
+Official source repository: https://github.com/google-deepmind/tapnet
+Official TAPNext++ implementation/checkpoint README: https://github.com/google-deepmind/tapnet/tree/main/tapnet/tapnextpp
+Official checkpoint source: Google DeepMind's TAPNet model repository / linked Google Cloud Storage asset.
+Checkpoint identity: `tapnextpp_512.ckpt` (512×512 PyTorch checkpoint); the 256×256 sibling is `tapnextpp_ckpt.pt`. The official TAPNext++ README states the checkpoint was fine-tuned on PointOdyssey v1.2 and Kubric-1024, and the TAPNet repository explicitly states all linked pre-trained checkpoints, including TAPNext++, are Apache-2.0.
+
+**Important rights distinction:** Apache-2.0 is explicit for the checkpoint and code, but does not independently establish the rights to every training image/asset. The official PointOdyssey project page currently displays “Copyright © 2023. All rights reserved” and does not present an explicit commercial training/derived-weight redistribution grant on its dataset download page. Kubric's generator code is Apache-2.0, but the actual Kubric-1024 rendered dataset's asset/texture provenance and redistribution terms must be checked at the dataset release level. Therefore the exact TAPNext++ checkpoint remains **training-data rights hold** until the PointOdyssey and Kubric-1024 dataset manifests and underlying asset terms are documented or the model authors provide written clearance. Do not infer training-data rights from the checkpoint's Apache license alone.
+
+Official evidence:
+- TAPNet repository and checkpoint licensing: https://github.com/google-deepmind/tapnet
+- TAPNext++ checkpoint README (512×512 and fine-tuning data): https://github.com/google-deepmind/tapnet/tree/main/tapnet/tapnextpp
+- Official model checkpoint index: https://huggingface.co/google/tapnet
+- PointOdyssey official dataset page and copyright notice: https://pointodyssey.com/
+- PointOdyssey paper: https://openaccess.thecvf.com/content/ICCV2023/papers/Zheng_PointOdyssey_A_Large-Scale_Synthetic_Dataset_for_Long-Term_Point_Tracking_ICCV_2023_paper.pdf
+- Kubric generator repository/license: https://github.com/google-research/kubric
+
+No authoritative exact byte count or SHA-256 for the 512×512 Google Cloud Storage checkpoint has been verified in this source-lock pass. Do not copy the third-party/rounded size estimate in planning tables into the manifest. Required work: fetch the exact official 512 checkpoint, compute SHA-256 and bytes locally, inspect tensor names/shapes, export a deterministic streaming ONNX graph, verify true FP16 compute, preserve recurrent state and query-point/visibility contracts, and run Android/iOS parity plus long-sequence/occlusion/re-detection tests. Keep point tracking unavailable until those checks and the training-data rights gate pass.
+
+## Tenth source candidate: Depth Anything 3 Small (Apache-2.0 model card; training-data rights and mobile export hold)
+
+Official repository: https://github.com/ByteDance-Seed/Depth-Anything-3
+Official model card: https://huggingface.co/depth-anything/DA3-SMALL
+Official repository README's model zoo lists `DA3-SMALL` at 0.08B parameters and Apache-2.0. The same model table explicitly lists DA3-LARGE, DA3-GIANT and DA3NESTED variants under CC BY-NC 4.0; those non-commercial variants are excluded from NairoClip commercial distribution. DA3METRIC-LARGE and DA3MONO-LARGE are also listed Apache-2.0, but at 0.35B parameters and are not the compact default.
+
+The official README says DA3 models are trained exclusively on public academic datasets, but the inspected model card does not enumerate a complete file-level training dataset inventory or establish the commercial rights and derivative-weight redistribution terms for each dataset. “Public academic dataset” is not itself a commercial-use license. Therefore DA3-SMALL's code/model-card license is permissive, but its weights remain **training-data rights hold** until the exact training-data inventory and applicable rights are documented. DA3-LARGE/GIANT/NESTED are **explicitly excluded** because CC BY-NC 4.0 is not acceptable for this commercial product.
+
+DA3-SMALL is the compact depth-map candidate to benchmark, not a production lock. The earlier planning-table value of approximately 131 MB FP32 is not accepted as a verified artifact size: the official model zoo provides a parameter count, not an exact official checkpoint byte count in the inspected source. No official checkpoint byte count, SHA-256, FP16 ONNX size or mobile peak-memory figure has been verified in this pass. Do not enter an estimate into the production manifest. The depth feature remains in scope; if DA3-SMALL's dataset rights cannot be cleared, select a commercially cleared alternative or retrain an equivalent compact architecture on a fully documented dataset.
+
+Required gates: obtain the official pinned DA3-SMALL checkpoint; record exact bytes/SHA-256 and complete license/NOTICE bundle; obtain the dataset manifest and commercial/derived-weight permissions; export a reproducible ONNX graph with true FP16 compute; test depth scale, confidence, portrait/video consistency, input resizing, peak RAM, thermal behavior and Android/iOS output parity. DA3 depth/pose outputs do not replace the separate 3D camera tracking/SfM pipeline.
+
+
 ## Next source groups
 
 Continue source-lock work independently for Whisper Small multilingual, GTCRN, Mini-BS-RoFormer V2.5, Practical-RIFE 4.26, Real-ESRGAN x4plus, NanoVSR-644k, and the remaining selected capabilities. Keep any checkpoint with unresolved commercial training-data, weight redistribution, or third-party asset rights blocked. DeepLPF and NeuFlow v2 require NairoClip-owned retraining on commercially cleared datasets; the official checkpoints remain excluded.
