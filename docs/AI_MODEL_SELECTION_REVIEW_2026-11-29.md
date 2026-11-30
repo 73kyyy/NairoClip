@@ -344,3 +344,28 @@ After all selections and final artifacts are locked, run the complete matrix as 
 7. Capacity: measure actual installed app + APK-resident models + every downloaded model on clean install and fully provisioned install; enforce the single 1.8 GiB ceiling. Do not substitute estimates or sum rounded hosting display sizes.
 
 **Current result:** selection is not complete and no batch model test has been run. The existing CI covers code/build/guard regressions only; it cannot establish model quality, data rights, final FP16 artifact identity or installed footprint. Keep all candidate entries fail-closed until this entire matrix can be executed against the locked artifact set.
+
+
+## Mandatory commercial-use and clean-license policy (user-confirmed, 2026-11-30)
+
+This is a hard product requirement, not a preference or a later legal-review item: **every model shipped by NairoClip must be usable commercially, without copyleft/reciprocal, non-commercial, research-only, source-available, field-of-use, custom model-use or other restrictive/unclear terms.** The same requirement applies to model weights, tokenizer/vocabulary/dictionary files, adapters, quantized/FP16 conversions, teacher checkpoints used to produce the shipped weights, and every runtime component needed to execute them.
+
+### Accepted path
+
+1. Prefer model/runtime code under Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC or Zlib, with the exact license text and notices pinned to the immutable revision.
+2. Prefer model weights under the same explicit permissive license family. A repository license does not automatically license its checkpoints. If weight licensing is missing, custom, contradictory or ambiguous, reject the artifact.
+3. Training datasets must be explicitly cleared for commercial model training and for the intended downstream use/distribution of derived model weights. Record dataset version, source files, source-owner rights, contributor terms/consent basis, third-party asset terms and immutable content hashes. CC0 is preferred for training data; an attribution-bearing source is only eligible if its terms are fully compatible and all attribution obligations can be fulfilled. NC/ND, research-only, non-commercial and unclear source data are excluded.
+4. A model trained by NairoClip on cleared data is eligible only after the complete data ledger, training code/dependencies, initialization/teacher lineage, and final weight ownership/redistribution position are documented. Clean-room training must not silently inherit uncleared teacher weights, pseudo-labels, synthetic assets or pretrained feature encoders.
+5. License and rights evidence must cover export/conversion and redistribution of the exact Android/iOS artifact bytes, not only upstream research use. Preserve all notices and attribution required by the accepted license.
+
+### Automatic rejection list
+
+Reject without exception: GPL, AGPL, LGPL, SSPL, CC-BY-NC, CC-BY-NC-ND, any `-NC`/`-ND` or research-only/custom non-commercial license; source-available or field-of-use restrictions; model-specific agreements that impose use restrictions, usage reporting, attribution/model-name lock-in beyond accepted permissive terms, termination/forfeiture clauses or unilateral revision; missing/contradictory checkpoint license; unclear training-data rights; unclear third-party assets; and any license whose commercial redistribution implications cannot be established. Do not relax this rule to keep a particular architecture or benchmark score.
+
+The current code-level SPDX allowlist remains Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC and Zlib. This is a necessary filter, not proof of complete legal clearance. CC0-1.0 is accepted as a dataset source license where the exact dataset terms and source integrity are verified; it is not being added as a model-code/weight license. No model is accepted merely because its SPDX string passes.
+
+### Consequence for current candidates
+
+All third-party checkpoints currently marked conditional remain **not selected / not shippable** until every requirement above is satisfied. If a checkpoint fails, select another permissively licensed artifact or train a NairoClip-owned model from cleared data. The final selected model set must contain zero unresolved license/data-rights exceptions. If any required capability cannot be supplied under these terms and within the size/performance limits, report it as a blocker rather than shipping a legally uncertain model.
+
+The batch acceptance matrix must include a legal gate that checks every model, sidecar, teacher, tokenizer, dataset, runtime dependency and converted artifact as one set before the single coordinated technical validation run. No model-level success may override a failed legal gate.
