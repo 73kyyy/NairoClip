@@ -36,7 +36,7 @@
 ## 2. 模型文件与分发规则
 
 1. Git 仓库只保存模型元数据、转换脚本、测试样例索引、许可证/NOTICE 和签名 manifest；大体积权重不直接提交 Git。
-2. APK 内置模型仅限表中标记为 APK 的小模型，且 APK 最终产物（含 native libs、ORT、资源和模型）必须≤500 MB。
+2. APK 内置模型仅限表中标记为 APK 的模型；APK 不设独立 500 MB 上限，但 APK、native libs、ORT、资源、内置模型和安装后下载模型必须共同满足 1.8 GiB 总占用上限。
 3. 下载模型与 APK 合并计算；应用、模型、tokenizer、字典、配置和运行资源总占用≤1.8 GB。下载预算是总上限减去 APK 实际大小，不允许将 APK 内置模型重复计入或将下载模型排除。
 4. 共享模型只分发一份，例如 Depth Anything 3 Small 同时供深度估计和 3D 摄像机跟踪使用。
 5. 生产 manifest 每个 artifact 必须包含 model_id、version、upstream_revision、file/path、exact size_bytes、SHA-256、license、license_url、runtime_version、opset、input/output signature、precision=fp16、platforms 和依赖关系。
