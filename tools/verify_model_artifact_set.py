@@ -53,8 +53,8 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
         raise ValueError("manifest_version must be a non-empty string")
     budget = manifest.get("max_models_bytes")
     artifacts = manifest.get("artifacts")
-    if not isinstance(budget, int) or isinstance(budget, bool) or budget <= 0 or budget > 1_395_864_371:
-        raise ValueError("max_models_bytes must be an integer in (0, 1395864371]")
+    if not isinstance(budget, int) or isinstance(budget, bool) or budget <= 0 or budget > 1_932_735_283:
+        raise ValueError("max_models_bytes must be an integer in (0, 1932735283]")
     if not isinstance(artifacts, list) or not artifacts:
         raise ValueError("manifest artifacts must be a non-empty array")
     if delivery not in (None, "apk", "download"):
