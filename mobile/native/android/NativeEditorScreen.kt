@@ -1,7 +1,6 @@
 package com.nairoclip.app
 
 import android.view.View
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
@@ -112,5 +111,6 @@ fun NativeEditorScreen(
     onClipSelectionCleared: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    Spacer(modifier = modifier)
+    // Intentionally empty: the legacy editor presentation has been removed.
+    // Keep this function signature as the stable host-to-screen callback contract.
 }
