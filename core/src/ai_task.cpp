@@ -126,7 +126,7 @@ bool aiFeatureCandidateModelIds(AiFeatureType feature,
             outputModelIds.emplace_back("rf_detr_nano_fp16");
             return true;
         case AiFeatureType::VideoSuperResolution:
-            outputModelIds.emplace_back("video_super_resolution_candidate");
+            outputModelIds.emplace_back("nanovsr_644k_fp16");
             return true;
         case AiFeatureType::None:
         case AiFeatureType::Matting:
