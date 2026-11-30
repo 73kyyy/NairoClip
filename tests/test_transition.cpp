@@ -44,6 +44,20 @@ NC_TEST(Transition, RejectsZeroDuration) {
     NC_CHECK(!r.isOk());
     NC_CHECK(r.code == ErrorCode::InvalidArgument);
 }
+NC_TEST(Transition, RejectsDurationBelowDocumentedMinimum) {
+    const Track track = makeTrack();
+    const Transition tr = makeTransition(1, TransitionType::CrossDissolve, Rational::make(1, 20));
+    const Result r = validateTransition(track, tr);
+    NC_CHECK(!r.isOk());
+    NC_CHECK(r.code == ErrorCode::OutOfRange);
+}
+NC_TEST(Transition, RejectsDurationAboveDocumentedMaximum) {
+    const Track track = makeTrack();
+    const Transition tr = makeTransition(1, TransitionType::CrossDissolve, Rational::make(21, 10));
+    const Result r = validateTransition(track, tr);
+    NC_CHECK(!r.isOk());
+    NC_CHECK(r.code == ErrorCode::OutOfRange);
+}
 NC_TEST(Transition, RejectsMissingClips) {
     const Track track = makeTrack();
     Transition tr = makeTransition(1, TransitionType::CrossDissolve, Rational::make(1));
