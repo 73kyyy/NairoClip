@@ -169,6 +169,10 @@ class NativeTimelineView(context: Context) : View(context) {
     private val playheadCapPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.WHITE
     }
+    private val snapGuidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF63D8C8.toInt()
+        strokeWidth = 1.25f * density
+    }
     private val readoutPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.BLACK
         // Match ruler labels: the playhead readout is distinguished by its
@@ -249,6 +253,7 @@ class NativeTimelineView(context: Context) : View(context) {
     )
     private var pendingClipGesture: ActiveClipGesture? = null
     private var activeClipGesture: ActiveClipGesture? = null
+    private var snapGuideTimeUs: Long? = null
 
     private val scaleDetector = ScaleGestureDetector(
         context,
@@ -481,6 +486,17 @@ class NativeTimelineView(context: Context) : View(context) {
         drawTracks(canvas)
         if (tracks.isEmpty()) drawEmptyTimeline(canvas)
 
+        snapGuideTimeUs?.let { guideTimeUs ->
+            val guideX = NativeTimelineViewportSpec.xForTime(
+                width.toFloat(),
+                guideTimeUs.toDouble() / 1_000_000.0,
+                pixelsPerSecond.toDouble(),
+                scrollOffset.toDouble()
+            ).toFloat()
+            if (guideX.isFinite() && guideX in 0f..width.toFloat()) {
+                canvas.drawLine(guideX, 0f, guideX, height.toFloat(), snapGuidePaint)
+            }
+        }
         canvas.drawLine(playheadX, 0f, playheadX, height.toFloat(), playheadPaint)
         canvas.drawCircle(playheadX, 4f * density, 3f * density, playheadCapPaint)
         drawTimeReadout(canvas, playheadX)
@@ -842,6 +858,7 @@ class NativeTimelineView(context: Context) : View(context) {
                 touchStartedInTimelineLane = event.y >= rulerHeight
                 pendingClipGesture = hitTestClipGesture(event.x, event.y)
                 activeClipGesture = null
+                snapGuideTimeUs = null
                 gestureHadMultiplePointers = false
                 // The draggable handle is in the fixed ruler, not every point
                 // along the playhead line; this keeps vertical lane scrolling usable.
@@ -996,6 +1013,7 @@ class NativeTimelineView(context: Context) : View(context) {
                 draggingTimelineHorizontally = false
                 pendingClipGesture = null
                 activeClipGesture = null
+                snapGuideTimeUs = null
                 gestureHadMultiplePointers = false
                 parent?.requestDisallowInterceptTouchEvent(false)
                 return true
@@ -1003,6 +1021,7 @@ class NativeTimelineView(context: Context) : View(context) {
             MotionEvent.ACTION_CANCEL -> {
                 pendingClipGesture = null
                 activeClipGesture = null
+                snapGuideTimeUs = null
                 draggingPlayhead = false
                 draggingTimelineVertically = false
                 draggingTimelineHorizontally = false
@@ -1109,16 +1128,22 @@ class NativeTimelineView(context: Context) : View(context) {
             pixelsPerSecond,
             density
         )
+        fun snapWithGuide(proposedUs: Long): Long {
+            val snappedUs = NativeTimelineSnapSpec.snapTimeUs(
+                proposedUs,
+                candidates,
+                threshold
+            )
+            snapGuideTimeUs = snappedUs.takeIf { it != proposedUs }
+            return snappedUs
+        }
         when (gesture.mode) {
             ClipGestureMode.MOVE -> {
                 val proposed = (gesture.originalStartUs + deltaUs)
                     .coerceIn(0L, (durationUs - (gesture.originalEndUs - gesture.originalStartUs))
                         .coerceAtLeast(0L))
-                gesture.previewStartUs = NativeTimelineSnapSpec.snapTimeUs(
-                    proposed,
-                    candidates,
-                    threshold
-                ).coerceIn(0L, (durationUs - (gesture.originalEndUs - gesture.originalStartUs))
+                gesture.previewStartUs = snapWithGuide(proposed)
+                    .coerceIn(0L, (durationUs - (gesture.originalEndUs - gesture.originalStartUs))
                     .coerceAtLeast(0L))
                 gesture.previewEndUs = gesture.previewStartUs +
                     (gesture.originalEndUs - gesture.originalStartUs)
@@ -1132,9 +1157,8 @@ class NativeTimelineView(context: Context) : View(context) {
                 val proposed = pointerTimeUs.coerceIn(
                     0L, (gesture.originalEndUs - 1L).coerceAtLeast(0L)
                 )
-                gesture.previewStartUs = NativeTimelineSnapSpec.snapTimeUs(
-                    proposed, candidates, threshold
-                ).coerceIn(0L, (gesture.originalEndUs - 1L).coerceAtLeast(0L))
+                gesture.previewStartUs = snapWithGuide(proposed)
+                    .coerceIn(0L, (gesture.originalEndUs - 1L).coerceAtLeast(0L))
                 gesture.previewEndUs = gesture.originalEndUs
             }
             ClipGestureMode.TRIM_END -> {
@@ -1147,9 +1171,7 @@ class NativeTimelineView(context: Context) : View(context) {
                     gesture.originalStartUs + 1L,
                     durationUs.coerceAtLeast(gesture.originalStartUs + 1L)
                 )
-                gesture.previewEndUs = NativeTimelineSnapSpec.snapTimeUs(
-                    proposed, candidates, threshold
-                ).coerceIn(
+                gesture.previewEndUs = snapWithGuide(proposed).coerceIn(
                     gesture.originalStartUs + 1L,
                     durationUs.coerceAtLeast(gesture.originalStartUs + 1L)
                 )
