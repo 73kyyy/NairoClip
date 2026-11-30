@@ -675,7 +675,8 @@ class NativeTimelineView(context: Context) : View(context) {
                 clip.startUs >= durationUs
             ) return@clipLoop
             val gesture = activeClipGesture?.takeIf {
-                it.trackId == track.id && it.clipId == clip.id
+                it.trackId == track.id && it.clipId == clip.id &&
+                    it.targetTrackIndex == null
             }
             val renderStartUs = gesture?.previewStartUs ?: clip.startUs
             val renderEndUs = gesture?.previewEndUs ?: (clip.startUs + clip.durationUs)
@@ -970,7 +971,8 @@ class NativeTimelineView(context: Context) : View(context) {
                 if (completedClipGesture != null && !gestureHadMultiplePointers) {
                     when (completedClipGesture.mode) {
                         ClipGestureMode.MOVE -> if (
-                            completedClipGesture.previewStartUs != completedClipGesture.originalStartUs
+                            completedClipGesture.previewStartUs != completedClipGesture.originalStartUs ||
+                                completedClipGesture.targetTrackIndex != null
                         ) {
                             val targetTrack = completedClipGesture.targetTrackIndex
                             if (targetTrack != null) {
