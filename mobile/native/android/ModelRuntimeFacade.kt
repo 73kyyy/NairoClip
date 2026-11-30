@@ -24,8 +24,8 @@ data class ModelCatalogEntry(
     val allowed: Boolean
 ) {
     val entitlementAllowed: Boolean get() = allowed
-    /** Manifest metadata is verified and the current account may download this model. */
-    val canDownload: Boolean get() = entitlementAllowed && artifactReady
+    /** No in-app signed-manifest verifier/downloader is wired yet; catalog metadata alone cannot authorize download. */
+    val canDownload: Boolean get() = false
     /** No feature-to-model resolver/provider/session readiness adapter is shipped yet. */
     val runtimeReady: Boolean get() = false
 }
