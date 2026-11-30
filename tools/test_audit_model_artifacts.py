@@ -54,6 +54,31 @@ class ModelArtifactAuditTests(unittest.TestCase):
             self.assertEqual(report["total_bytes"], 6)
             self.assertTrue(any("budget exceeded" in item for item in report["blockers"]))
 
+    def test_identical_payloads_at_distinct_paths_count_twice(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "models"
+            (root / "model_a").mkdir(parents=True)
+            (root / "model_b").mkdir()
+            payload = b"shared payload"
+            (root / "model_a" / "weights.bin").write_bytes(payload)
+            (root / "model_b" / "weights.bin").write_bytes(payload)
+            report = inspect(root, 1024)
+            self.assertTrue(report["complete"])
+            self.assertEqual(report["total_bytes"], len(payload) * 2)
+            self.assertEqual(report["file_count"], 2)
+
+    def test_symlink_blocks_exact_report(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "models"
+            root.mkdir()
+            target = root / "real.bin"
+            target.write_bytes(b"real")
+            (root / "alias.bin").symlink_to(target)
+            report = inspect(root, 1024)
+            self.assertFalse(report["complete"])
+            self.assertEqual(report["total_bytes"], 4)
+            self.assertTrue(any("symlink" in item for item in report["blockers"]))
+
 
 if __name__ == "__main__":
     unittest.main()
