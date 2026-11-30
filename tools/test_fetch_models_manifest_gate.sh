@@ -88,6 +88,23 @@ assert_blocked_before_download() {
   [[ ! -e "$TMP/models" ]] || { echo "model output directory was created before rights approval." >&2; exit 1; }
 }
 
+# Case 0: even an explicitly approved artifact may not use a forbidden model license.
+make_manifest true true true
+jq '.artifacts[0].license = "GPL-3.0-only"' "$TMP/manifest.json" > "$TMP/manifest.bad.json"
+mv "$TMP/manifest.bad.json" "$TMP/manifest.json"
+openssl dgst -sha256 -sign "$TMP/private.pem" -out "$TMP/manifest.json.sig" "$TMP/manifest.json" >/dev/null 2>&1
+rm -f "$TMP/curl-called"
+if PATH="$TMP/bin:$PATH" CURL_MARKER="$TMP/curl-called" \
+  NC_MODEL_DELIVERY=download NC_MODEL_MANIFEST="$TMP/manifest.json" \
+  NC_MODEL_SIGNATURE="$TMP/manifest.json.sig" NC_MODEL_PUBLIC_KEY="$TMP/public.pem" \
+  NC_MODELS_DIR="$TMP/forbidden-license-models" bash "$ROOT/tools/fetch_models.sh" > "$TMP/license-run.log" 2>&1; then
+  echo "Expected GPL-3.0-only model license to be rejected." >&2
+  exit 1
+fi
+grep -q "签名清单含有未通过商业使用/训练数据/权重再分发审核的模型" "$TMP/license-run.log" || { cat "$TMP/license-run.log" >&2; exit 1; }
+[[ ! -e "$TMP/curl-called" ]] || { echo "curl ran before forbidden-license rejection." >&2; exit 1; }
+[[ ! -e "$TMP/forbidden-license-models" ]] || { echo "Output directory was created for forbidden model license." >&2; exit 1; }
+
 # Case 1: model weights have no explicit commercial-use approval.
 assert_blocked_before_download false true true
 # Case 2: the model is approved, but its training dataset does not clear derivative-weight distribution.
