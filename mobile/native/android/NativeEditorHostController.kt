@@ -79,6 +79,21 @@ class NativeEditorHostController(
         )
     }
 
+    fun moveClipToTrack(
+        sourceTrackIndex: Int,
+        targetTrackIndex: Int,
+        clipId: Long,
+        newStartUs: Long
+    ): Job {
+        val source = NativeEditorCommandAdapter.ClipTarget(sourceTrackIndex, clipId)
+        return runEditorMutation(
+            operation = {
+                adapter.moveClipToTrackAndReadEditorState(source, targetTrackIndex, newStartUs)
+            },
+            onSuccess = { NativeEditorHostEvent.MutationCommitted(it) }
+        )
+    }
+
     fun trimClipStart(trackIndex: Int, clipId: Long, newStartUs: Long): Job {
         val target = NativeEditorCommandAdapter.ClipTarget(trackIndex, clipId)
         return runEditorMutation(
