@@ -108,25 +108,34 @@ NC_TEST(ModelManager, ProModelRequiresEntitlement) {
     NC_CHECK(!modelAccessAllowed(*info, proEntitlement(500), now));
 }
 
-NC_TEST(ModelManager, FrameInterpolationRequiresPro) {
-    const ModelInfo* info = findBuiltinModel("practical_rife_426_fp16");
-    NC_CHECK(info != nullptr);
-    if (info == nullptr) return;
-    const std::int64_t now = 1000;
-    NC_CHECK(!modelAccessAllowed(*info, Entitlement{}, now));
-    NC_CHECK(modelAccessAllowed(*info, proEntitlement(), now));
+NC_TEST(ModelManager, ProFeatureModelsRequirePro) {
+    const char* proIds[] = {
+        "real_esrgan_x4plus_fp16", "hat_s_x4_fp16",
+        "practical_rife_426_fp16", "mini_bs_roformer_v2_5_fp16",
+        "depth_anything_3_small_fp16"};
+    for (const char* id : proIds) {
+        const ModelInfo* info = findBuiltinModel(id);
+        NC_CHECK(info != nullptr);
+        if (info == nullptr) continue;
+        NC_CHECK(info->requiresPro);
+        NC_CHECK(!modelAccessAllowed(*info, Entitlement{}, 1000));
+        NC_CHECK(modelAccessAllowed(*info, proEntitlement(), 1000));
+        NC_CHECK(!modelAccessAllowed(*info, proEntitlement(500), 1000));
+    }
 }
 
 NC_TEST(ModelManager, FreeCapabilitiesAllowedLocally) {
     const char* freeIds[] = {
-        "whisper_small_multilingual_fp16", "real_esrgan_x4plus_fp16",
-        "hat_s_x4_fp16", "mini_bs_roformer_v2_5_fp16", "gtcrn_fp16",
-        "pp_ocrv6_small_fp16", "depth_anything_3_small_fp16",
-        "edgetam_fp16", "tapnextpp_512_fp16", "rf_detr_nano_fp16"};
+        "video_super_resolution_candidate", "whisper_small_multilingual_fp16",
+        "gtcrn_fp16", "pp_ocrv6_small_fp16", "edgetam_fp16",
+        "tapnextpp_512_fp16", "rf_detr_nano_fp16"};
     for (const char* id : freeIds) {
         const ModelInfo* info = findBuiltinModel(id);
         NC_CHECK(info != nullptr);
-        if (info != nullptr) NC_CHECK(modelAccessAllowed(*info, Entitlement{}, 1000));
+        if (info != nullptr) {
+            NC_CHECK(!info->requiresPro);
+            NC_CHECK(modelAccessAllowed(*info, Entitlement{}, 1000));
+        }
     }
 }
 
