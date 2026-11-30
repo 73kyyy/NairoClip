@@ -69,7 +69,7 @@ bool dispatchTouchesEditor(NcEditor* editor) {
 }  // namespace
 
 NC_TEST(S1Lifecycle, LoadKeepsDispatcherUsable) {
-    NcEditor* editor = nc_editor_create();
+    NcEditor* editor = createAuthorizedEditorForTest();
     NC_CHECK(editor != nullptr);
     if (editor == nullptr) {
         return;
@@ -91,7 +91,7 @@ NC_TEST(S1Lifecycle, LoadKeepsDispatcherUsable) {
 }
 
 NC_TEST(S1Lifecycle, RepeatedLoadDispatchIsStable) {
-    NcEditor* editor = nc_editor_create();
+    NcEditor* editor = createAuthorizedEditorForTest();
     NC_CHECK(editor != nullptr);
     if (editor == nullptr) {
         return;
@@ -123,7 +123,7 @@ NC_TEST(S1Lifecycle, RepeatedLoadDispatchIsStable) {
 }
 
 NC_TEST(S1Lifecycle, LoadKeepsProjectContentIntact) {
-    NcEditor* editor = nc_editor_create();
+    NcEditor* editor = createAuthorizedEditorForTest();
     NC_CHECK(editor != nullptr);
     if (editor == nullptr) {
         return;
@@ -146,7 +146,7 @@ NC_TEST(S1Lifecycle, LoadKeepsProjectContentIntact) {
 }
 
 NC_TEST(S1Lifecycle, FailedLoadKeepsEditorUsable) {
-    NcEditor* editor = nc_editor_create();
+    NcEditor* editor = createAuthorizedEditorForTest();
     NC_CHECK(editor != nullptr);
     if (editor == nullptr) {
         return;
@@ -173,7 +173,7 @@ NC_TEST(S1Lifecycle, FailedLoadKeepsEditorUsable) {
 NC_TEST(S1Lifecycle, DestroyAfterLoadReleasesObjects) {
     // 覆盖「加载后释放」路径：修复前 dispatcher 悬垂，
     // 销毁时 delete 顺序错误会暴露双重释放或访问已释放对象。
-    NcEditor* editor = nc_editor_create();
+    NcEditor* editor = createAuthorizedEditorForTest();
     NC_CHECK(editor != nullptr);
     if (editor == nullptr) {
         return;
@@ -200,7 +200,7 @@ NC_TEST(S1Lifecycle, DispatcherRevisionTracksLiveEditor) {
     // 读到的是旧对象里那份独立的 undoStack_ 版本号，与当前工程无关。
     // 用 nc_set_project_name_ex 的「乐观并发」语义把这条链变成可观测判据：
     // 它要求 expected_revision 与当前 revision 一致才执行。
-    NcEditor* editor = nc_editor_create();
+    NcEditor* editor = createAuthorizedEditorForTest();
     NC_CHECK(editor != nullptr);
     if (editor == nullptr) {
         return;
@@ -255,7 +255,7 @@ NC_TEST(S1Lifecycle, LoadInvalidatesPreviewState) {
     //
     // 实现细节（首版断言曾因不知此而失败）：
     //   setFrameCacheBudgetBytes 把预算钳制到 [24MB, 256MB]，探针须在区间内。
-    NcEditor* editor = nc_editor_create();
+    NcEditor* editor = createAuthorizedEditorForTest();
     NC_CHECK(editor != nullptr);
     if (editor == nullptr) {
         return;
