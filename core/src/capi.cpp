@@ -167,6 +167,8 @@ bool aiFeatureRequiresPro(AiFeatureType feature) {
         case AiFeatureType::DepthMap:
         case AiFeatureType::SuperResolution:
         case AiFeatureType::PointTracking:
+        case AiFeatureType::AiColorGrading:
+        case AiFeatureType::MotionCompensation:
             return true;
         default:
             return false;
