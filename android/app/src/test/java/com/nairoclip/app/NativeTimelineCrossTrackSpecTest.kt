@@ -103,6 +103,13 @@ class NativeTimelineCrossTrackSpecTest {
     }
 
     @Test
+    fun rejectsUnknownTrackTypesFailClosed() {
+        assertEquals(false, NativeTimelineCrossTrackSpec.acceptsClip(0, -1, 0))
+        assertEquals(false, NativeTimelineCrossTrackSpec.acceptsClip(-1, 0, 0))
+        assertEquals(false, NativeTimelineCrossTrackSpec.acceptsClip(5, 0, 0))
+    }
+
+    @Test
     fun rejectsLaneGapsInvalidCoordinatesAndMissingRows() {
         assertNull(targetAt(62f))
         assertNull(targetAt(Float.NaN))
