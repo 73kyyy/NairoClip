@@ -11,12 +11,27 @@
 
 #include <atomic>
 #include <cstdint>
+#include <ctime>
 #include <cstring>
 #include <string>
 
 #include "nairoclip/core/capi.h"
 
 namespace {
+
+NcEditor* createAuthorizedEditorForTest() {
+    NcEditor* editor = nc_editor_create();
+    if (editor == nullptr) return nullptr;
+    const auto now = static_cast<std::int64_t>(std::time(nullptr));
+    if (nc_app_access_set_network_state(editor, 1) != NC_OK ||
+        nc_heartbeat_handle(editor, now, 0, 0, 0, 1, 3, 1, 0,
+                            "S1 lifecycle test heartbeat", nullptr, nullptr) != NC_OK) {
+        nc_editor_destroy(editor);
+        return nullptr;
+    }
+    return editor;
+}
+
 
 /// 取当前工程的可回载文本（失败返回空串）。
 std::string savedProjectText(NcEditor* editor) {
