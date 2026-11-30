@@ -36,7 +36,6 @@ data class NativeAutoSubtitleUiState(
     val canCancel: Boolean = false
 )
 
-@Composable
 internal object NativeAutoSubtitlePanelLayoutSpec {
     /** Stack actions when a constrained panel cannot safely fit side-by-side controls. */
     fun useStackedActions(maxWidthDp: Float): Boolean =
