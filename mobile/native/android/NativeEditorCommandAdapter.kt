@@ -2036,7 +2036,13 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                     .put("enabled", if (state.enabled) 1 else 0)
             ) { Unit }
             if (!changed.ok) return@withEditorStateLock Result(false, error = changed.error)
-            readClipChromaKey(target)
+            val readback = readClipChromaKey(target)
+            if (readback.ok && readback.value != null) readback
+            else Result(
+                false,
+                error = readback.error ?: "色度抠像已提交，但读取确认状态失败",
+                stateMayHaveChanged = true
+            )
         }
     }
 
