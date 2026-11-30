@@ -1172,6 +1172,77 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         }
     }
 
+    /** Move one clip to an absolute project-timeline start time. */
+    fun moveClipAndReadEditorState(
+        target: ClipTarget,
+        newStartUs: Long
+    ): Result<EditorStateSnapshot> {
+        if (newStartUs < 0L) return Result(false, error = "片段起点不能为负数")
+        return mutatePositionAndReadEditorState(target, "move", "start_us", newStartUs) { clip ->
+            clip.startUs == newStartUs
+        }
+    }
+
+    /** Trim the source/timeline in-point while preserving the clip's end. */
+    fun trimClipStartAndReadEditorState(
+        target: ClipTarget,
+        newStartUs: Long
+    ): Result<EditorStateSnapshot> {
+        if (newStartUs < 0L) return Result(false, error = "裁剪起点不能为负数")
+        return mutatePositionAndReadEditorState(
+            target, "nc_trim_clip_start", "start_us", newStartUs
+        ) { clip ->
+            clip.startUs > Long.MAX_VALUE - clip.durationUs ||
+                newStartUs >= clip.startUs + clip.durationUs
+        }
+    }
+
+    /** Trim the clip's out-point while preserving its current start. */
+    fun trimClipEndAndReadEditorState(
+        target: ClipTarget,
+        newEndUs: Long
+    ): Result<EditorStateSnapshot> {
+        if (newEndUs <= 0L) return Result(false, error = "裁剪终点必须大于 0")
+        return mutatePositionAndReadEditorState(
+            target, "nc_trim_clip_end", "end_us", newEndUs
+        ) { clip ->
+            clip.startUs > Long.MAX_VALUE - clip.durationUs ||
+                newEndUs <= clip.startUs
+        }
+    }
+
+    private fun mutatePositionAndReadEditorState(
+        target: ClipTarget,
+        operation: String,
+        timeField: String,
+        timeUs: Long,
+        invalidClipRange: (NativeTimelineClip) -> Boolean
+    ): Result<EditorStateSnapshot> = bridge.withEditorStateLock {
+        val before = readTimelineSnapshotLocked()
+        if (!before.ok) {
+            return@withEditorStateLock Result(
+                false, error = before.error ?: "编辑前无法读取工程时间轴"
+            )
+        }
+        val track = before.value?.tracks
+            ?.firstOrNull { it.engineIndex == target.trackIndex }
+            ?: return@withEditorStateLock Result(false, error = "目标轨道已不存在")
+        if (track.locked) {
+            return@withEditorStateLock Result(false, error = "目标轨道已锁定，不能移动或裁剪")
+        }
+        val clip = track.clips.firstOrNull { it.id == target.clipId }
+            ?: return@withEditorStateLock Result(false, error = "目标片段已不存在")
+        if (invalidClipRange(clip)) {
+            return@withEditorStateLock Result(false, error = "移动或裁剪位置超出片段有效范围")
+        }
+        val args = targetArgs(target).put(timeField, timeUs)
+        val changed = invoke(operation, args) { Unit }
+        if (!changed.ok) {
+            return@withEditorStateLock Result(false, error = changed.error ?: "片段移动或裁剪失败")
+        }
+        readEditorStateSnapshotLocked()
+    }
+
     private fun mutateAndReadEditorState(
         mutation: () -> Result<Unit>
     ): Result<EditorStateSnapshot> = bridge.withEditorStateLock {
