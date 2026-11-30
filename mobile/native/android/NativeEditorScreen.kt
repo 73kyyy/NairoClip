@@ -96,6 +96,8 @@ fun NativeEditorScreen(
     onCreateSubtitle: ((String, Long, Long) -> Unit)? = null,
     subtitleCues: List<NativeEditorCommandAdapter.SubtitleCueState> = emptyList(),
     subtitleCuesReadError: String? = null,
+    textCommandError: String? = null,
+    subtitleCommandError: String? = null,
     onRemoveSubtitle: ((Long) -> Unit)? = null,
     autoSubtitleState: NativeAutoSubtitleUiState = NativeAutoSubtitleUiState(),
     onStartAutoSubtitle: (() -> Unit)? = null,
