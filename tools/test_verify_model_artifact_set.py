@@ -107,7 +107,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         data["artifacts"].append({
             "model_id": "tiny",
             "path": "encoder.bin",
-            "size_bytes": 12,
+            "size_bytes": len(b"bundled-model"),
             "sha256": hashlib.sha256(b"bundled-model").hexdigest(),
             "delivery": "apk",
         })
@@ -116,6 +116,12 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         self.assertTrue(report["complete"])
         self.assertEqual(report["manifest_artifact_count"], 1)
         self.assertEqual(report["delivery_filter"], "download")
+
+    def test_symlink_root_is_rejected(self):
+        link = self.base / "models-link"
+        link.symlink_to(self.root, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            verify(self.manifest, link)
 
     def test_noncanonical_paths_are_rejected(self):
         for unsafe in ("folder//model.onnx", "folder/./model.onnx", "C:/model.onnx"):
