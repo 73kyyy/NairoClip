@@ -17,11 +17,11 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$TMP/private.
 openssl pkey -in "$TMP/private.pem" -pubout -out "$TMP/public.pem" >/dev/null 2>&1
 
 make_manifest() {
-  local commercial="$1" derived="$2" third_party="$3" delivery="${4:-download}" size="${5:-1}"
-  jq -n --argjson commercial "$commercial" --argjson derived "$derived" --argjson third_party "$third_party" --arg delivery "$delivery" --argjson size "$size" '{
+  local commercial="$1" derived="$2" third_party="$3" delivery="${4:-download}" size="${5:-1}" budget="${6:-1024}"
+  jq -n --argjson commercial "$commercial" --argjson derived "$derived" --argjson third_party "$third_party" --arg delivery "$delivery" --argjson size "$size" --argjson budget "$budget" '{
     schema_version: 2,
     manifest_version: "rights-gate-test",
-    max_models_bytes: 1024,
+    max_models_bytes: $budget,
     artifacts: [{
       model_id: "fixture_model",
       version: "1.0",
@@ -93,6 +93,23 @@ assert_blocked_before_download false true true
 # Case 2: the model is approved, but its training dataset does not clear derivative-weight distribution.
 assert_blocked_before_download true false true
 assert_blocked_before_download true true false
+
+# A 1.5 GB model manifest budget is now valid under the unified 1.8 GiB cap.
+# Reaching the fake curl proves the old 1.3 GiB download-partition cap is gone.
+make_manifest true true true download 1 1500000000
+rm -f "$TMP/curl-called"
+set +e
+PATH="$TMP/bin:$PATH" CURL_MARKER="$TMP/curl-called" \
+  NC_MODEL_DELIVERY=download \
+  NC_MODEL_MANIFEST="$TMP/manifest.json" \
+  NC_MODEL_SIGNATURE="$TMP/manifest.json.sig" \
+  NC_MODEL_PUBLIC_KEY="$TMP/public.pem" \
+  NC_MODELS_DIR="$TMP/download-models" \
+  bash "$ROOT/tools/fetch_models.sh" > "$TMP/download-run.log" 2>&1
+download_rc=$?
+set -e
+[[ "$download_rc" -ne 0 ]] || { echo "Expected fake curl to stop the download budget test." >&2; exit 1; }
+[[ -e "$TMP/curl-called" ]] || { cat "$TMP/download-run.log" >&2; echo "1.5 GB manifest budget was rejected before download." >&2; exit 1; }
 
 # APK-resident model payloads may exceed the former 500 MiB staging cap.
 # The fake curl deliberately fails after marking invocation; reaching it proves
