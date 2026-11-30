@@ -1099,19 +1099,28 @@ NC_TEST(Capi, ModelAccessGating) {
     NcEditor* editor = nc_editor_create();
     NC_CHECK_EQ(nc_model_access_allowed(editor, "whisper_small_multilingual_fp16"), 0);
     authorizeForTest(editor);
-    // Frame interpolation remains Pro-gated; the current Whisper model is a basic capability.
-    NC_CHECK_EQ(nc_model_access_allowed(editor, "practical_rife_426_fp16"), 0);
-    NC_CHECK_EQ(nc_model_access_allowed(editor, "whisper_small_multilingual_fp16"), 1);
+    const char* proModelIds[] = {
+        "real_esrgan_x4plus_fp16", "hat_s_x4_fp16",
+        "practical_rife_426_fp16", "mini_bs_roformer_v2_5_fp16",
+        "depth_anything_3_small_fp16"};
+    const char* freeModelIds[] = {
+        "video_super_resolution_candidate", "whisper_small_multilingual_fp16",
+        "gtcrn_fp16", "pp_ocrv6_small_fp16", "edgetam_fp16",
+        "tapnextpp_512_fp16", "rf_detr_nano_fp16"};
+    // Free heartbeat: Pro model access is denied, free-tier models remain eligible.
+    for (const char* id : proModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 0);
+    for (const char* id : freeModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 1);
     NC_CHECK_EQ(nc_model_access_allowed(editor, "matting_basic"), -1);
     NC_CHECK_EQ(nc_model_access_allowed(editor, "translate_zh_en_m2m"), -1);
 
     NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, 0), NC_OK);
-    NC_CHECK_EQ(nc_model_access_allowed(editor, "practical_rife_426_fp16"), 1);
-    NC_CHECK_EQ(nc_model_access_allowed(editor, "whisper_small_multilingual_fp16"), 1);
+    for (const char* id : proModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 1);
+    for (const char* id : freeModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 1);
 
+    // Expired Pro is not enough to unlock any Pro-only model.
     NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, 1), NC_OK);
-    NC_CHECK_EQ(nc_model_access_allowed(editor, "practical_rife_426_fp16"), 0);
-    NC_CHECK_EQ(nc_model_access_allowed(editor, "whisper_small_multilingual_fp16"), 1);
+    for (const char* id : proModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 0);
+    for (const char* id : freeModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 1);
 
     NC_CHECK_EQ(nc_model_access_allowed(editor, "nope"), -1);
     NC_CHECK_EQ(nc_model_access_allowed(nullptr, "whisper_small_multilingual_fp16"), -1);
