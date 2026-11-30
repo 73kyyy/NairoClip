@@ -129,6 +129,7 @@ fun NativeEditorScreen(
     onRemoveMarker: ((Long) -> Unit)? = null,
     onClipSelected: (Int, Long) -> Unit,
     onClipMoveRequested: ((Int, Long, Long) -> Unit)? = null,
+    onClipMoveToTrackRequested: ((Int, Int, Long, Long) -> Unit)? = null,
     onClipTrimStartRequested: ((Int, Long, Long) -> Unit)? = null,
     onClipTrimEndRequested: ((Int, Long, Long) -> Unit)? = null,
     onTrackVisibilityChanged: ((Int) -> Unit)? = null,
@@ -402,6 +403,7 @@ fun NativeEditorScreen(
                     onClipSelected(trackIndex, clipId)
                 },
                 onClipMoveRequested = onClipMoveRequested,
+                onClipMoveToTrackRequested = onClipMoveToTrackRequested,
                 onClipTrimStartRequested = onClipTrimStartRequested,
                 onClipTrimEndRequested = onClipTrimEndRequested,
                 onClipSelectionCleared = {
@@ -2476,6 +2478,7 @@ private fun NativeTimelinePanel(
     onPlayheadChanged: (Long) -> Unit,
     onClipSelected: (Int, Long) -> Unit,
     onClipMoveRequested: ((Int, Long, Long) -> Unit)?,
+    onClipMoveToTrackRequested: ((Int, Int, Long, Long) -> Unit)?,
     onClipTrimStartRequested: ((Int, Long, Long) -> Unit)?,
     onClipTrimEndRequested: ((Int, Long, Long) -> Unit)?,
     onClipSelectionCleared: () -> Unit,
@@ -2491,6 +2494,7 @@ private fun NativeTimelinePanel(
             view.onPlayheadChanged = onPlayheadChanged
             view.onClipSelected = onClipSelected
             view.onClipMoveRequested = onClipMoveRequested
+            view.onClipMoveToTrackRequested = onClipMoveToTrackRequested
             view.onClipTrimStartRequested = onClipTrimStartRequested
             view.onClipTrimEndRequested = onClipTrimEndRequested
             view.onClipSelectionCleared = onClipSelectionCleared
