@@ -1,0 +1,297 @@
+package com.nairoclip.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * Native non-editor UI route scaffold.
+ *
+ * Scope deliberately excludes the editing workbench. This host is not installed
+ * as the launcher Activity yet: WebView remains the production fallback until
+ * route/use-case integration and device acceptance are complete.
+ *
+ * No bundled/demo media is rendered. User media/library integration is supplied
+ * by the platform adapters added in the following integration steps.
+ */
+private val NcBackground = Color(0xFF101112)
+private val NcSurface = Color(0xFF1B1D1F)
+private val NcSurface2 = Color(0xFF24272A)
+private val NcText = Color(0xFFF4F5F6)
+private val NcMuted = Color(0xFF9A9FA5)
+private val NcStroke = Color(0xFF383C40)
+
+private enum class NcRoute {
+    HOME, CREATE, SETTINGS, AUTH, PHONE, MEMBERSHIP, TEMPLATES, FILL,
+    PROGRESS, FAQ, FEEDBACK, LEGAL_INDEX, DIAGNOSTICS, TERMS, PRIVACY,
+    MEMBER_TERMS, SDK_LIST, OPEN_SOURCE
+}
+
+@Composable
+fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
+    var route by remember { mutableStateOf(NcRoute.HOME) }
+    var accountExpanded by remember { mutableStateOf(false) }
+    var selectedPlan by remember { mutableStateOf("monthly") }
+    var selectedCategory by remember { mutableStateOf("全部") }
+    var projectName by remember { mutableStateOf("我的项目") }
+    var feedback by remember { mutableStateOf("") }
+    var faqExpanded by remember { mutableStateOf(-1) }
+
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            background = NcBackground, surface = NcSurface,
+            primary = NcText, onPrimary = NcBackground,
+            onBackground = NcText, onSurface = NcText,
+            secondary = NcMuted, outline = NcStroke
+        )
+    ) {
+        Column(Modifier.fillMaxSize().background(NcBackground)) {
+            when (route) {
+                NcRoute.HOME -> HomeScreen(
+                    onSettings = { route = NcRoute.SETTINGS },
+                    onAccount = { route = NcRoute.SETTINGS; accountExpanded = true },
+                    onCreate = { route = NcRoute.CREATE },
+                    onTemplates = { route = NcRoute.TEMPLATES; selectedCategory = "全部" },
+                    onReference = { route = NcRoute.CREATE },
+                    onBeat = { route = NcRoute.CREATE },
+                    onCutout = { route = NcRoute.CREATE },
+                    onDraft = { id -> onOpenEditor(id) }
+                )
+                NcRoute.CREATE -> CreateProjectScreen(projectName, { projectName = it },
+                    onBack = { route = NcRoute.HOME }, onCreate = { onOpenEditor(null) })
+                NcRoute.SETTINGS -> SettingsScreen(
+                    accountExpanded,
+                    onAccountToggle = { accountExpanded = !accountExpanded },
+                    onLogin = { route = NcRoute.AUTH },
+                    onMembership = { route = NcRoute.MEMBERSHIP },
+                    onFeedback = { route = NcRoute.FEEDBACK },
+                    onFaq = { route = NcRoute.FAQ },
+                    onLegal = { route = NcRoute.LEGAL_INDEX },
+                    onDiagnostics = { route = NcRoute.DIAGNOSTICS },
+                    onBack = { route = NcRoute.HOME }
+                )
+                NcRoute.AUTH -> SimplePage("登录 / 注册", { route = NcRoute.SETTINGS }) {
+                    NcAction("手机号登录") { route = NcRoute.PHONE }
+                    NcAction("微信登录") { NcNotice("微信授权需要认证服务配置") }
+                    NcAction("QQ 登录") { NcNotice("QQ 授权需要认证服务配置") }
+                    NcMutedText("登录前请阅读用户协议与隐私政策")
+                    NcAction("用户协议") { route = NcRoute.TERMS }
+                    NcAction("隐私政策") { route = NcRoute.PRIVACY }
+                }
+                NcRoute.PHONE -> SimplePage("手机号登录", { route = NcRoute.AUTH }) {
+                    var phone by remember { mutableStateOf("") }
+                    var code by remember { mutableStateOf("") }
+                    OutlinedTextField(phone, { phone = it }, label = { Text("手机号") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(code, { code = it }, label = { Text("验证码") }, modifier = Modifier.fillMaxWidth())
+                    NcAction("发送验证码") { NcNotice("短信验证码服务尚未连接") }
+                    NcAction("登录") { NcNotice("认证服务尚未连接，未创建登录状态") }
+                }
+                NcRoute.MEMBERSHIP -> MembershipScreen(selectedPlan, { selectedPlan = it }, { route = NcRoute.SETTINGS })
+                NcRoute.TEMPLATES -> TemplatesScreen(selectedCategory, { selectedCategory = it },
+                    onBack = { route = NcRoute.HOME }, onFill = { route = NcRoute.FILL })
+                NcRoute.FILL -> SimplePage("填充素材", { route = NcRoute.TEMPLATES }) {
+                    NcMutedText("当前没有预置素材。请导入、创建或从已制作素材中选择。")
+                    NcAction("导入素材") { NcNotice("素材选择器尚未连接") }
+                    NcAction("创建素材") { NcNotice("素材创建流程尚未连接") }
+                    NcAction("已制作素材") { NcNotice("个人素材库尚未连接") }
+                    NcAction("开始生成") { NcNotice("请先接入真实模板任务和素材槽位") }
+                }
+                NcRoute.PROGRESS -> SimplePage("生成进度", { route = NcRoute.HOME }) {
+                    NcMutedText("暂无正在运行的任务")
+                    NcAction("取消任务") { NcNotice("没有活动任务") }
+                }
+                NcRoute.FAQ -> SimplePage("常见问题", { route = NcRoute.SETTINGS }) {
+                    val questions = listOf("账号与会员", "联网与会员验证", "AI 模型下载", "导入与导出", "项目与草稿", "故障排查")
+                    questions.forEachIndexed { i, q ->
+                        NcAccordion(q, faqExpanded == i, { faqExpanded = if (faqExpanded == i) -1 else i }) {
+                            NcMutedText("请查看对应帮助说明。正式 FAQ 内容源待迁移接入。")
+                        }
+                    }
+                }
+                NcRoute.FEEDBACK -> SimplePage("反馈与帮助", { route = NcRoute.SETTINGS }) {
+                    var kind by remember { mutableStateOf("功能异常") }
+                    listOf("功能异常", "体验建议", "崩溃/闪退", "其他问题").forEach {
+                        NcChoice(kind == it, it) { kind = it }
+                    }
+                    OutlinedTextField(feedback, { feedback = it }, label = { Text("问题描述") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
+                    NcAction("提交反馈") { NcNotice("反馈提交服务尚未连接，内容未发送") }
+                }
+                NcRoute.LEGAL_INDEX -> SimplePage("法律与协议", { route = NcRoute.SETTINGS }) {
+                    NcAction("用户协议") { route = NcRoute.TERMS }
+                    NcAction("隐私政策") { route = NcRoute.PRIVACY }
+                    NcAction("会员服务协议") { route = NcRoute.MEMBER_TERMS }
+                    NcAction("第三方 SDK 清单") { route = NcRoute.SDK_LIST }
+                    NcAction("开源许可声明") { route = NcRoute.OPEN_SOURCE }
+                }
+                NcRoute.TERMS, NcRoute.PRIVACY, NcRoute.MEMBER_TERMS, NcRoute.SDK_LIST, NcRoute.OPEN_SOURCE ->
+                    LegalDocumentScreen(
+                        title = when(route) {
+                            NcRoute.TERMS -> "用户协议"
+                            NcRoute.PRIVACY -> "隐私政策"
+                            NcRoute.MEMBER_TERMS -> "会员服务协议"
+                            NcRoute.SDK_LIST -> "第三方 SDK 清单"
+                            else -> "开源许可声明"
+                        },
+                        onBack = { route = NcRoute.LEGAL_INDEX }
+                    )
+                NcRoute.DIAGNOSTICS -> SimplePage("诊断信息", { route = NcRoute.SETTINGS }) {
+                    NcMutedText("暂无可展示的诊断记录")
+                    NcAction("导出诊断报告") { NcNotice("诊断日志读取与 SAF 导出尚未连接") }
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun HomeScreen(
+    onSettings: () -> Unit, onAccount: () -> Unit, onCreate: () -> Unit,
+    onTemplates: () -> Unit, onReference: () -> Unit, onBeat: () -> Unit,
+    onCutout: () -> Unit, onDraft: (String?) -> Unit
+) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 28.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("N", Modifier.clickable(onClick = onAccount), color = NcText, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text("设置", Modifier.clickable(onClick = onSettings), color = NcMuted)
+        }
+        Text("开始创作", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        NcAction("开始创作") { onCreate() }
+        Spacer(Modifier.height(22.dp))
+        Text("快捷创作", color = NcMuted, fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NcTile("智能成片", Modifier.weight(1f), onTemplates)
+            NcTile("参考仿剪", Modifier.weight(1f), onReference)
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NcTile("音乐卡点", Modifier.weight(1f), onBeat)
+            NcTile("智能抠像", Modifier.weight(1f), onCutout)
+        }
+        Spacer(Modifier.height(26.dp))
+        Text("我的草稿", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+        NcMutedText("暂无草稿。创建项目后会显示在这里。")
+        // Draft rows are populated from the project repository in the integration step.
+    }
+}
+
+@Composable private fun CreateProjectScreen(name: String, onName: (String) -> Unit, onBack: () -> Unit, onCreate: () -> Unit) =
+    SimplePage("新建项目", onBack) {
+        OutlinedTextField(name, onName, label = { Text("项目名称") }, modifier = Modifier.fillMaxWidth())
+        var ratio by remember { mutableStateOf("9:16") }
+        var resolution by remember { mutableStateOf("1080P") }
+        var fps by remember { mutableStateOf("30") }
+        NcOptionRow("画面比例", listOf("9:16","16:9","1:1","4:3"), ratio) { ratio = it }
+        NcOptionRow("分辨率", listOf("1080P","2K","4K"), resolution) { resolution = it }
+        NcOptionRow("帧率", listOf("24","30","60"), fps) { fps = it }
+        NcAction("创建项目") { NcNotice("项目仓库尚未接入；当前不会创建虚假项目") }
+    }
+
+@Composable private fun SettingsScreen(
+    accountExpanded: Boolean, onAccountToggle: () -> Unit, onLogin: () -> Unit,
+    onMembership: () -> Unit, onFeedback: () -> Unit, onFaq: () -> Unit,
+    onLegal: () -> Unit, onDiagnostics: () -> Unit, onBack: () -> Unit
+) = SimplePage("设置", onBack) {
+    NcAccordion("账号与安全", accountExpanded, onAccountToggle) {
+        NcAction("登录 / 账号管理", onLogin)
+    }
+    NcAccordion("会员与权益", false, onMembership) { NcAction("查看会员方案", onMembership) }
+    NcAccordion("通用设置", false, { NcNotice("偏好设置 DataStore 尚未接入") }) { NcMutedText("预览、通知与通用偏好") }
+    NcAccordion("剪辑偏好", false, { NcNotice("项目偏好存储尚未接入") }) { NcMutedText("默认画幅、帧率与导出偏好") }
+    NcAccordion("存储与支持", false, onDiagnostics) { NcAction("诊断信息", onDiagnostics) }
+    NcAccordion("帮助与反馈", false, onFaq) { NcAction("常见问题", onFaq); NcAction("反馈与帮助", onFeedback) }
+    NcAccordion("关于与法律", false, onLegal) { NcAction("法律与协议", onLegal) }
+}
+
+@Composable private fun MembershipScreen(selected: String, onSelect: (String) -> Unit, onBack: () -> Unit) =
+    SimplePage("NairoClip Pro", onBack) {
+        PlanCard("月卡", "¥29/月", "符合新用户资格：首月 ¥9 · 首月省 69%", selected == "monthly", { onSelect("monthly") })
+        PlanCard("年卡", "¥128/年", "省 63% · 按月卡连续购买一年计算", selected == "annual", { onSelect("annual") })
+        PlanCard("永久会员", "¥498", "省 28% · 按月卡连续购买两年计算", selected == "lifetime", { onSelect("lifetime") })
+        NcMutedText("新用户优惠资格、实际商品价格与 AI 配额需以服务端和应用商店验证为准。")
+        NcAction("开通所选方案") { NcNotice("应用内购买与订单验证尚未接入，未发起扣款") }
+    }
+
+@Composable private fun PlanCard(title: String, price: String, detail: String, selected: Boolean, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).background(if(selected) NcSurface2 else NcSurface, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(16.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            if(selected) Text("已选择", color = NcText, fontSize = 12.sp)
+        }
+        Text(price, fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+        Text(detail, color = NcMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        Text("包含 Pro 专业功能；AI 功能按实际服务额度与模型可用性使用。", color = NcMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
+    }
+}
+
+@Composable private fun TemplatesScreen(category: String, onCategory: (String) -> Unit, onBack: () -> Unit, onFill: () -> Unit) =
+    SimplePage("AI 模板剪辑", onBack) {
+        val categories = listOf("全部", "卡点", "动漫", "生活", "运动")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            categories.forEach { NcChoice(category == it, it) { onCategory(it) } }
+        }
+        Spacer(Modifier.height(20.dp))
+        Box(Modifier.fillMaxWidth().height(180.dp).background(NcSurface, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("暂无素材", fontWeight = FontWeight.SemiBold)
+                NcMutedText("当前分类没有用户素材")
+                NcMutedText("导入素材 · 创建素材 · 已制作素材")
+            }
+        }
+        NcAction("继续选择素材") { onFill() }
+    }
+
+@Composable private fun LegalDocumentScreen(title: String, onBack: () -> Unit) =
+    SimplePage(title, onBack) {
+        NcMutedText("正文必须从仓库版本化法律文本单一数据源加载。此原生面板已独立路由；正文数据接入前不显示编造条款。")
+    }
+
+@Composable private fun SimplePage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("‹", Modifier.clickable(onClick = onBack).padding(end = 16.dp), fontSize = 28.sp, color = NcMuted)
+            Text(title, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+        }
+        content()
+    }
+}
+@Composable private fun NcAction(label: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth().background(NcSurface, RoundedCornerShape(10.dp)).padding(2.dp)) {
+        Text(label, modifier = Modifier.padding(8.dp), color = NcText)
+    }
+}
+@Composable private fun NcTile(label: String, modifier: Modifier, onClick: () -> Unit) {
+    Box(modifier.height(82.dp).background(NcSurface, RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(12.dp), contentAlignment = Alignment.CenterStart) {
+        Text(label, color = NcText, fontWeight = FontWeight.Medium)
+    }
+}
+@Composable private fun NcMutedText(text: String) { Text(text, color = NcMuted, fontSize = 13.sp) }
+@Composable private fun NcChoice(selected: Boolean, label: String, onClick: () -> Unit) {
+    Text(label, Modifier.background(if(selected) NcSurface2 else NcSurface, RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp), color = if(selected) NcText else NcMuted, fontSize = 12.sp)
+}
+@Composable private fun NcOptionRow(title: String, options: List<String>, value: String, onSelect: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, color = NcMuted, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { options.forEach { NcChoice(value == it, it) { onSelect(it) } } }
+    }
+}
+@Composable private fun NcAccordion(title: String, expanded: Boolean, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().background(NcSurface, RoundedCornerShape(12.dp)).padding(14.dp)) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onClick), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(title, fontWeight = FontWeight.Medium)
+            Text(if(expanded) "⌃" else "⌄", color = NcMuted)
+        }
+        if(expanded) Column(Modifier.padding(top = 12.dp), content = content)
+    }
+}
+private fun NcNotice(message: String) { android.util.Log.i("NairoClipNativeUI", message) }
