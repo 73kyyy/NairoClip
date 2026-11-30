@@ -114,3 +114,8 @@ This table separates source-code licensing from checkpoint and training-data cle
 | TAPNext++ 512 | Google DeepMind TAPNext++ repository states its checkpoint is Apache-2.0; the Google TAP model card lists the 512×512 checkpoint and says all checkpoints are Apache-2.0: https://github.com/google-deepmind/tapnet/blob/main/tapnet/tapnextpp/README.md ; https://huggingface.co/google/tapnet | **Provisional pass.** Pin the exact 512 checkpoint revision and hash; verify PointOdyssey/Kubric dataset and attribution notices, then validate mobile conversion and 512 tracking accuracy. |
 
 Important distinction: a source repository's permissive license is not enough to clear a separately hosted checkpoint. These are screening decisions, not legal opinions or production approval. The final signed manifest must reference the exact license evidence for the exact bytes being distributed.
+
+
+## Precision metadata semantics
+
+In the production manifest, `precision: fp16` means the exported ONNX graph executes its model computation in FP16. It does **not** mean only that the initializer weights are stored as FP16. `storage_precision` separately records the precision of stored initializer weights (`fp16` or `fp32`). A weight-only FP16 artifact that casts weights back to FP32 at inference must not be labelled `precision: fp16`; it is not eligible for the current FP16-compute production gate. The exporter and ONNX graph audit must inspect node/tensor types, not infer compute precision from filename or file size.
