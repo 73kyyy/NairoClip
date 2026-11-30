@@ -1111,6 +1111,18 @@ NC_TEST(Capi, ModelAccessGating) {
     // Free heartbeat: Pro model access is denied, free-tier models remain eligible.
     for (const char* id : proModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 0);
     for (const char* id : freeModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 1);
+
+    // Offline means the whole app is locked: even Free local models cannot be accessed.
+    NC_CHECK_EQ(nc_app_access_set_network_state(editor, 0), NC_OK);
+    for (const char* id : proModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 0);
+    for (const char* id : freeModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 0);
+    // Reconnecting alone must not revive the previous heartbeat snapshot.
+    NC_CHECK_EQ(nc_app_access_set_network_state(editor, 1), NC_OK);
+    NC_CHECK_EQ(nc_model_access_allowed(editor, "whisper_small_multilingual_fp16"), 0);
+    authorizeForTest(editor);
+    for (const char* id : proModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 0);
+    for (const char* id : freeModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 1);
+
     NC_CHECK_EQ(nc_model_access_allowed(editor, "matting_basic"), -1);
     NC_CHECK_EQ(nc_model_access_allowed(editor, "translate_zh_en_m2m"), -1);
 
