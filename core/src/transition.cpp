@@ -159,6 +159,11 @@ Result validateTransition(const Track& track, const Transition& transition,
     if (!transition.duration.isPositive()) {
         return Result::fail(ErrorCode::InvalidArgument, "转场时长必须大于 0");
     }
+    // Keep the documented 0.1s..2.0s product range on the authoritative
+    // engine command path; the helper existed previously but was not enforced.
+    if (!transitionDurationValid(transition.duration)) {
+        return Result::fail(ErrorCode::OutOfRange, "转场时长必须在 0.1～2.0 秒范围内");
+    }
     const Clip* from = track.findClip(transition.fromClip);
     const Clip* to = track.findClip(transition.toClip);
     if (from == nullptr || to == nullptr) {
