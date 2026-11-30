@@ -216,6 +216,7 @@ fun NativeEditorHost(
     var clipColorGrade by remember { mutableStateOf<NativeEditorCommandAdapter.ClipColorGradeState?>(null) }
     var clipMask by remember { mutableStateOf<NativeEditorCommandAdapter.ClipMaskState?>(null) }
     var clipChromaKey by remember { mutableStateOf<NativeEditorCommandAdapter.ClipChromaKeyState?>(null) }
+    var clipChromaKeyAccess by remember { mutableStateOf<Map<Int, NativeEditorCommandAdapter.ChromaKeyAccessState>>(emptyMap()) }
     var clipPanelLoading by remember { mutableStateOf(false) }
     var clipPanelReadErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var clipEffectSpecs by remember { mutableStateOf<Map<Int, NativeEditorCommandAdapter.EffectSpec>>(emptyMap()) }
@@ -411,6 +412,7 @@ fun NativeEditorHost(
             clipColorGrade = null
             clipMask = null
             clipChromaKey = null
+            clipChromaKeyAccess = emptyMap()
             clipTransitions = emptyList()
             clipTransitionReadError = null
         } else {
@@ -428,6 +430,8 @@ fun NativeEditorHost(
             clipLut = null
             clipColorGrade = null
             clipMask = null
+            clipChromaKey = null
+            clipChromaKeyAccess = emptyMap()
             val selectedClipForEffects = state.timeline?.tracks?.withIndex()?.firstOrNull { (index, item) ->
                 (item.engineIndex.takeIf { it >= 0 } ?: index) == target.trackIndex
             }?.value?.clips?.firstOrNull { it.id == target.clipId }
@@ -496,6 +500,17 @@ fun NativeEditorHost(
                     clipChromaKey = null
                     clipPanelReadErrors = clipPanelReadErrors + ("chromaKey" to (chromaResult.error ?: "读取色度抠像参数失败"))
                 }
+                val accessStates = linkedMapOf<Int, NativeEditorCommandAdapter.ChromaKeyAccessState>()
+                val accessErrors = linkedMapOf<String, String>()
+                for (quality in 0..1) {
+                    val accessResult = withContext(Dispatchers.IO) { adapter.readChromaKeyAccess(quality) }
+                    currentCoroutineContext().ensureActive()
+                    val access = accessResult.value
+                    if (accessResult.ok && access != null) accessStates[quality] = access
+                    else accessErrors["chromaKeyAccess.$quality"] = accessResult.error ?: "读取色度抠像权益失败"
+                }
+                clipChromaKeyAccess = accessStates
+                clipPanelReadErrors = (clipPanelReadErrors - "chromaKeyAccess.0" - "chromaKeyAccess.1") + accessErrors
             } else {
                 clipPanelReadErrors = mapOf(
                     "panel" to (clipSnapshot.error ?: "读取所选片段参数失败")
@@ -591,6 +606,7 @@ fun NativeEditorHost(
         clipColorGrade = clipColorGrade,
         clipMask = clipMask,
         clipChromaKey = clipChromaKey,
+        clipChromaKeyAccess = clipChromaKeyAccess,
         onClipChromaKeyChanged = { track, clipId, value, quality ->
             val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
             val job = controller.setClipChromaKey(target, value, quality)
