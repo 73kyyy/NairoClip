@@ -85,6 +85,21 @@ NC_TEST(ModelManager, RestrictedUpstreamCheckpointsAreExplicitlyBlocked) {
     }
 }
 
+NC_TEST(ModelManager, ConditionalModelCheckpointsAreExplicitlyBlocked) {
+    const char* conditionalIds[] = {
+        "whisper_small_multilingual_fp16",
+        "pp_ocrv6_small_fp16",
+        "rf_detr_nano_fp16"};
+    for (const char* id : conditionalIds) {
+        const ModelInfo* info = findBuiltinModel(id);
+        NC_CHECK(info != nullptr);
+        if (info == nullptr) continue;
+        NC_CHECK(!info->valid());
+        NC_CHECK_EQ(info->sizeBytes, std::int64_t(0));
+        NC_CHECK(info->description.find("BLOCKED:") != std::string::npos);
+    }
+}
+
 NC_TEST(ModelManager, CatalogHasNoEstimatedProductionSizes) {
     for (const auto& info : builtinModelCatalog()) {
         NC_CHECK_EQ(info.sizeBytes, std::int64_t(0));
