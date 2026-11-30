@@ -27,6 +27,10 @@ def digest_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def is_https_url(value: Any) -> bool:
+    return isinstance(value, str) and value.startswith("https://")
+
+
 def safe_relative_path(value: Any) -> bool:
     if not isinstance(value, str) or not value or "\\" in value:
         return False
@@ -42,7 +46,7 @@ def safe_relative_path(value: Any) -> bool:
 
 def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict[str, Any]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if not isinstance(manifest, dict) or manifest.get("schema_version") != 1:
+    if not isinstance(manifest, dict) or manifest.get("schema_version") != 2:
         raise ValueError("unsupported or malformed manifest")
     manifest_version = manifest.get("manifest_version")
     if not isinstance(manifest_version, str) or not manifest_version.strip():
@@ -69,14 +73,58 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
             continue
         model_id, rel = artifact.get("model_id"), artifact.get("path")
         size, sha = artifact.get("size_bytes"), artifact.get("sha256")
+        if not isinstance(model_id, str) or not MODEL_ID_RE.fullmatch(model_id):
+            blockers.append(f"artifact[{index}] has invalid model_id")
+            continue
+
+        if not isinstance(artifact.get("license"), str) or not artifact["license"].strip():
+            blockers.append(f"{model_id}: missing weight license identifier")
+        if not is_https_url(artifact.get("license_url")):
+            blockers.append(f"{model_id}: missing HTTPS weight license evidence URL")
+        if artifact.get("commercial_use_approved") is not True:
+            blockers.append(f"{model_id}: commercial use is not explicitly approved")
+        if artifact.get("weight_redistribution_approved") is not True:
+            blockers.append(f"{model_id}: weight redistribution is not explicitly approved")
+
+        training_rights = artifact.get("training_data_rights")
+        if not isinstance(training_rights, dict):
+            blockers.append(f"{model_id}: missing training_data_rights review")
+        else:
+            if training_rights.get("status") != "approved":
+                blockers.append(f"{model_id}: training-data rights status is not approved")
+            if training_rights.get("commercial_training_approved") is not True:
+                blockers.append(f"{model_id}: commercial training rights are not approved")
+            if training_rights.get("derived_weights_distribution_approved") is not True:
+                blockers.append(f"{model_id}: derived-weight distribution rights are not approved")
+            datasets = training_rights.get("datasets")
+            if not isinstance(datasets, list) or not datasets:
+                blockers.append(f"{model_id}: training-data dataset evidence is missing")
+            else:
+                for dataset_index, dataset in enumerate(datasets):
+                    if not isinstance(dataset, dict):
+                        blockers.append(f"{model_id}: training dataset[{dataset_index}] is malformed")
+                        continue
+                    if not isinstance(dataset.get("name"), str) or not dataset["name"].strip():
+                        blockers.append(f"{model_id}: training dataset[{dataset_index}] has no name")
+                    if not isinstance(dataset.get("version"), str) or not dataset["version"].strip():
+                        blockers.append(f"{model_id}: training dataset[{dataset_index}] has no pinned version")
+                    if not isinstance(dataset.get("license"), str) or not dataset["license"].strip():
+                        blockers.append(f"{model_id}: training dataset[{dataset_index}] has no license")
+                    if not is_https_url(dataset.get("license_url")):
+                        blockers.append(f"{model_id}: training dataset[{dataset_index}] has no HTTPS license URL")
+                    if dataset.get("commercial_use") is not True:
+                        blockers.append(f"{model_id}: training dataset[{dataset_index}] is not cleared for commercial use")
+                    if dataset.get("derived_weights_allowed") is not True:
+                        blockers.append(f"{model_id}: training dataset[{dataset_index}] does not clear derived-weight distribution")
+            evidence_urls = training_rights.get("evidence_urls")
+            if not isinstance(evidence_urls, list) or not evidence_urls or not all(is_https_url(url) for url in evidence_urls):
+                blockers.append(f"{model_id}: training-data rights evidence URLs are missing or invalid")
+
         artifact_delivery = artifact.get("delivery")
         if artifact_delivery not in ("apk", "download"):
             blockers.append(f"artifact[{index}] has invalid delivery")
             continue
         if delivery is not None and artifact_delivery != delivery:
-            continue
-        if not isinstance(model_id, str) or not MODEL_ID_RE.fullmatch(model_id):
-            blockers.append(f"artifact[{index}] has invalid model_id")
             continue
         if not safe_relative_path(rel):
             blockers.append(f"{model_id}: unsafe artifact path")
@@ -134,7 +182,7 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
         verified_bytes += size
 
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "delivery_filter": delivery,
         "complete": not blockers,
         "manifest_artifact_count": len(expected),

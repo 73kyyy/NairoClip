@@ -22,8 +22,31 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def license_metadata(self):
+        return {
+            "license": "MIT",
+            "license_url": "https://opensource.org/license/mit/",
+            "commercial_use_approved": True,
+            "weight_redistribution_approved": True,
+            "training_data_rights": {
+                "status": "approved",
+                "commercial_training_approved": True,
+                "derived_weights_distribution_approved": True,
+                "datasets": [{
+                    "name": "fixture dataset",
+                    "version": "1.0",
+                    "license": "CC-BY-4.0",
+                    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+                    "commercial_use": True,
+                    "derived_weights_allowed": True,
+                }],
+                "evidence_urls": ["https://example.com/dataset-license"],
+            },
+        }
+
     def write_manifest(self, **overrides):
         artifact = {
+            **self.license_metadata(),
             "model_id": "whisper",
             "path": "model.onnx",
             "size_bytes": len(self.payload),
@@ -31,7 +54,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
             "delivery": "download",
         }
         data = {
-            "schema_version": 1,
+            "schema_version": 2,
             "manifest_version": "test",
             "max_models_bytes": 1024,
             "artifacts": [artifact],
@@ -59,6 +82,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
             "manifest_version": "test",
             "max_models_bytes": 1,
             "artifacts": [{
+                **self.license_metadata(),
                 "model_id": "tiny",
                 "path": "encoder.bin",
                 "size_bytes": len(payload),
@@ -126,6 +150,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         (self.root / "whisper" / "model.onnx.data").write_bytes(sidecar)
         data = json.loads(self.manifest.read_text(encoding="utf-8"))
         data["artifacts"].append({
+            **self.license_metadata(),
             "model_id": "whisper",
             "path": "model.onnx.data",
             "size_bytes": len(sidecar),
@@ -142,6 +167,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
     def test_delivery_partition_excludes_apk_payloads(self):
         data = json.loads(self.manifest.read_text(encoding="utf-8"))
         data["artifacts"].append({
+            **self.license_metadata(),
             "model_id": "tiny",
             "path": "encoder.bin",
             "size_bytes": len(b"bundled-model"),
@@ -153,6 +179,35 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         self.assertTrue(report["complete"])
         self.assertEqual(report["manifest_artifact_count"], 1)
         self.assertEqual(report["delivery_filter"], "download")
+
+    def test_manifest_requires_explicit_commercial_and_training_data_rights(self):
+        mutations = [
+            (lambda artifact: artifact.update(commercial_use_approved=False), "commercial use"),
+            (lambda artifact: artifact.update(weight_redistribution_approved=False), "weight redistribution"),
+            (lambda artifact: artifact["training_data_rights"].update(status="pending"), "training-data rights status"),
+            (lambda artifact: artifact["training_data_rights"].update(commercial_training_approved=False), "commercial training rights"),
+            (lambda artifact: artifact["training_data_rights"].update(derived_weights_distribution_approved=False), "derived-weight distribution rights"),
+            (lambda artifact: artifact["training_data_rights"]["datasets"][0].update(commercial_use=False), "not cleared for commercial use"),
+            (lambda artifact: artifact["training_data_rights"]["datasets"][0].update(derived_weights_allowed=False), "does not clear derived-weight distribution"),
+            (lambda artifact: artifact["training_data_rights"].update(evidence_urls=[]), "evidence URLs are missing"),
+        ]
+        for mutate, expected in mutations:
+            with self.subTest(expected=expected):
+                self.write_manifest()
+                data = json.loads(self.manifest.read_text(encoding="utf-8"))
+                mutate(data["artifacts"][0])
+                self.manifest.write_text(json.dumps(data), encoding="utf-8")
+                report = verify(self.manifest, self.root)
+                self.assertFalse(report["complete"])
+                self.assertTrue(any(expected in item for item in report["blockers"]))
+
+    def test_every_training_dataset_must_have_pinned_license_evidence(self):
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        data["artifacts"][0]["training_data_rights"]["datasets"][0]["license_url"] = "http://example.com/license"
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        report = verify(self.manifest, self.root)
+        self.assertFalse(report["complete"])
+        self.assertTrue(any("no HTTPS license URL" in item for item in report["blockers"]))
 
     def test_symlink_root_is_rejected(self):
         link = self.base / "models-link"

@@ -25,7 +25,7 @@ The auditor measures actual file bytes and SHA-256 values. It counts every physi
 
 This is a disk-footprint measurement tool, not a model exporter: it cannot turn source checkpoints into FP16 ONNX artifacts.
 
-No production manifest is committed yet. The 12 Core catalog entries identify concrete model families, including NanoVSR-644k for temporal video super-resolution. They remain marked pending and cannot be downloaded or installed until exact converted artifacts, signed manifest metadata and catalog values are reviewed.
+No production manifest is committed yet. The 14 Core catalog entries identify concrete model families, including NanoVSR-644k, DeepLPF and NeuFlow v2. They remain marked pending and cannot be downloaded or installed until exact converted artifacts, signed manifest metadata, commercial-use approval, weight redistribution approval, and training-data/derived-weight rights are reviewed.
 
 ## Manifest-to-disk completeness verification
 
@@ -124,3 +124,8 @@ In the production manifest, `precision: fp16` means the exported ONNX graph exec
 ### NAFNet GoPro checkpoint rights hold
 
 The source repository's MIT LICENSE does not settle the pretrained checkpoint question. The upstream clarification issue #194 is still open and specifically requests permission/terms for commercial use, redistribution, and ONNX-converted weights. Until a rights-holder response is obtained, NAFNet GoPro width32 is a hard release blocker, regardless of the small estimated FP16 footprint. Do not use third-party mirrors as a substitute for upstream authorization. Consider replacing this Pro deblur model with an independently trained model on commercially cleared data if written permission is not obtained.
+
+
+## Manifest schema v2: mandatory commercial-rights gate
+
+Every artifact in a signed production manifest must explicitly set `commercial_use_approved=true` and `weight_redistribution_approved=true`. It must also carry `training_data_rights.status=approved`, explicit commercial-training and derived-weight-distribution approvals, pinned dataset names/versions/licenses/HTTPS evidence, and dataset-level commercial-use and derived-weight permissions. Missing, pending, non-commercial, or unproven rights block both manifest verification and downloads before any bytes are fetched. A permissive code license alone is not sufficient.

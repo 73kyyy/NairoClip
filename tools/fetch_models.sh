@@ -47,7 +47,7 @@ openssl dgst -sha256 -verify "$PUBLIC_KEY" -signature "$SIGNATURE" "$MANIFEST" >
   || die "模型清单签名验证失败"
 
 schema="$(jq -r '.schema_version // empty' "$MANIFEST")"
-[[ "$schema" == "1" ]] || die "不支持的模型清单 schema_version：$schema"
+[[ "$schema" == "2" ]] || die "不支持的模型清单 schema_version：$schema"
 max_models_bytes="$(jq -r '.max_models_bytes // 0' "$MANIFEST")"
 max_allowed_models_bytes=$((13 * 1024 * 1024 * 1024 / 10))
 if [[ "$DELIVERY" == "apk" ]]; then delivery_limit=524288000; else delivery_limit="$max_models_bytes"; fi
@@ -79,6 +79,18 @@ while IFS= read -r item; do
 
   [[ "$model_id" =~ ^[a-z0-9][a-z0-9_.-]{1,63}$ ]] || die "非法 model_id：$model_id"
   [[ -z "$ONLY" || "$ONLY" == "$model_id" ]] || continue
+
+  commercial_use_approved="$(jq -r '.commercial_use_approved // false' <<<"$item")"
+  weight_redistribution_approved="$(jq -r '.weight_redistribution_approved // false' <<<"$item")"
+  training_data_status="$(jq -r '.training_data_rights.status // empty' <<<"$item")"
+  commercial_training_approved="$(jq -r '.training_data_rights.commercial_training_approved // false' <<<"$item")"
+  derived_weights_approved="$(jq -r '.training_data_rights.derived_weights_distribution_approved // false' <<<"$item")"
+  training_datasets_ok="$(jq -r '(.training_data_rights.datasets // []) as $datasets | (($datasets | length) > 0) and all($datasets[]; ((.name // "") | length > 0) and ((.version // "") | length > 0) and ((.license // "") | length > 0) and ((.license_url // "") | startswith("https://")) and (.commercial_use == true) and (.derived_weights_allowed == true))' <<<"$item")"
+  training_evidence_ok="$(jq -r '(.training_data_rights.evidence_urls // []) as $urls | (($urls | length) > 0) and all($urls[]; type == "string" and startswith("https://"))' <<<"$item")"
+  [[ "$commercial_use_approved" == "true" ]] || die "模型未获明确商业使用批准：$model_id"
+  [[ "$weight_redistribution_approved" == "true" ]] || die "模型权重未获明确再分发批准：$model_id"
+  [[ "$training_data_status" == "approved" && "$commercial_training_approved" == "true" && "$derived_weights_approved" == "true" ]] || die "训练数据/衍生权重商业权利未通过审核：$model_id"
+  [[ "$training_datasets_ok" == "true" && "$training_evidence_ok" == "true" ]] || die "训练数据集缺少版本、许可或商用权利证据：$model_id"
   safe_relative_path "$rel" || die "非法或非规范模型相对路径：$rel"
   [[ "$url" == https://* ]] || die "模型 URL 必须使用 HTTPS：$model_id"
   [[ "$expected_size" =~ ^[0-9]+$ ]] && (( expected_size > 0 )) || die "无效 size_bytes：$model_id"
