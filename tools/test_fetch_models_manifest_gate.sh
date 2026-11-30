@@ -17,8 +17,8 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$TMP/private.
 openssl pkey -in "$TMP/private.pem" -pubout -out "$TMP/public.pem" >/dev/null 2>&1
 
 make_manifest() {
-  local commercial="$1" derived="$2" third_party="$3"
-  jq -n --argjson commercial "$commercial" --argjson derived "$derived" --argjson third_party "$third_party" '{
+  local commercial="$1" derived="$2" third_party="$3" delivery="${4:-download}" size="${5:-1}"
+  jq -n --argjson commercial "$commercial" --argjson derived "$derived" --argjson third_party "$third_party" --arg delivery "$delivery" --argjson size "$size" '{
     schema_version: 2,
     manifest_version: "rights-gate-test",
     max_models_bytes: 1024,
@@ -28,7 +28,7 @@ make_manifest() {
       upstream_revision: "0123456789abcdef0123456789abcdef01234567",
       path: "model.onnx",
       url: "https://example.invalid/model.onnx",
-      size_bytes: 1,
+      size_bytes: $size,
       sha256: "0000000000000000000000000000000000000000000000000000000000000000",
       precision: "fp16",
       storage_precision: "fp16",
@@ -39,7 +39,7 @@ make_manifest() {
       input_signature: [{"name":"input","dtype":"float32","shape":[1,3,64,64]}],
       output_signature: [{"name":"output","dtype":"float32","shape":[1,2,64,64]}],
       platforms: ["android-arm64","ios-arm64"],
-      delivery: "download",
+      delivery: $delivery,
       commercial_use_approved: $commercial,
       weight_redistribution_approved: true,
       training_data_rights: {
@@ -94,4 +94,27 @@ assert_blocked_before_download false true true
 assert_blocked_before_download true false true
 assert_blocked_before_download true true false
 
-echo "Signed-manifest commercial rights preflight: OK (no download attempted)"
+# APK-resident model payloads may exceed the former 500 MiB staging cap.
+# The fake curl deliberately fails after marking invocation; reaching it proves
+# the manifest preflight did not reject the artifact on the obsolete cap.
+make_manifest true true true apk 524288001
+rm -f "$TMP/curl-called"
+set +e
+PATH="$TMP/bin:$PATH" CURL_MARKER="$TMP/curl-called" \
+  NC_MODEL_DELIVERY=apk \
+  NC_MODEL_MANIFEST="$TMP/manifest.json" \
+  NC_MODEL_SIGNATURE="$TMP/manifest.json.sig" \
+  NC_MODEL_PUBLIC_KEY="$TMP/public.pem" \
+  NC_MODELS_DIR="$TMP/apk-models" \
+  bash "$ROOT/tools/fetch_models.sh" > "$TMP/apk-run.log" 2>&1
+apk_rc=$?
+set -e
+[[ "$apk_rc" -ne 0 ]] || { echo "Expected fake curl to stop the APK staging test." >&2; exit 1; }
+[[ -e "$TMP/curl-called" ]] || { cat "$TMP/apk-run.log" >&2; echo "APK model was rejected before download; 500 MiB cap may remain." >&2; exit 1; }
+if grep -q "超过当前 delivery 分区预算" "$TMP/apk-run.log"; then
+  cat "$TMP/apk-run.log" >&2
+  echo "APK model exceeded an unexpected staging budget." >&2
+  exit 1
+fi
+
+echo "Signed-manifest rights and APK >500 MiB preflight: OK"
