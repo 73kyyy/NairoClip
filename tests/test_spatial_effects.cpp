@@ -22,6 +22,7 @@
 #include "nairoclip/core/spatial_effects.h"
 
 #include <cmath>
+#include <ctime>
 #include <cstdint>
 #include <vector>
 
@@ -612,10 +613,23 @@ NC_TEST(SpatialEffectsPipeline, SerializationRoundtrip) {
 
 namespace {
 
+NcEditor* createAuthorizedEditorForTest() {
+    NcEditor* editor = nc_editor_create();
+    if (editor == nullptr) return nullptr;
+    const auto now = static_cast<std::int64_t>(std::time(nullptr));
+    if (nc_heartbeat_handle(editor, now, 0, 0, 0, 1, 3, 1, 0,
+                            "Spatial effects test heartbeat", nullptr, nullptr) != NC_OK) {
+        nc_editor_destroy(editor);
+        return nullptr;
+    }
+    return editor;
+}
+
 /// 用真实素材导出并读取首帧（effectType = 0 表示无特效）。
 bool exportDetailFrame(int effectType, double value, const char* outPath,
                        std::vector<std::uint8_t>& pixels, int& width, int& height) {
-    NcEditor* editor = nc_editor_create();
+    NcEditor* editor = createAuthorizedEditorForTest();
+    if (editor == nullptr) return false;
     const std::uint64_t assetId = nc_import_asset(editor, "detail_src.mp4",
                                                   "/tmp/media_gen/detail_src.mp4", 0, 2000000);
     if (assetId == 0) {
