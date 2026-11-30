@@ -495,6 +495,27 @@ class NativeEditorHostController(
             val value = result.value
             if (result.ok && value != null) {
                 dispatch(onSuccess(value))
+            } else if (result.stateMayHaveChanged) {
+                val refreshed = withContext(ioDispatcher) {
+                    executeNativeEditorOperationSafely { adapter.editorStateSnapshot() }
+                }
+                val snapshot = refreshed.value
+                if (refreshed.ok && snapshot != null) {
+                    dispatch(NativeEditorHostEvent.SnapshotLoaded(snapshot))
+                    dispatch(
+                        NativeEditorHostEvent.MutationFailed(
+                            result.error ?: "原生编辑命令状态已刷新，请检查结果"
+                        )
+                    )
+                } else {
+                    dispatch(
+                        NativeEditorHostEvent.SnapshotLoadFailed(
+                            (result.error ?: "原生编辑命令状态不确定") +
+                                "；重新读取工程状态失败：" +
+                                (refreshed.error ?: "未知错误")
+                        )
+                    )
+                }
             } else {
                 dispatch(
                     NativeEditorHostEvent.MutationFailed(
