@@ -18,6 +18,7 @@ sha256_file() {
   else die "需要 sha256sum 或 shasum"; fi
 }
 
+[[ ! -L "$OUT" ]] || die "模型下载根目录不能是符号链接：$OUT"
 [[ -f "$MANIFEST" ]] || die "缺少已审核模型清单：$MANIFEST；未提供清单时禁止下载旧模型或浮动版本。"
 [[ -f "$SIGNATURE" ]] || die "缺少模型清单签名：$SIGNATURE"
 [[ -f "$PUBLIC_KEY" ]] || die "缺少受信任的模型清单公钥：$PUBLIC_KEY"
@@ -33,7 +34,7 @@ max_models_bytes="$(jq -r '.max_models_bytes // 0' "$MANIFEST")"
 max_allowed_models_bytes=$((13 * 1024 * 1024 * 1024 / 10))
 [[ "$max_models_bytes" =~ ^[0-9]+$ ]] && (( max_models_bytes > 0 && max_models_bytes <= max_allowed_models_bytes )) \
   || die "清单 max_models_bytes 必须大于 0 且不超过 1.3 GiB（APK 预留 500 MiB）"
-manifest_total_bytes="$(jq -r '[.artifacts[].size_bytes] | add // 0' "$MANIFEST")"
+manifest_total_bytes="$(jq -r '[.artifacts[] | select(.delivery == "download") | .size_bytes] | add // 0' "$MANIFEST")"
 [[ "$manifest_total_bytes" =~ ^[0-9]+$ ]] && (( manifest_total_bytes > 0 && manifest_total_bytes <= max_models_bytes )) \
   || die "签名清单中的全部模型文件总量超过 max_models_bytes"
 
@@ -77,6 +78,13 @@ while IFS= read -r item; do
   [[ "$delivery" == "download" ]] || continue
 
   dest="$OUT/$model_id/$rel"
+  parent="$OUT/$model_id"
+  [[ ! -L "$parent" ]] || die "模型目录不能是符号链接：$parent"
+  IFS=/ read -r -a rel_parts <<< "$rel"
+  for part in "${rel_parts[@]:0:${#rel_parts[@]}-1}"; do
+    parent="$parent/$part"
+    [[ ! -L "$parent" ]] || die "模型路径不能经过符号链接：$parent"
+  done
   mkdir -p "$(dirname "$dest")"
   if [[ -f "$dest" ]]; then
     actual_size="$(bytes "$dest")"
