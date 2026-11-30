@@ -28,7 +28,7 @@ def digest_file(path: Path) -> str:
 
 
 def safe_relative_path(value: Any) -> bool:
-    if not isinstance(value, str) or not value or "\\\\" in value:
+    if not isinstance(value, str) or not value or "\\" in value:
         return False
     path = PurePosixPath(value)
     return not path.is_absolute() and all(part not in ("", ".", "..") for part in path.parts)
