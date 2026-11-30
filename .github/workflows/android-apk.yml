@@ -525,6 +525,12 @@ jobs:
 
       - name: Show APK
         run: find android -name '*.apk' -exec ls -lh {} \;
+      - name: Enforce combined APK + downloaded-model 1.8 GiB budget
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK"
+          python3 tools/audit_release_footprint.py --apk "$APK" --models-root models
 
       # 产物冒烟（T0.7）：不只看文件存在，必须证明它是**可安装的合法 APK**。
       # 校验包名、版本、minSdk、ABI、原生库与签名有效性。
