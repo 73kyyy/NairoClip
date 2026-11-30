@@ -1,13 +1,13 @@
 # NairoClip 后续 AI 功能与模型锁定规划（2026-11-30）
 
-> 本文件是后续新增 AI 能力的规划基线。新增功能全部属于 Pro，不进入免费权益。这里的“选定”表示锁定模型家族/实现路线，不代表模型已转换、已下载、已验收或已开放推理。
+> 本文件是后续新增 AI 能力的规划基线。新增功能中，需要 AI 模型权重的能力纳入 Pro；不需要模型权重、由传统图像处理/GPU shader/传感器几何算法实现的能力纳入 Free。这里的“选定”表示锁定模型家族/实现路线，不代表模型已转换、已下载、已验收或已开放推理。
 
 ## 1. 产品边界与硬约束
 
 - Android APK（含内置模型）不超过 500 MiB；安装后全部模型文件不超过 1.3 GiB；APK + 模型总占用不超过 1.8 GB。
 - 所有正式模型制品统一交付 FP16 ONNX。FP32/BF16 只作为转换和数值对照输入；不因设备档位自动改成 INT8/FP8/INT4。
 - Android 与 iOS 使用完全相同的模型文件、版本、opset、tensor contract 和 SHA-256；Execution Provider 可按平台选择，失败回退 CPU，但不得换模型文件。
-- 新增能力均为 Pro。即使功能不使用神经模型（例如 GPU 运动模糊），也必须由 Core 的 Pro 权益门禁拦截，不能只在 UI 隐藏按钮。
+- 新增且依赖模型权重的 AI 能力纳入 Pro；纯算法/Shader/传感器功能不额外收费，纳入 Free。Pro 门禁必须由 Core 实施，不能只在 UI 隐藏按钮。
 - 全软件必须持续联网并通过服务端账号/会员心跳校验。离线时软件整体不可用；本地推理不等于允许离线使用。
 - Git 只保存模型元数据、转换脚本、测试、许可证/NOTICE 和签名 manifest，不提交大型权重。
 - 任何模型未完成固定 revision、权重许可、FP16 ONNX、精确字节数、SHA-256、输入输出签名、数值/画质回归和 Android/iOS 设备验收前，均保持 unavailable / fail-closed。
@@ -20,9 +20,9 @@
 | 老照片修复 | 自动修复划痕、折痕、污点、褪色和画质损坏；人脸细节修复；可选黑白上色；最后复用现有图片超分 | Pro | Microsoft Bringing Old Photos Back to Life（BOPBTL）v1.0 的 Global Restoration + Face Enhancement；DDColor paper_tiny 负责黑白上色；复用现有 Real-ESRGAN x4plus，不重复下载超分模型 | DDColor 源 checkpoint 220 MB，FP16 权重粗估约 110 MB；BOPBTL global/face checkpoint 的准确字节数尚未从上游资产元数据核实，禁止填估算数 | 模型家族已选；移动端导出、依赖裁剪、许可和体积验收未完成 |
 | 图片 AI 去模糊 | 修复静态照片失焦/运动模糊；不与图片超分合并 | Pro | NAFNet GoPro width32 deblurring checkpoint；优先使用 OpenCV 发布的 MIT ONNX 参考导出，再按官方权重自行转换 FP16 | 上游公开 checkpoint 约 66 MB FP32，FP16 原始权重粗估约 33 MB；最终 ONNX 大小待实测 | 模型家族已选；训练域泛化、FP16 画质和手机内存待验收 |
 | AI 智能调色 | 自动分析照片并预测摄影师可理解的局部参数滤镜；输出可编辑参数/LUT，而非不可逆地重绘每个像素 | Pro | DeepLPF（Deep Local Parametric Filters）；预测 cubic/tone、graduated、elliptical 等局部参数滤镜 | 1.7M 参数；上游约 6.9 MB FP32，FP16 原始权重约 3.45 MB；ONNX 产物待实测 | 模型家族已选；代码/权重声明 MIT，但当前公开 checkpoint 的训练数据来自 Adobe FiveK，必须先完成训练数据商业权利复核；若不能确认可商用，则用商业授权数据重训同一 DeepLPF 架构。FP16 导出和视频时序一致性仍待验证 |
-| 运动模糊特效 | 用户主动添加运动拖影；支持线性、径向、变焦、旋转和方向/速度驱动模糊 | Pro | 不下载 AI 模型；GPU shader + 运动矢量/方向场 + 可调快门角度/采样 | 0 MB 模型新增 | GPU 特效管线任务；必须同时接预览与导出 |
+| 运动模糊特效 | 用户主动添加运动拖影；支持线性、径向、变焦、旋转和方向/速度驱动模糊 | **Free** | 不下载 AI 模型；GPU shader + 时间采样/方向控制 + 可调快门角度 | 0 MB 模型新增 | 免费基础效果；必须同时接预览与导出 |
 | 运动补偿 | 估计连续帧运动，供防抖、时序重建、补帧前处理等使用 | Pro | NeuFlow v2 官方 mixed checkpoint（9M 参数级 edge 模型，固定上游 commit `204b5e3744461d90303b9ff82caa7a1bb56a2ca2`，Apache-2.0）；与陀螺仪/加速度计数据融合。光流模型只负责图像运动估计，不代替传感器同步 | 官方 `neuflow_mixed.pth` 约 34.5 MB FP32；FP16 原始权重约 17.25 MB；ONNX 导出与手机算子/时延验收仍待完成 | 模型家族、Apache-2.0 上游许可和 revision 已选；ONNX 导出、算子和低端机延迟待验收 |
-| 果冻效应校正 | 修正 CMOS rolling-shutter 逐行读出导致的斜切、弯曲和摇摆 | Pro | 不新增独立神经模型；优先使用可靠且同步的相机陀螺仪/逐行读出时间做几何校正；缺少陀螺仪时复用 NeuFlow v2 估计逐行运动场 | 0 MB 独立模型；共享 NeuFlow v2 | 自研算法任务；不得复制 Gyroflow GPL-3.0 代码 |
+| 果冻效应校正（基础） | 使用相机陀螺仪/逐行读出时间修正 CMOS rolling-shutter 造成的斜切、弯曲和摇摆 | **Free** | 纯 IMU + readout-time 几何校正，不依赖神经模型；设备缺少可靠传感器数据时明确提示基础校正受限 | 0 MB 模型新增 | 免费基础版；不得复制 Gyroflow GPL-3.0 代码 |
 
 ### 2.1 老照片修复模型组合说明
 
@@ -42,7 +42,7 @@
 - 视频超分继续使用已选定的 NanoVSR-644k；不能把它和运动补偿、运动模糊混成一个功能。
 - RIFE 补帧继续独立负责生成中间帧；NeuFlow v2 运动估计可作为底层共享能力，但不能把“运动补偿”直接标记成 RIFE。
 - 运动模糊是主动添加的特效，不是去除模糊；它不需要 AI 权重。
-- 果冻效应是滚动快门校正，不是普通防抖或超分。优先 IMU + readout-time 几何模型，视觉光流仅作为没有可靠陀螺仪数据时的后备。
+- 果冻效应基础校正使用 IMU + readout-time 几何模型，纳入 Free；使用 NeuFlow 光流估计的增强校正作为 Pro 增强模式，不把它伪装成无模型功能。
 - AI 视频增强不新增一个笼统重复入口：现有视频超分、补帧、运动模糊、运动补偿、果冻校正各自有清晰职责。
 - AI 人像增强不独立增加一个重复模型；归入现有图片超分的人脸增强路径，以及老照片修复的人脸恢复阶段。
 
@@ -78,13 +78,17 @@
 - 老照片修复（BOPBTL + DDColor；共享 Real-ESRGAN）。
 - 图片 AI 去模糊（NAFNet GoPro width32）。
 - AI 智能调色（DeepLPF）。
-- 运动模糊特效（GPU shader，无模型）。
 - 运动补偿（NeuFlow v2）。
-- 果冻效应/滚动快门校正（IMU + NeuFlow 共享运动场，无独立模型）。
+- 运动补偿（NeuFlow v2）。
+- NeuFlow 光流增强型果冻效应校正（Pro；与基础 IMU 校正分开标识）。
+
+Free 新增：GPU 运动模糊特效；IMU/逐行读出时间驱动的基础果冻效应校正。
+
+Pro 新增：NeuFlow v2 运动补偿，以及基于 NeuFlow 光流的增强型果冻效应校正。
 
 后期若加入，背景生成与智能扩图作为一个 Pro 功能组。
 
-**权益原则：** 本文件中新增的功能没有任何一个纳入 Free。模型开源许可证与 NairoClip 的免费/Pro 商业权益是两回事；开源许可允许商业使用，不代表 NairoClip 必须免费提供。
+**权益原则：** 需要新增神经模型权重的功能纳入 Pro；纯 GPU/传统算法功能纳入 Free。模型开源许可证与 NairoClip 的免费/Pro 商业权益是两回事；开源许可允许商业使用，不代表 NairoClip 必须免费提供。
 
 ## 6. FP16 与模型验收标准
 
@@ -113,3 +117,50 @@
 - DeepLPF: https://github.com/sjmoran/deeplpf-image-enhancement （MIT；1.7M 参数；约 6.9 MB FP32）
 - NeuFlow v2: https://github.com/neufieldrobotics/NeuFlow_v2 （Apache-2.0；官方 mixed checkpoint 约 34.5 MB；上游 revision `204b5e3744461d90303b9ff82caa7a1bb56a2ca2`）
 - Gyroflow 只作滚动快门/陀螺仪算法研究参考：https://github.com/gyroflow/gyroflow （GPL-3.0，不复制其代码或链接其 GPL core）
+
+## 9. 2026-11-30 全模型体积预估（非生产 manifest）
+
+按目前所有已选模型与本规划新增模型的公开参数/权重尺寸，先做一次保守容量盘点。单位统一按十进制 MB 估算，最终以转换后的 FP16 ONNX 文件精确字节数为准。
+
+### 9.1 现有模型集合
+
+| 模型 | FP16 预算估算（MB） | 依据/不确定性 |
+|---|---:|---|
+| Whisper Small multilingual | 488 | 244M 参数 × 2 bytes；不含 tokenizer/图优化开销 |
+| GTCRN | 0.1 | 48.2K 参数量级，预留值 |
+| PP-OCRv6 Small detector + recognizer | 16 | 上游两模型约 32 MB FP32，按半精度估算；字典/配置另计少量 |
+| EdgeTAM encoder + memory encoder + decoder | 30.65 | Qualcomm 公布 FP32 合计 61.3 MB，按 FP16 折半 |
+| TAPNext++ 512 | 62 | 官方 checkpoint 约 124 MB，按 FP16 折半；转换结构可能改变实际大小 |
+| RF-DETR Nano | 61 | 官方检测模型约 30.5M 参数，按 FP16 原始权重估算 |
+| NanoVSR-644k | 1.5 | 源权重 3,001,663 bytes，FP16 参数权重估算 |
+| Practical-RIFE 4.26 | 22.7 | 当前文档记录的社区 ONNX 参考大小；精度/来源尚待核验，按完整文件计入 |
+| Real-ESRGAN x4plus | 32.19 | 已公开可复现 FP16 ONNX 样本；生产转换需独立验证 |
+| HAT-S x4 | 40.5 | 81.1 MB FP32 checkpoint 折半 |
+| Mini-BS-RoFormer V2.5 | 92.4 | 46.2M 参数 × 2 bytes |
+| Depth Anything 3 Small | 65.5 | 约 131 MB FP32 checkpoint 折半 |
+| **现有模型估算小计** | **912.54** | 含免费与 Pro；不含尚未批准的 Matting 模型 |
+
+### 9.2 本次新增模型集合
+
+| 新模型 | FP16 预算估算（MB） | 依据/不确定性 |
+|---|---:|---|
+| DDColor Tiny | 110 | 220 MB 源 checkpoint 折半 |
+| NAFNet GoPro width32 | 33 | 约 66 MB FP32 源 checkpoint 折半 |
+| DeepLPF | 3.45 | 1.7M 参数 × 2 bytes；须先解决训练数据商业权利，现有公开权重暂不直接打包 |
+| NeuFlow v2 | 17.25 | 约 34.5 MB FP32 mixed checkpoint 折半 |
+| **新增模型已知小计** | **163.70** | 不含 BOPBTL Global / Face 两组 checkpoint |
+
+### 9.3 当前可计算总量与预算判断
+
+- 现有模型估算：912.54 MB。
+- 本次新增且可估算模型：163.70 MB。
+- **目前已知模型合计：1,076.24 MB，约 1.05 GiB。**
+- 相对于 1.3 GiB（约 1,331 MB）模型总预算，理论余量约 **255 MB（约 0.25 GiB）**。
+- 因此：**目前可估算部分尚未超过模型预算，但不能宣布完整模型集合一定装得下。** BOPBTL 的 Global / Face checkpoint 压缩包和解压后模型尺寸尚未得到可信字节数；两组模型、必要人脸关键点模型、ONNX 图开销及 tokenizer/字典等都可能吃掉约 255 MB 余量。
+- BOPBTL 上游 README 只说明要分别下载 `global_checkpoints.zip` 与 `face_checkpoints.zip`，未在可核验页面提供资产字节数；在取得 release asset 的真实 Content-Length 和解压清单前，不得给它填估算数字。
+- 目前预算还没有计入任何获批的 Matting 模型；若后续选定抠像权重，必须重新做总量核算。
+- APK ≤500 MB 与下载模型 ≤1.3 GiB 是两个独立限制。内置 APK 的模型字节不能在计算“下载模型”时重复计数；计算安装后总占用时，也不能把已在 APK 内的同一模型再加一次。
+- 当前盘点属于权重参数级预算，不等于最终磁盘占用。ONNX external data、tokenizer、字典、模型元数据、运行时共享库、解压临时文件及版本更新双份空间均需另留空间。
+- 生产发布前必须实测所有最终 FP16 ONNX 的 `size_bytes`，汇总唯一 artifact hash；多功能复用同一权重只计一次，不能按功能重复累加。
+
+**容量结论：** 目前已知模型约 1.05 GiB，离 1.3 GiB 只剩约 0.25 GiB；BOPBTL 是当前容量风险最大的未知项。不能把“目前已知部分没超”误说成“全部模型肯定没超”。若 BOPBTL 两组 FP16 制品总计超过余量，必须换更轻的老照片修复路线或缩减模型集合，不能突破用户设定的容量上限。
