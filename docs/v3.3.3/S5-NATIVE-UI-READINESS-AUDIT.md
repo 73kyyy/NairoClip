@@ -1391,3 +1391,71 @@ The task DAG and approval gates are unchanged: S1-3 + S3-1 precede S5-0B; S1-8D 
 - 当前 5 个使用默认值的未传参数为 `onPausePlayback`、`previewFrameWidth`、`isPlaying`、`onTogglePlayback`、`onPlayFromStart`。其中 3 个播放相关回调未接入与当前“单帧预览、非连续 A/V 播放”的边界一致；后续只有在真实传输/音频链路完成后才可启用。
 - `NativeEditorResponsiveSpec` 当前只按可用高度分档；`NativeEditorLayoutSpec` 仍保存参考布局的 dp 基准。当前源码未在这两个 Spec 中表达窗口宽度类别、折叠态/铰链、横屏重排、字体缩放和系统安全区策略。因此“存在响应式高度表”不能作为手机/平板/折叠屏全场景自适应通过的证据。新 UI 需在保留参考图结构关系的前提下补齐这些窗口维度，并通过不同尺寸截图与交互验收。
 - 本次比对为源码文本级静态检查，不替代 Kotlin 编译器对 Compose 调用的验证；未运行测试或构建。
+
+
+### 2026-11-30 follow-up: L1/L2 tool-to-native-command coverage matrix
+
+本次将 `NativeEditorToolbarSpec.kt` 的 13 个一级分类/二级标签，与旧编辑器 `editor.js` 的 `runFunction()` 分派、当前 `NativeEditorScreen` 保留签名以及 `NativeEditorHost.kt` 的实际参数传递逐项对照。以下“有原生命令”仅表示 Host/Controller/Adapter 已有可调用的命令路径，不代表空屏已有可用控件，也不代表设备端已验收。
+
+状态定义：
+- **Native command**：已找到相应 Host 回调和引擎命令，重建 UI 可复用；仍需完成控件、状态回读、错误态与验收。
+- **Partial**：只有相邻能力或部分参数/子功能有原生接线，不能把整个二级工具标记为原生完成。
+- **Legacy**：旧编辑器分派仍承担功能，当前 Host 没有等价原生操作回调；必须保留回退或明确禁用，不得空实现。
+
+| 一级分类 | 二级功能 | 当前证据/覆盖判断 | 状态 |
+|---|---|---|---|
+| 剪辑 | 分割 | `onSplitClip → controller.splitClip → adapter.splitClipAndReadEditorState` | Native command |
+| 剪辑 | 变速 | `onClipSpeedChanged`、速度曲线预设/点集回调；Host 读取速度曲线状态 | Native command |
+| 剪辑 | 补帧 | 旧端 `interp` 进入补帧面板；没有对应插帧模型/Host 回调 | Legacy |
+| 剪辑 | 音量 | `clipAudio` 与 `onClipAudioChanged` | Native command |
+| 剪辑 | 删除 | `onDeleteClip → controller.removeClip` | Native command |
+| 剪辑 | 复制 | `onDuplicateClip → controller.duplicateClip` | Native command |
+| 剪辑 | 倒放 | `onReverseClip` | Native command |
+| 剪辑 | 定格 | `onFreezeClip` | Native command |
+| 剪辑 | 降噪 | `clipDenoiseStrength` 与 `onClipDenoiseChanged` | Native command |
+| 剪辑 | 不透明度 | `clipOpacity` 与 `onClipOpacityChanged` | Native command |
+| 剪辑 | 波纹删除 | `onRippleDeleteClip` | Native command |
+| 剪辑 | 启用/停用 | `onClipEnabledChanged` | Native command |
+| 剪辑 | 场景检测 | 旧端调用 `runSceneDetect()`；无等价原生 Host 回调 | Legacy |
+| 模板 | 模板库、一键套用 | 旧端共用模板选择面板；当前编辑器 Host 无模板应用回调 | Legacy |
+| 模板 | AI 剪辑 | 旧端跳转 AI 编辑页；属于其他页面/服务接线，不由本次剪辑屏空壳代替 | Legacy |
+| 音频 | 音乐、音效、提取音乐、人声分离、录音、淡化 | 当前编辑器 Host 无添加音频轨、录音、分离、淡化面板等完整原生回调；音频片段音量状态不等于这些能力 | Legacy |
+| 文字 | 新建文本 | `onCreateTextClip`、`onTextStyleChanged` | Native command |
+| 文字 | 识别字幕 | 自动字幕 State/Start/Cancel 已有 Host 接线，结果通过字幕事务写入；面板组件单独存在 | Native command |
+| 文字 | 识别歌词 | 旧端歌词面板；没有歌词识别原生回调 | Legacy |
+| 文字 | 镜头追踪 | 旧端追踪面板；当前 Host 无点选目标/跟踪生命周期回调 | Legacy |
+| 文字 | 字幕翻译 | 旧端翻译面板；当前 Host 无翻译任务回调 | Legacy |
+| 文字 | 文本转语音 | 旧端 TTS 面板；当前 Host 无 TTS 生成/音频资产回调 | Legacy |
+| 画中画 | 新增画中画 | 旧端 `addPipTrack()`；当前 Host 无新增轨道/新建 PIP 素材回调 | Legacy |
+| 画中画 | 画面 | 变换/锚点回调可处理选中片段变换，但没有 PIP 专属创建/布局语义 | Partial |
+| 画中画 | 混合模式 | 当前 Host 无混合模式状态与命令 | Legacy |
+| 画中画 | 蒙版 | `clipMask` 与 `onClipMaskChanged` 可编辑选中片段蒙版；需确认 PIP 目标语义 | Partial |
+| 特效 | 画面/人物/氛围/动感特效 | 通用 effect spec、添加/更新/启停/排序/删除命令存在；具体四个类别到 effect type 的产品映射仍需从引擎目录确认 | Partial |
+| 特效 | 转换 | 旧端该标签进入 `openTransformPanel()`；变换/锚点/关键帧原生回调存在 | Native command |
+| 特效 | 超燃预设 | 旧端 `surge` 面板；没有同名预设应用原生回调 | Legacy |
+| 转场 | 预设转场 | 已读取转场类型目录，`onAddTransition`/`onRemoveTransition` 接通 | Native command |
+| 转场 | 自定义关键帧 | 通用关键帧回调存在，但未证明其覆盖转场专属关键帧模型/曲线编辑 | Partial |
+| 滤镜 | 滤镜库 | `clipFilter` 与 `onClipFilterChanged` 支持选中片段滤镜 | Native command |
+| 滤镜 | LUT | LUT 状态、校验与设置回调存在 | Native command |
+| 滤镜 | 应用到全部 | 旧端调用 `applyFilterToAll()`；Host 只有单片段滤镜设置，没有批量应用回调 | Legacy |
+| 调节 | 参数调节 | 变换、锚点、关键帧、调色状态/回调已存在；需按具体参数面板分层呈现 | Native command |
+| 调节 | 重置全部 | 旧端 `resetClipAdjust()`；当前 Host 无重置全部/原子重置回调 | Legacy |
+| 比例 | 9:16、16:9、1:1、3:4、4:3、2.35:1、自定义 | 旧端通过 `setRatio()/askCustomRatio()`；当前 Screen/Host 没有画布比例状态或修改回调 | Legacy |
+| 背景 | 颜色 | `backgroundRgba` 与 `onSetBackgroundColor` 已接线 | Native command |
+| 背景 | 模糊、画布样式 | 当前只有背景颜色状态/命令，无模糊参数或样式目录回调 | Legacy |
+| 背景 | 填充 | 旧端先执行随机背景色策略，再复用颜色面板；原生背景色设置可承载最终颜色，但随机生成策略/状态尚未迁移 | Partial |
+| 蒙版 | 形状 | `clipMask` 与 `onClipMaskChanged` | Native command |
+| 蒙版 | 羽化 | 仅可按现有预设契约实现；禁止添加可编辑 Feather slider/input/numeric field | Partial |
+| 蒙版 | 色度键 | 当前通用 mask 状态不证明色度键完整模型/参数/预览路径已接通 | Partial |
+| 更多 | 参考仿剪、深度图 | 旧端进入 AI 面板；当前 Host 没有对应的分析/生成任务回调 | Legacy |
+
+### 工具栏重建必须遵守的映射规则
+
+1. `NativeEditorToolbarSpec` 目前只存分类 ID、标签、图标 ID 和二级标签，没有稳定的二级 action ID。不能在新 UI 中用显示文本作为业务命令标识；下一阶段需建立显式稳定 ID，并保留旧 `editor.js` action ID 的映射表。
+2. 新 UI 只能把上表 **Native command** 项呈现为原生可执行项；**Partial** 项必须按已证实的子能力拆分；**Legacy** 项保留明确回退或显示不可用原因。
+3. 每个参数面板必须绑定当前选中片段 ID/轨道 ID，监听 Host 权威状态；选中对象变化时取消旧异步结果，不能把上一片段的值闪现到新片段。
+4. 任何编辑提交都必须保留 Adapter 的校验、原子命令、错误回传和成功后状态回读；UI 本地滑块值不能冒充已保存值。
+5. 需要素材选择的命令应在无选中素材、选中类型不匹配、多选、锁定轨道、任务运行、模型不可用等条件下定义真实禁用/提示行为。
+6. 播放、导出、分享、预览展开、场景检测、比例、模板、音频生成/录制、批量应用、重置全部等未接通项，不得因按钮视觉完成而被标记为功能完成。
+
+本表基于当前分支源码静态对照；对特效目录类别、PIP 专属语义、色度键、转场专属关键帧及随机填充策略仍有待进一步核对。没有执行 Gradle 构建、单元测试或设备验证。
