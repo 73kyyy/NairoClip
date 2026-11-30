@@ -48,6 +48,8 @@ openssl dgst -sha256 -verify "$PUBLIC_KEY" -signature "$SIGNATURE" "$MANIFEST" >
 
 schema="$(jq -r '.schema_version // empty' "$MANIFEST")"
 [[ "$schema" == "2" ]] || die "不支持的模型清单 schema_version：$schema"
+manifest_rights_ok="$(jq -r '(.artifacts // []) | length > 0 and all(.[]; ((.license // "") | length > 0) and ((.license_url // "") | startswith("https://")) and (.commercial_use_approved == true) and (.weight_redistribution_approved == true) and (.training_data_rights.status == "approved") and (.training_data_rights.commercial_training_approved == true) and (.training_data_rights.derived_weights_distribution_approved == true) and ((.training_data_rights.datasets // []) | length > 0) and ((.training_data_rights.datasets // []) | all(.[]; ((.name // "") | length > 0) and ((.version // "") | length > 0) and ((.license // "") | length > 0) and ((.license_url // "") | startswith("https://")) and (.commercial_use == true) and (.derived_weights_allowed == true))) and ((.training_data_rights.evidence_urls // []) | length > 0) and ((.training_data_rights.evidence_urls // []) | all(.[]; type == "string" and startswith("https://"))))' "$MANIFEST")"
+[[ "$manifest_rights_ok" == "true" ]] || die "签名清单含有未通过商业使用/训练数据/权重再分发审核的模型；禁止开始任何下载。"
 max_models_bytes="$(jq -r '.max_models_bytes // 0' "$MANIFEST")"
 max_allowed_models_bytes=$((13 * 1024 * 1024 * 1024 / 10))
 if [[ "$DELIVERY" == "apk" ]]; then delivery_limit=524288000; else delivery_limit="$max_models_bytes"; fi
