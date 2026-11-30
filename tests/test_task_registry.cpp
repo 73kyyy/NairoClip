@@ -14,11 +14,11 @@ using namespace nairoclip::core::contract;
 
 namespace {
 
-NcEditor* createAuthorizedEditorForTest() {
+NcEditor* createAuthorizedEditorForTest(int32_t tier = 0) {
     NcEditor* editor = nc_editor_create();
     if (editor == nullptr) return nullptr;
     const auto now = static_cast<std::int64_t>(std::time(nullptr));
-    if (nc_heartbeat_handle(editor, now, 0, 0, 0, 1, 3, 1, 0,
+    if (nc_heartbeat_handle(editor, now, tier, tier == 1 ? 1 : 0, 0, 1, 3, 1, 0,
                             "Task registry test heartbeat", nullptr, nullptr) != NC_OK) {
         nc_editor_destroy(editor);
         return nullptr;
@@ -383,7 +383,8 @@ NC_TEST(TaskCapi, AiBeginExFailsClosedUntilRuntimeReady) {
 }
 
 NC_TEST(TaskCapi, AiBeginFailsClosedWithoutCreatingFailureState) {
-    NcEditor* ed = createAuthorizedEditorForTest();
+    // SuperResolution 属于 Pro；先用服务端心跳授予 Pro，再验证运行时未就绪时 fail-closed。
+    NcEditor* ed = createAuthorizedEditorForTest(1);
     NC_CHECK(ed != nullptr);
     if (ed == nullptr) return;
     char* outErr = nullptr;
