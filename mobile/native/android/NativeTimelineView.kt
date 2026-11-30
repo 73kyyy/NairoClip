@@ -897,7 +897,7 @@ class NativeTimelineView(context: Context) : View(context) {
                         onClipSelected?.invoke(pendingClip.trackIndex, pendingClip.clipId)
                         activeClipGesture = pendingClip
                         pendingClipGesture = null
-                        updateActiveClipGesture(event.x)
+                        updateActiveClipGesture(event.x, event.y)
                         moved = true
                         invalidate()
                     } else if (draggingPlayhead) {
@@ -965,7 +965,7 @@ class NativeTimelineView(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_UP -> {
-                activeClipGesture?.let { updateActiveClipGesture(event.x) }
+                activeClipGesture?.let { updateActiveClipGesture(event.x, event.y) }
                 val completedClipGesture = activeClipGesture
                 if (completedClipGesture != null && !gestureHadMultiplePointers) {
                     when (completedClipGesture.mode) {
