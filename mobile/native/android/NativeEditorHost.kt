@@ -212,8 +212,11 @@ fun NativeEditorHost(
     var clipPanelLoading by remember { mutableStateOf(false) }
     var clipPanelReadErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var clipEffectSpecs by remember { mutableStateOf<Map<Int, NativeEditorCommandAdapter.EffectSpec>>(emptyMap()) }
+    var clipEffectSpecReadErrors by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
     var clipTransitions by remember { mutableStateOf<List<NativeEditorCommandAdapter.TransitionState>>(emptyList()) }
+    var clipTransitionReadError by remember { mutableStateOf<String?>(null) }
     var transitionTypes by remember { mutableStateOf<List<Pair<Int, String>>>(emptyList()) }
+    var transitionTypesReadError by remember { mutableStateOf<String?>(null) }
     var subtitleCues by remember { mutableStateOf<List<NativeEditorCommandAdapter.SubtitleCueState>>(emptyList()) }
     var keyframeRevision by remember { mutableStateOf(0) }
 
@@ -287,6 +290,7 @@ fun NativeEditorHost(
         currentCoroutineContext().ensureActive()
         val count = countResult.value
         if (countResult.ok && count != null) {
+            transitionTypesReadError = null
             val types = mutableListOf<Pair<Int, String>>()
             for (type in 0 until count) {
                 val result = withContext(Dispatchers.IO) {
@@ -297,15 +301,22 @@ fun NativeEditorHost(
                 if (result.ok && !name.isNullOrBlank()) types += type to name
             }
             transitionTypes = types
+            if (types.size != count) transitionTypesReadError = "部分转场类型读取失败或返回空名称"
+        } else {
+            transitionTypes = emptyList()
+            transitionTypesReadError = countResult.error ?: "读取转场类型目录失败"
         }
         val baseSpecs = linkedMapOf<Int, NativeEditorCommandAdapter.EffectSpec>()
+        val baseSpecErrors = linkedMapOf<Int, String>()
         for (effectType in 0..13) {
             val result = withContext(Dispatchers.IO) { adapter.readEffectSpec(effectType) }
             currentCoroutineContext().ensureActive()
             val spec = result.value
             if (result.ok && spec != null) baseSpecs[effectType] = spec
+            else baseSpecErrors[effectType] = result.error ?: "读取特效规格失败"
         }
         clipEffectSpecs = clipEffectSpecs + baseSpecs
+        clipEffectSpecReadErrors = clipEffectSpecReadErrors + baseSpecErrors
     }
 
     LaunchedEffect(state.timeline, state.history, keyframeRevision) {
@@ -319,6 +330,7 @@ fun NativeEditorHost(
         if (target == null) {
             clipPanelLoading = false
             clipPanelReadErrors = emptyMap()
+            clipTransitionReadError = null
             transform = NativeTransform()
             anchor = NativeTransformRange.ANCHOR_CENTER
             keyframes = emptyMap()
@@ -331,6 +343,7 @@ fun NativeEditorHost(
             clipColorGrade = null
             clipMask = null
             clipTransitions = emptyList()
+            clipTransitionReadError = null
         } else {
             clipPanelLoading = true
             clipPanelReadErrors = emptyMap()
@@ -354,19 +367,32 @@ fun NativeEditorHost(
                 .orEmpty()
             if (missingEffectTypes.isNotEmpty()) {
                 val loadedEffectSpecs = clipEffectSpecs.toMutableMap()
+                val loadedEffectErrors = clipEffectSpecReadErrors.toMutableMap()
                 missingEffectTypes.forEach { effectType ->
                     val specResult = withContext(Dispatchers.IO) { adapter.readEffectSpec(effectType) }
                     currentCoroutineContext().ensureActive()
                     val spec = specResult.value
-                    if (specResult.ok && spec != null) loadedEffectSpecs[effectType] = spec
+                    if (specResult.ok && spec != null) {
+                        loadedEffectSpecs[effectType] = spec
+                        loadedEffectErrors.remove(effectType)
+                    } else {
+                        loadedEffectErrors[effectType] = specResult.error ?: "读取特效规格失败"
+                    }
                 }
                 clipEffectSpecs = clipEffectSpecs + loadedEffectSpecs
+                clipEffectSpecReadErrors = loadedEffectErrors
             }
             val transitionsResult = withContext(Dispatchers.IO) {
                 adapter.readTransitions(target.trackIndex)
             }
             currentCoroutineContext().ensureActive()
-            clipTransitions = if (transitionsResult.ok) transitionsResult.value.orEmpty() else emptyList()
+            if (transitionsResult.ok && transitionsResult.value != null) {
+                clipTransitions = transitionsResult.value.orEmpty()
+                clipTransitionReadError = null
+            } else {
+                clipTransitions = emptyList()
+                clipTransitionReadError = transitionsResult.error ?: "读取片段转场失败"
+            }
             val clipSnapshot = withContext(Dispatchers.IO) {
                 adapter.readClipEditorPanelSnapshot(target)
             }
@@ -487,8 +513,11 @@ fun NativeEditorHost(
         clipPanelLoading = clipPanelLoading,
         clipPanelReadErrors = clipPanelReadErrors,
         clipEffectSpecs = clipEffectSpecs,
+        clipEffectSpecReadErrors = clipEffectSpecReadErrors,
         clipTransitions = clipTransitions,
+        clipTransitionReadError = clipTransitionReadError,
         transitionTypes = transitionTypes,
+        transitionTypesReadError = transitionTypesReadError,
         subtitleCues = subtitleCues,
         onTransformChanged = { track, clipId, value ->
             transform = value
