@@ -203,6 +203,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
             (lambda artifact: artifact["training_data_rights"]["datasets"][0].update(commercial_use=False), "not cleared for commercial use"),
             (lambda artifact: artifact["training_data_rights"]["datasets"][0].update(derived_weights_allowed=False), "does not clear derived-weight distribution"),
             (lambda artifact: artifact["training_data_rights"]["datasets"][0].update(attribution_text=""), "has no attribution/copyright notice"),
+            (lambda artifact: artifact["training_data_rights"]["datasets"][0].update(source_url="http://example.com/data"), "has no HTTPS source URL"),
             (lambda artifact: artifact["training_data_rights"].update(evidence_urls=[]), "evidence URLs are missing"),
         ]
         for mutate, expected in mutations:
