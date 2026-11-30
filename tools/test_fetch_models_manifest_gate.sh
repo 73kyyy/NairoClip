@@ -17,8 +17,8 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$TMP/private.
 openssl pkey -in "$TMP/private.pem" -pubout -out "$TMP/public.pem" >/dev/null 2>&1
 
 make_manifest() {
-  local commercial="$1" derived="$2"
-  jq -n --argjson commercial "$commercial" --argjson derived "$derived" '{
+  local commercial="$1" derived="$2" third_party="$3"
+  jq -n --argjson commercial "$commercial" --argjson derived "$derived" --argjson third_party "$third_party" '{
     schema_version: 2,
     manifest_version: "rights-gate-test",
     max_models_bytes: 1024,
@@ -46,7 +46,7 @@ make_manifest() {
         status: "approved",
         commercial_training_approved: true,
         derived_weights_distribution_approved: true,
-        third_party_assets_reviewed: true,
+        third_party_assets_reviewed: $third_party,
         datasets: [{
           name: "Fixture dataset",
           version: "1.0",
@@ -66,7 +66,7 @@ make_manifest() {
 
 assert_blocked_before_download() {
   local commercial="$1" derived="$2"
-  make_manifest "$commercial" "$derived"
+  make_manifest "$commercial" "$derived" "$third_party"
   rm -f "$TMP/curl-called"
   if PATH="$TMP/bin:$PATH" CURL_MARKER="$TMP/curl-called" \
     NC_MODEL_DELIVERY=download \
@@ -88,8 +88,9 @@ assert_blocked_before_download() {
 }
 
 # Case 1: model weights have no explicit commercial-use approval.
-assert_blocked_before_download false true
+assert_blocked_before_download false true true
 # Case 2: the model is approved, but its training dataset does not clear derivative-weight distribution.
-assert_blocked_before_download true false
+assert_blocked_before_download true false true
+assert_blocked_before_download true true false
 
 echo "Signed-manifest commercial rights preflight: OK (no download attempted)"
