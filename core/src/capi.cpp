@@ -6732,12 +6732,14 @@ int32_t nc_ai_task_begin(NcEditor* editor, int32_t feature, uint64_t target_id,
         if (out_error != nullptr) *out_error = dupString(reason);
         return failNc(NC_ERROR_LOCKED, reason);
     }
-    std::string failure;
-    if (!editor->aiTask.begin(featureType, target_id, &failure)) {
-        if (out_error != nullptr) *out_error = dupString(failure);
-        return NC_ERROR_UNSUPPORTED;  // 已有任务运行中
-    }
-    return NC_OK;
+    // No feature-to-model resolver, verified artifact set, execution provider and
+    // real inference session are wired into Core yet. The C ABI is reachable from
+    // the WebView bridge, so it must fail closed rather than start a bookkeeping
+    // task that the UI could mistake for real inference.
+    const std::string reason =
+        "AI 推理运行时尚未就绪：模型解析器、已验收模型制品、执行提供程序或真实推理 Session 尚未接通";
+    if (out_error != nullptr) *out_error = dupString(reason);
+    return failNc(NC_ERROR_UNSUPPORTED, reason);
 }
 
 int32_t nc_ai_task_progress(NcEditor* editor, double progress, const char* stage_note) {
