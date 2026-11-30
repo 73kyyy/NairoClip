@@ -202,7 +202,7 @@ data class NativeTimelineSnapshot(
 
                     tracks += NativeTimelineTrack(
                         id = trackId,
-                        trackType = sourceTrack.longField("type")?.takeIf { it in 0L..4L }?.toInt() ?: return null,
+                        trackType = sourceTrack.longField("type")?.takeIf { it in 0L..4L }?.toInt() ?: -1,
                         name = sourceTrack.optString("name", "轨道 $trackId")
                             .ifBlank { "轨道 $trackId" },
                         clips = clips,
