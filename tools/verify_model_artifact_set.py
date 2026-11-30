@@ -209,7 +209,8 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
         "download_payload_bytes": download_payload_bytes,
         "apk_payload_bytes": apk_payload_bytes,
         "verified_total_bytes": verified_bytes,
-        "max_models_bytes": budget,\n        "all_manifest_payload_bytes": all_manifest_payload_bytes,
+        "max_models_bytes": budget,
+        "all_manifest_payload_bytes": all_manifest_payload_bytes,
         "blockers": blockers,
     }
 
