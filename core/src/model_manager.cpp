@@ -130,7 +130,7 @@ std::vector<ModelInfo> makeCatalog() {
                ModelCapability::VideoSuperResolution, false);
     addPending("practical_rife_426_fp16", "Practical-RIFE 4.26", "BLOCKED: Practical-RIFE 4.26 training-data/third-party asset provenance not cleared; retain frame interpolation and replace checkpoint after rights clearance",
                ModelCapability::FrameInterpolation, true);
-    addPending("whisper_small_multilingual_fp16", "Whisper Small Multilingual ASR", "BLOCKED: Whisper Small weights remain conditional until exact training-corpus provenance, commercial use and derived-weight redistribution are cleared; preserve Chinese/English ASR only, no translation or forced alignment",
+    addPending("x_asr_zh_en_zipformer2", "X-ASR-zh-en Zipformer2", "BLOCKED: upstream issue #11 confirms approximately 1M hours of in-house speech data without a source/rightsholder commercial-rights ledger; GitHub/HF benchmark values also conflict and the technical report is unpublished; require written commercial training and derived-weight redistribution clearance, otherwise retrain on pinned cleared data; Chinese/English ASR only, no translation or forced alignment",
                ModelCapability::SpeechToText, false);
     addPending("mini_bs_roformer_v2_5_fp16", "Mini-BS-RoFormer V2.5", "BLOCKED: Mini-BS-RoFormer V2.5 MUSDB18-HQ training rights do not establish commercial derived-weight redistribution; replace with clean licensed-stem training",
                ModelCapability::StemSeparation, true);
