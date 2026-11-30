@@ -216,6 +216,23 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         self.assertFalse(report["complete"])
         self.assertTrue(any("no HTTPS license URL" in item for item in report["blockers"]))
 
+    def test_delivery_filter_does_not_hide_unapproved_other_partition(self):
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        blocked_apk = {
+            **self.license_metadata(),
+            "model_id": "tiny",
+            "path": "encoder.bin",
+            "size_bytes": len(b"bundled-model"),
+            "sha256": hashlib.sha256(b"bundled-model").hexdigest(),
+            "delivery": "apk",
+        }
+        blocked_apk["training_data_rights"]["datasets"][0]["commercial_use"] = False
+        data["artifacts"].append(blocked_apk)
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        report = verify(self.manifest, self.root, delivery="download")
+        self.assertFalse(report["complete"])
+        self.assertTrue(any("not cleared for commercial use" in item for item in report["blockers"]))
+
     def test_symlink_root_is_rejected(self):
         link = self.base / "models-link"
         link.symlink_to(self.root, target_is_directory=True)
