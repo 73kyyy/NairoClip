@@ -6,11 +6,24 @@
 #include "nairoclip/core/capi.h"
 #include "nairoclip/core/json.h"
 
+#include <ctime>
 #include <string>
 
 using namespace nairoclip::core;
 
 namespace {
+
+NcEditor* createAuthorizedEditorForTest() {
+    NcEditor* editor = nc_editor_create();
+    if (editor == nullptr) return nullptr;
+    const auto now = static_cast<std::int64_t>(std::time(nullptr));
+    if (nc_heartbeat_handle(editor, now, 0, 0, 0, 1, 3, 1, 0,
+                            "C API contract test heartbeat", nullptr, nullptr) != NC_OK) {
+        nc_editor_destroy(editor);
+        return nullptr;
+    }
+    return editor;
+}
 
 /// 调用 nc_apply_command 并把结果 JSON 解析出来（调用方负责释放原始字符串）。
 bool callApply(NcEditor* ed, const std::string& request, JsonValue* out) {
@@ -33,7 +46,7 @@ NC_TEST(CapiContract, NullArgsReturnNull) {
 }
 
 NC_TEST(CapiContract, MalformedJsonReturnsStructuredError) {
-    NcEditor* ed = nc_editor_create();
+    NcEditor* ed = createAuthorizedEditorForTest();
     NC_CHECK(ed != nullptr);
     JsonValue j;
     NC_CHECK(callApply(ed, "{ not json", &j));
@@ -44,7 +57,7 @@ NC_TEST(CapiContract, MalformedJsonReturnsStructuredError) {
 }
 
 NC_TEST(CapiContract, MissingEnvelopeFieldsRejected) {
-    NcEditor* ed = nc_editor_create();
+    NcEditor* ed = createAuthorizedEditorForTest();
     NC_CHECK(ed != nullptr);
     JsonValue j;
     NC_CHECK(callApply(ed, "{\"schemaVersion\":1}", &j));
@@ -56,7 +69,7 @@ NC_TEST(CapiContract, MissingEnvelopeFieldsRejected) {
 }
 
 NC_TEST(CapiContract, InvalidCommandTypeRejected) {
-    NcEditor* ed = nc_editor_create();
+    NcEditor* ed = createAuthorizedEditorForTest();
     NC_CHECK(ed != nullptr);
     const std::string req =
         "{\"schemaVersion\":1,\"commandId\":\"c1\",\"projectId\":1,"
@@ -71,7 +84,7 @@ NC_TEST(CapiContract, InvalidCommandTypeRejected) {
 }
 
 NC_TEST(CapiContract, UnsupportedTypeRejected) {
-    NcEditor* ed = nc_editor_create();
+    NcEditor* ed = createAuthorizedEditorForTest();
     NC_CHECK(ed != nullptr);
     const std::string req =
         "{\"schemaVersion\":1,\"commandId\":\"c2\",\"projectId\":1,"
@@ -86,7 +99,7 @@ NC_TEST(CapiContract, UnsupportedTypeRejected) {
 }
 
 NC_TEST(CapiContract, NonexistentIdsRejectedNotCrash) {
-    NcEditor* ed = nc_editor_create();
+    NcEditor* ed = createAuthorizedEditorForTest();
     NC_CHECK(ed != nullptr);
     const std::string req =
         "{\"schemaVersion\":1,\"commandId\":\"c3\",\"projectId\":1,"
@@ -102,7 +115,7 @@ NC_TEST(CapiContract, NonexistentIdsRejectedNotCrash) {
 }
 
 NC_TEST(CapiContract, RevisionStartsAtZero) {
-    NcEditor* ed = nc_editor_create();
+    NcEditor* ed = createAuthorizedEditorForTest();
     NC_CHECK(ed != nullptr);
     NC_CHECK_EQ(nc_contract_revision(ed), std::uint64_t(0));
     NC_CHECK_EQ(nc_contract_revision(nullptr), std::uint64_t(0));
@@ -110,7 +123,7 @@ NC_TEST(CapiContract, RevisionStartsAtZero) {
 }
 
 NC_TEST(CapiContract, UnknownOriginRejected) {
-    NcEditor* ed = nc_editor_create();
+    NcEditor* ed = createAuthorizedEditorForTest();
     NC_CHECK(ed != nullptr);
     const std::string req =
         "{\"schemaVersion\":1,\"commandId\":\"c4\",\"projectId\":1,"
