@@ -297,3 +297,8 @@ See `docs/AI_MODEL_SOURCE_ARTIFACT_LOCK_2026-11-30.md`, section "Seventeenth sou
 - The surfaced Chinese (China) Common Voice Spontaneous 5.0 package is only 121.91 KB, not a meaningful Mainland Mandarin training corpus by itself. WenetSpeech is explicitly non-commercial and retains underlying audio copyright with original source owners; MAGICDATA 755h is non-commercial/academic-only; MAGICDATA-RAMC is CC-BY-NC-ND. Exclude these from commercial training absent separate rights.
 - LibriSpeech (CC-BY-4.0, ~960h) is a potential attributed English supplement, but narrated audiobook domain is not enough to represent spontaneous editor/user speech.
 - No clean-room recipe is approved yet. Dataset release pinning, per-file/source rights, training permissions, derived-weight distribution, corpus balance, and final NairoClip quality validation remain required. See source lock document for primary links.
+
+
+### ASR placeholder catalog correction (2026-11-30)
+- Replaced the blocked `whisper_small_multilingual_fp16` placeholder in the built-in catalog with `x_asr_zh_en_zipformer2`. This is a pending/blocked candidate label only, not an approved checkpoint. The catalog description records the unresolved ~1M-hour in-house corpus rights, unpublished technical report and inconsistent upstream benchmark tables.
+- Updated the model-manager regression test to require the X-ASR entry and keep it invalid with sizeBytes=0 until a signed, fully verified manifest exists. No ASR runtime implementation, model download, artifact hash or inference capability was added.
