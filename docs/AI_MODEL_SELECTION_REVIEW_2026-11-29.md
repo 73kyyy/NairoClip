@@ -141,3 +141,15 @@ Pro entitlement is a separate policy. AI feature IDs 1, 2, 3, 4, and 8 require a
 
 The accepted integer range is now 0–16. Appending these IDs does not imply that every UI entry point, inference adapter, model artifact, or production entitlement integration is complete. IDs 11–15 are now represented in the common task enum; ID 16 remains deliberately mapped to a placeholder catalog entry and must remain unavailable until a real temporal video-SR model is selected and validated.
 
+## 2026-11-30 Pro policy and future capability addendum
+
+This addendum supersedes earlier free/Pro statements in this review where they conflict.
+
+- TAPNext++ 512 point tracking (feature ID 14; `tapnextpp_512_fp16`) is now **Pro**, not Free. Core `aiFeatureRequiresPro`, the model catalog `requiresPro`, C API access checks and regression tests are aligned.
+- The Free model set is now six model entries: Whisper Small multilingual ASR, GTCRN, PP-OCRv6 Small, EdgeTAM, RF-DETR Nano and NanoVSR-644k.
+- Existing Pro model entries include RIFE 4.26, Real-ESRGAN x4plus, HAT-S x4, Mini-BS-RoFormer V2.5, Depth Anything 3 Small and TAPNext++ 512. Smart matting remains Pro but unavailable until a commercially redistributable alpha-matting model is approved.
+- The future Pro feature/model roadmap is maintained in `docs/AI_FUTURE_CAPABILITIES_PLAN_2026-11-30.md`. It selects BOPBTL + DDColor (reusing Real-ESRGAN) for old-photo restoration, NAFNet GoPro width32 for image deblur, DeepLPF for smart color grading, NeuFlow v2 for optical-flow motion compensation, GPU shaders (no model) for user-applied motion blur, and IMU/rolling-shutter geometry with NeuFlow fallback for jelly/rolling-shutter correction.
+- Background generation and intelligent expansion are deliberately grouped as one later Pro capability; no model is selected in this phase.
+- None of the newly planned capabilities is Free. The model choices remain unavailable until exact revision, weight license, FP16 ONNX bytes/hash, numerical/visual parity and Android/iOS device tests pass.
+- All new model artifacts must fit inside the existing 1.3 GiB post-install model budget; APK <=500 MiB and combined app+models <=1.8 GB. No estimated byte count may be written as an exact manifest size.
+
