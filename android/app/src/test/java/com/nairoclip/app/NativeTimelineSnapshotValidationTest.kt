@@ -223,6 +223,13 @@ class NativeTimelineSnapshotValidationTest {
     }
 
     @Test
+    fun legacySnapshotWithoutTrackTypeRemainsReadableAsUnknown() {
+        val snapshot = NativeTimelineSnapshot.tryFromEngineState(stateWithClipMetadata(""))
+        assertNotNull(snapshot)
+        assertEquals(-1, snapshot!!.tracks.single().trackType)
+    }
+
+    @Test
     fun rejectsOutOfRangeTrackLockFlag() {
         val snapshot = NativeTimelineSnapshot.tryFromEngineState(
             stateWithClipMetadata("").replace("\"locked\":0", "\"locked\":2")
