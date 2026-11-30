@@ -233,3 +233,17 @@ internal fun hasUniqueNativeTimelineIdentities(tracks: List<NativeTimelineTrack>
         }
     }
 }
+
+/**
+ * A selected clip may keep its editor context only while it remains editable
+ * in the current engine snapshot. Hidden/locked tracks and disabled clips must
+ * not leave stale transform/keyframe controls attached to an invalid target.
+ */
+internal fun hasEditableNativeTimelineClip(
+    tracks: List<NativeTimelineTrack>,
+    trackId: Long,
+    clipId: Long
+): Boolean = tracks.any { track ->
+    track.id == trackId && track.visible && !track.locked &&
+        track.clips.any { clip -> clip.id == clipId && clip.enabled }
+}
