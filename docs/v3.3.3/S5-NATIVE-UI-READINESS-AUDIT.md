@@ -1621,3 +1621,13 @@ The previously identified silent partial-read gap has been addressed in the isol
 - The earlier audit note that JNI had no chroma read path is superseded by this implementation follow-up. The remaining chroma limitations are quality-tier persistence/reporting and explicit paywall state in the rebuilt UI. `NativeEditorScreen` remains an empty presentation shell.
 - Changed files in this follow-up: `NativeEditorHostController.kt`, `NativeEditorHost.kt`, `NativeEditorCommandAdapter.kt`, `NativeEditorScreen.kt`, `nc_jni.cpp`, and this audit document. No C ABI signature/ABI version, timeline drawing/layout/gesture, formal Activity entry, WebView fallback, other UI page, AI model, PR #32, main branch, activity-development branch, or separate timeline-window task was changed.
 - No Gradle/CMake build, Kotlin/C++ test, Compose render, screenshot comparison or real-device verification was run.
+
+
+#### 2026-11-30 follow-up: explicit Pro access and text/subtitle command outcomes
+
+- Added the JNI `nc_matting_access` query and Adapter `ChromaKeyAccessState`. The Host loads both Basic and HighPrecision access outcomes for the selected clip and forwards them to the Screen contract, including the authoritative reason and paywall flag. Enabled writes remain independently Pro-gated by `nc_set_clip_chroma_key`; JNI now returns the C ABI entitlement reason rather than only a generic numeric error when access is denied.
+- Chroma-key readback now marks `parametersPersisted=false` when the C ABI reports the key disabled and returns display defaults. This prevents the future UI from treating those fallback defaults as values actually stored on the clip.
+- Text creation/style and subtitle creation/removal callbacks now await the exact Controller operation result and forward command errors through dedicated Screen contract fields. Subtitle list read errors remain separate from subtitle mutation errors and from a successfully empty subtitle list.
+- These are state and command contracts only. The Screen remains intentionally empty; no visible paywall, text editor, subtitle panel, or chroma controls are claimed as complete.
+- Changed files: `nc_jni.cpp`, `NativeEditorCommandAdapter.kt`, `NativeEditorHost.kt`, `NativeEditorScreen.kt`, and this audit document. No C ABI signature/ABI version, timeline drawing/layout/gesture, formal Activity entry, WebView fallback, other UI page, AI model, PR #32, main branch, activity-development branch, or separate timeline-window task was changed.
+- No Gradle/CMake build, Kotlin/C++ test, Compose render, screenshot comparison, or real-device verification was run.
