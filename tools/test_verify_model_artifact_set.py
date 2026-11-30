@@ -123,8 +123,17 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify(self.manifest, link)
 
+    def test_nested_symlink_is_rejected(self):
+        outside = self.base / "outside"
+        outside.mkdir()
+        (outside / "payload.bin").write_bytes(b"outside")
+        (self.root / "whisper" / "escape").symlink_to(outside, target_is_directory=True)
+        report = verify(self.manifest, self.root)
+        self.assertFalse(report["complete"])
+        self.assertTrue(any("symlink is not allowed" in item for item in report["blockers"]))
+
     def test_noncanonical_paths_are_rejected(self):
-        for unsafe in ("folder//model.onnx", "folder/./model.onnx", "C:/model.onnx"):
+        for unsafe in ("folder//model.onnx", "folder/./model.onnx", "C:/model.onnx", "folder\\model.onnx", "./model.onnx"):
             with self.subTest(path=unsafe):
                 data = json.loads(self.manifest.read_text(encoding="utf-8"))
                 data["artifacts"][0]["path"] = unsafe
