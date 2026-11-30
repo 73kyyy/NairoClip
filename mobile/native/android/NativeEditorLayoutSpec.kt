@@ -34,8 +34,8 @@ internal object NativeEditorLayoutSpec {
 
     const val TIMELINE_HEIGHT_DP = 282
     const val RULER_HEIGHT_DP = 27
-    const val RULER_TICK_HEIGHT_DP = 3
-    const val RULER_MAJOR_TICK_HEIGHT_DP = 4
+    const val RULER_TICK_HEIGHT_DP = 2
+    const val RULER_MAJOR_TICK_HEIGHT_DP = 3
     // The controls float over the clip lane: three independent 40dp touch cells.
     // This must not alter the timeline time origin or reserve a blank label gutter.
     const val TRACK_CONTROL_BUTTON_WIDTH_DP = 40
