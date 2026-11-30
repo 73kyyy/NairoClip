@@ -202,8 +202,8 @@ class ModelRuntimeFacade(
     fun aiTaskBegin(feature: Int, targetId: Long = 0L): ModelOperationResult =
         ModelOperationResult(
             ok = false,
-            code = -1,
-            message = "AI 推理运行时尚未就绪：当前没有已验收的模型解析器、执行适配器和推理 Session",
+            code = 6, // NC_ERROR_UNSUPPORTED
+            message = "AI 功能 $feature（目标 $targetId）的推理运行时尚未就绪：模型解析器、执行适配器或推理 Session 尚未验收",
             result = JSONObject()
         )
 
