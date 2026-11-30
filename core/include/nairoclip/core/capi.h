@@ -804,8 +804,8 @@ uint64_t nc_detach_audio(NcEditor* editor, int32_t video_track_index, uint64_t v
 //   ① 应用级 AppAccessGate 必须先确认网络在线且服务端授权会话有效；
 //      此门禁覆盖全部软件功能，不能由 nc_ai_feature_access 代替；
 //   ② 点击 AI 功能图标 → nc_ai_feature_access 只检查该 AI 功能自身的登录/网络分类；
-//   ② 展开面板 → nc_ai_task_begin 开始 → 平台层执行推理并周期调用
-//      nc_ai_task_progress 回填进度（UI 显示进度条 + 置灰其他参数）；
+//   ② 展开面板 → 先完成模型制品/哈希/执行提供程序/真实 Session readiness 检查；未就绪时禁止调用任务开始并显示不可用原因；
+//      只有真实执行器开始推理后，才允许 nc_ai_task_begin 并周期调用 nc_ai_task_progress 回填实测进度；
 //   ③ 完成 → nc_ai_task_succeed（结果载荷 JSON）；失败 → nc_ai_task_fail
 //      （原因非空；UI 弹「✕ 处理失败」+ 重试/取消）；
 //   ④ 关闭提示 → nc_ai_task_reset。
