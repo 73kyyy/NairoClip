@@ -128,21 +128,23 @@
 
 ### 9.1 现有模型集合
 
+> 本表是研发阶段的粗略预算草表，不是制品测量结果。TAPNext++ 512 与 DA3-SMALL 的旧体积数值已撤销，改为 TBD；任何 TBD、估算值、源权重值都不能填入生产 manifest。只有全部最终 FP16 ONNX、tokenizer/dictionary/config、external-data shard 等真实文件落盘并逐项计算 SHA-256 后，才可给出准确总字节数。
+
 | 模型 | FP16 预算估算（MB） | 依据/不确定性 |
 |---|---:|---|
 | Whisper Small multilingual | 488 | 244M 参数 × 2 bytes；不含 tokenizer/图优化开销 |
 | GTCRN | 0.1 | 48.2K 参数量级，预留值 |
 | PP-OCRv6 Small detector + recognizer | 16 | 上游两模型约 32 MB FP32，按半精度估算；字典/配置另计少量 |
 | EdgeTAM encoder + memory encoder + decoder | 30.65 | Qualcomm 公布 FP32 合计 61.3 MB，按 FP16 折半 |
-| TAPNext++ 512 | 62 | 官方 checkpoint 约 124 MB，按 FP16 折半；转换结构可能改变实际大小 |
+| TAPNext++ 512 | TBD — 不计入精确小计 | 官方 checkpoint 的 512×512 文件字节数与 SHA-256 尚未从权威源核实；PointOdyssey/Kubric-1024 训练数据权利未清除，禁止进入生产包 |
 | RF-DETR Nano | 61 | 官方检测模型约 30.5M 参数，按 FP16 原始权重估算 |
 | NanoVSR-644k | 1.5 | 源权重 3,001,663 bytes，FP16 参数权重估算 |
 | Practical-RIFE 4.26 | 22.7 | 当前文档记录的社区 ONNX 参考大小；精度/来源尚待核验，按完整文件计入 |
 | Real-ESRGAN x4plus | 32.19 | 已公开可复现 FP16 ONNX 样本；生产转换需独立验证 |
 | HAT-S x4 | 40.5 | 81.1 MB FP32 checkpoint 折半 |
 | Mini-BS-RoFormer V2.5 | 92.4 | 46.2M 参数 × 2 bytes |
-| Depth Anything 3 Small | 65.5 | 约 131 MB FP32 checkpoint 折半 |
-| **现有模型估算小计** | **912.54** | 含免费与 Pro；不含尚未批准的 Matting 模型 |
+| Depth Anything 3 Small | TBD — 不计入精确小计 | 官方 model zoo 只确认 0.08B 参数和 Apache-2.0 模型身份；先前约 131 MB FP32 数值未核实，训练数据权利与 FP16 ONNX 体积未通过 |
+| **现有模型粗估小计（不含 TAPNext++ / DA3-Small）** | **785.04** | 仍含其他模型的估算/未核实数据；不能作为最终实际体积或证明 1.8 GiB 已满足；不含尚未批准的 Matting 模型 |
 
 ### 9.2 本次新增模型集合
 
