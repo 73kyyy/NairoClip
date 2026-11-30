@@ -126,4 +126,13 @@ while IFS= read -r item; do
   (( total <= max_models_bytes )) || die "模型总量超过签名清单预算"
 done < <(jq -c '.artifacts[]' "$MANIFEST")
 (( count > 0 )) || die "没有匹配到可下载模型；检查清单或 model_id 参数"
+# A full-manifest run must prove both set completeness and physical footprint.
+# A model_id-scoped run intentionally verifies only the selected entries above.
+if [[ -z "$ONLY" ]]; then
+  command -v python3 >/dev/null 2>&1 || die "完整模型集验收需要 python3"
+  python3 "$ROOT/tools/verify_model_artifact_set.py" --manifest "$MANIFEST" --root "$OUT" \
+    || die "磁盘模型文件与签名清单不一致"
+  python3 "$ROOT/tools/audit_model_artifacts.py" --root "$OUT" --max-bytes "$max_models_bytes" \
+    || die "实际模型文件体积审计失败"
+fi
 printf 'Verified model artifacts: %s; downloaded/verified bytes: %s\n' "$count" "$total"
