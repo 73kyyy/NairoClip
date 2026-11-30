@@ -1539,3 +1539,13 @@ The previously identified silent partial-read gap has been addressed in the isol
 - This is a cancellation/publication guard, not a substitute for carrying the selected ClipTarget in every future panel-state model. Any newly introduced asynchronous panel request must preserve target identity and verify it before publishing.
 - The selected-clip branch already clears clipAudio and the other panel values before loading; this was confirmed during the review and was not changed.
 - Source-only change in NativeEditorHost.kt. No Gradle build, Kotlin test, Compose render, screenshot comparison or device validation was run.
+
+
+#### 2026-11-30 implementation follow-up: explicit transition/effect catalogue read errors
+
+- The editor Host previously converted a failed selected-track transition read into an empty list. It now exposes `clipTransitionReadError` separately from `clipTransitions`, so the future UI can distinguish an empty transition list from a failed read.
+- Transition type catalogue loading now exposes `transitionTypesReadError`; partial catalogue reads are reported when the returned usable-name count does not match the engine-reported type count. The UI must not present an incomplete catalogue as a complete set of choices.
+- Effect metadata loading now exposes `clipEffectSpecReadErrors`, keyed by engine effect type. Both the initial type range and lazily encountered selected-clip effect types preserve failure diagnostics; successful retries remove the corresponding error entry.
+- These fields are passed through `NativeEditorScreen` as state contracts. The screen remains an empty reset shell, so visible loading/error rendering is not yet implemented.
+- Changes are limited to `NativeEditorHost.kt`, `NativeEditorScreen.kt` and this audit document. No engine command, timeline drawing/gesture, other UI page, formal Activity entry, WebView fallback, or separate timeline-window task was changed.
+- No Gradle build, Kotlin/JVM test, Compose render, screenshot comparison or real-device validation was run.
