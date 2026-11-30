@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -223,6 +224,36 @@ fun NativeEditorHost(
     var transitionTypesReadError by remember { mutableStateOf<String?>(null) }
     var subtitleCues by remember { mutableStateOf<List<NativeEditorCommandAdapter.SubtitleCueState>>(emptyList()) }
     var keyframeRevision by remember { mutableStateOf(0) }
+
+    fun <T : Any> publishPanelMutation(
+        field: String,
+        target: NativeEditorCommandAdapter.ClipTarget,
+        job: Job,
+        readback: suspend () -> NativeEditorCommandAdapter.Result<T>,
+        publish: (T) -> Unit
+    ) {
+        scope.launch {
+            job.join()
+            val mutationError = controller.state.value.errorMessage
+            val result = withContext(Dispatchers.IO) { readback() }
+            currentCoroutineContext().ensureActive()
+            if (latestSelectedClip != target) return@launch
+            val confirmed = result.value
+            if (result.ok && confirmed != null) {
+                publish(confirmed)
+                clipPanelReadErrors = if (mutationError == null) {
+                    clipPanelReadErrors - field
+                } else {
+                    clipPanelReadErrors + (field to mutationError)
+                }
+            } else {
+                clipPanelReadErrors = clipPanelReadErrors + (
+                    field to (result.error ?: mutationError ?: "写入后读取 $field 状态失败")
+                )
+            }
+            keyframeRevision += 1
+        }
+    }
 
     fun seekTo(timeUs: Long) {
         controller.setPlayhead(timeUs)
@@ -647,77 +678,68 @@ fun NativeEditorHost(
             }
         },
         onSpeedCurvePreset = { track, clipId, preset ->
-            val job = controller.applySpeedCurvePreset(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                preset
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val job = controller.applySpeedCurvePreset(target, preset)
+            publishPanelMutation(
+                "speedCurve", target, job,
+                readback = { adapter.readSpeedCurve(target) },
+                publish = { speedCurvePoints = it }
             )
-            scope.launch {
-                job.join()
-                keyframeRevision += 1
-            }
         },
         onSpeedCurveChanged = { track, clipId, points ->
-            val job = controller.setSpeedCurve(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                points
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val job = controller.setSpeedCurve(target, points)
+            publishPanelMutation(
+                "speedCurve", target, job,
+                readback = { adapter.readSpeedCurve(target) },
+                publish = { speedCurvePoints = it }
             )
-            scope.launch {
-                job.join()
-                keyframeRevision += 1
-            }
         },
         onClipAudioChanged = { track, clipId, audio ->
-            val job = controller.setClipAudio(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                audio
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val job = controller.setClipAudio(target, audio)
+            publishPanelMutation(
+                "audio", target, job,
+                readback = { adapter.readClipAudio(target) },
+                publish = { clipAudio = it }
             )
-            scope.launch {
-                job.join()
-                keyframeRevision += 1
-            }
         },
         onClipDenoiseChanged = { track, clipId, strength ->
-            val job = controller.setClipDenoise(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                strength
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val job = controller.setClipDenoise(target, strength)
+            publishPanelMutation(
+                "denoise", target, job,
+                readback = { adapter.readClipDenoise(target) },
+                publish = { clipDenoiseStrength = it }
             )
-            scope.launch {
-                job.join()
-                keyframeRevision += 1
-            }
         },
         onClipFilterChanged = { track, clipId, style, intensity ->
-            val job = controller.setClipFilter(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                style,
-                intensity
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val job = controller.setClipFilter(target, style, intensity)
+            publishPanelMutation(
+                "filter", target, job,
+                readback = { adapter.readClipFilter(target) },
+                publish = { clipFilter = it }
             )
-            scope.launch {
-                job.join()
-                keyframeRevision += 1
-            }
         },
         onClipLutChanged = { track, clipId, path, strength ->
-            val job = controller.setClipLut(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                path,
-                strength
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val job = controller.setClipLut(target, path, strength)
+            publishPanelMutation(
+                "lut", target, job,
+                readback = { adapter.readClipLut(target) },
+                publish = { clipLut = it }
             )
-            scope.launch {
-                job.join()
-                keyframeRevision += 1
-            }
         },
         onValidateClipLut = { path -> adapter.validateLutFile(path) },
         onClipColorGradeChanged = { track, clipId, grade ->
-            val job = controller.setClipColorGrade(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                grade
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val job = controller.setClipColorGrade(target, grade)
+            publishPanelMutation(
+                "colorGrade", target, job,
+                readback = { adapter.readClipColorGrade(target) },
+                publish = { clipColorGrade = it }
             )
-            scope.launch {
-                job.join()
-                keyframeRevision += 1
-            }
         },
         onClipMaskChanged = { track, clipId, mask ->
             val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
@@ -890,14 +912,13 @@ fun NativeEditorHost(
             controller.freezeClip(track, clipId, atUs, durationUs)
         },
         onClipOpacityChanged = { track, clipId, opacity ->
-            val job = controller.setClipOpacity(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                opacity
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val job = controller.setClipOpacity(target, opacity)
+            publishPanelMutation(
+                "opacity", target, job,
+                readback = { adapter.readClipOpacity(target) },
+                publish = { clipOpacity = it }
             )
-            scope.launch {
-                job.join()
-                keyframeRevision += 1
-            }
         },
         onReverseClip = { track, clipId -> controller.reverseClip(track, clipId) },
         onRippleDeleteClip = { track, clipId -> controller.rippleDeleteClip(track, clipId) },
