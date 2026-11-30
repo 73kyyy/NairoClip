@@ -41,11 +41,11 @@ enum class ModelCapability {
     MattingHighPrecision = 2,
     SpeechToText = 3,          ///< 语音转字幕（Whisper 中文优化）
     FrameInterpolation = 4,    ///< 光流补帧——Pro（文档 7.6）
-    SuperResolution = 5,       ///< 超分辨率——Pro 无限次（免费 2x 每月 3 次）
+    SuperResolution = 5,       ///< 图片超分；当前新目录中的 x4 模型为 Pro
     Tts = 6,                   ///< 智能配音（TTS；合规标识见 ai_label）
-    StemSeparation = 7,        ///< 人声分离（标准/高精度）
+    StemSeparation = 7,        ///< 人声/伴奏分离——当前模型为 Pro
     Translation = 8,           ///< 字幕翻译
-    Depth = 9,                 ///< 历史兼容：本产品目录不再提供
+    Depth = 9,                 ///< 深度估计——当前目录模型为 Pro
     AudioDenoise = 10,         ///< 音频降噪
     Ocr = 11,                  ///< OCR 文字识别
     VideoSuperResolution = 12, ///< 视频时序超分
