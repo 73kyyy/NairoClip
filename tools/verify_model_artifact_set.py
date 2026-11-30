@@ -52,8 +52,8 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
         raise ValueError("manifest artifacts must be a non-empty array")
     if delivery not in (None, "apk", "download"):
         raise ValueError("delivery must be apk, download, or omitted")
-    if root.is_symlink() or not root.is_dir():
-        raise ValueError(f"model root must be a real directory: {root}")
+    if any(ancestor.is_symlink() for ancestor in (root, *root.parents)) or not root.is_dir():
+        raise ValueError(f"model root and its parent path must not contain symlinks: {root}")
 
     blockers: list[str] = []
     expected: dict[str, dict[str, Any]] = {}
