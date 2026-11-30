@@ -120,12 +120,18 @@ NC_TEST(CrossTrack, RejectsLockedTarget) {
     NC_CHECK(!r.isOk());
     NC_CHECK(r.code == ErrorCode::Locked);
 }
-NC_TEST(CrossTrack, RejectsIncompatibleTargetTrackWithoutMutation) {
+NC_TEST(CrossTrack, RejectsImageOnAudioTrackWithoutMutation) {
     Fixture f;
     TimelineEditor editor(f.project);
+    MediaAsset image;
+    image.id = AssetId{f.project.ids.next()};
+    image.name = "still.png";
+    image.type = MediaType::Image;
+    image.duration = Rational::make(60);
+    f.project.assets.push_back(image);
     ClipId id;
     NC_CHECK(editor.insertClip(f.seqId, f.videoTrack1,
-                               makeClip(f.assetId, Rational::make(0), Rational::make(5)), &id)
+                               makeClip(image.id, Rational::make(0), Rational::make(5)), &id)
                  .isOk());
     const Result r =
         editor.moveClipToTrack(f.seqId, f.videoTrack1, f.audioTrack, id, Rational::make(1));
