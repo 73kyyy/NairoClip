@@ -114,7 +114,7 @@ set -e
 # APK-resident model payloads may exceed the former 500 MiB staging cap.
 # The fake curl deliberately fails after marking invocation; reaching it proves
 # the manifest preflight did not reject the artifact on the obsolete cap.
-make_manifest true true true apk 524288001
+make_manifest true true true apk 524288001 1800000000
 rm -f "$TMP/curl-called"
 set +e
 PATH="$TMP/bin:$PATH" CURL_MARKER="$TMP/curl-called" \
