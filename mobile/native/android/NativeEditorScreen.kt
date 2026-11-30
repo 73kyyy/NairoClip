@@ -79,6 +79,8 @@ fun NativeEditorScreen(
     onClipLutChanged: ((Int, Long, String, Double) -> Unit)? = null,
     onValidateClipLut: ((String) -> NativeEditorCommandAdapter.Result<NativeEditorCommandAdapter.LutValidationState>)? = null,
     clipMask: NativeEditorCommandAdapter.ClipMaskState? = null,
+    clipChromaKey: NativeEditorCommandAdapter.ClipChromaKeyState? = null,
+    onClipChromaKeyChanged: ((Int, Long, NativeEditorCommandAdapter.ClipChromaKeyState, Int) -> Unit)? = null,
     clipPanelLoading: Boolean = false,
     clipPanelReadErrors: Map<String, String> = emptyMap(),
     onClipMaskChanged: ((Int, Long, NativeEditorCommandAdapter.ClipMaskState) -> Unit)? = null,
