@@ -56,7 +56,7 @@
 
 当前实现状态（2026-11-30）：Core 已增加 fail-closed `nc_app_access_status` / `nc_app_access_set_network_state`，新 Editor 默认拒绝；断网会撤销心跳授权，重新联网必须再次通过服务端心跳；会员/心跳锁定只能由新的有效服务端响应解除。`nc_ai_task_begin`、模型访问/下载开始/进度/续传/完成/安装、命令入口和导出入口已增加 Core 门禁。AI Pro 功能 ID 1/2/3/4/8 与模型目录已对齐：RIFE 补帧、Real-ESRGAN/HAT-S 超分、Mini-BS-RoFormer 人声分离、Depth Anything 深度模型均标记 `requiresPro=true`；Whisper、GTCRN、OCR、EdgeTAM、TAPNext++、RF-DETR Nano 与未选定的视频超分候选按免费功能策略登记。C API 的模型访问、下载、续传、完成和安装入口会再次检查当前有效 Pro 权益。Android 已增加 typed JNI（不向 WebView 暴露会员回填入口）、网络状态监听、全屏锁定遮罩，并在 WebView 引擎桥拦截命令、模型、预览、工程列表等操作；iOS Swift Facade 已增加 native-only 门禁方法，但尚无 iOS App Shell 接入。
 
-**尚未完成、不可宣称已验收**：`AUTH_BACKEND` 目前只是构建配置；现有 `auth.js` 仍在客户端生成本地 UID，Android 微信/QQ 桥只完成第三方身份回调，没有把身份凭据交换成 NairoClip 服务端会话；仓库未发现可确认的会员心跳 endpoint、响应签名协议/公钥和服务端实现。因此 Android 目前会在网络在线但尚无有效服务端心跳时继续锁定，这是预期 fail-closed 行为，不会假装免费/Pro 验证成功。下一步必须落实服务端会话交换、心跳 API、响应签名验证和原生 MembershipVerifier，再接通 Android 解锁；iOS 需复用同一协议。
+**尚未完成、不可宣称已验收**：Android 客户端侧已实现原生 `MembershipVerifier`（HTTPS 心跳请求、RS256 JWS 验签、issuer/audience/nonce/iat/exp 校验、在线状态复核和 Core 心跳回填）、`AuthSessionStore`（Android Keystore AES-GCM 加密保存 session token），以及 WeChat `/auth/wechat`、QQ `/auth/qq` 会话交换客户端调用。Gradle 已提供 `AUTH_BACKEND` 与 `MEMBERSHIP_JWS_PUBLIC_KEY` 配置入口；未配置正式公钥时 fail-closed。**仓库仍没有可确认的后端 `/auth/wechat`、`/auth/qq`、`/v1/app/access/heartbeat` 服务端实现，也没有正式生产 RSA 公钥**，因此 Android 当前不能完成真实线上会员验证，网络在线但收不到有效签名授权时仍保持锁定。`auth.js` 的本地 UID 只能用于本地体验，不得当作服务端账号/会员凭证。iOS 尚未实现等价的 Keychain session store、OAuth 会话交换与 JWS 心跳验证器，且尚无 iOS App Shell 接入。
 
 ## 2.2 服务端会员心跳协议（待后端实现；以下为拟定契约，非现有 endpoint）
 
@@ -74,7 +74,7 @@
 
 **安全与隐私**：设备 ID 仅用于设备计数/风控，不使用广告 ID；服务端不需要、也不得因会员心跳接收视频/音频/图片素材。所有剪辑与本地模型推理仍在设备上执行。OAuth authorization code/token 必须由服务端完成交换和校验，不得把客户端生成的 UID 当成登录凭证。
 
-**当前阻塞**：仓库尚无上述服务端 endpoint、RSA 公钥配置、JWS 验签器或服务端会话交换实现。`AUTH_BACKEND` 只是基础 URL 配置；现有本地 UID 不能满足会员授权。该协议需要与后端服务一起落地后，Android 锁定层才能在有效 Free/Pro 心跳后解锁。
+**当前阻塞**：剩余阻塞位于服务端和生产配置：必须部署并验证 `/auth/wechat`、`/auth/qq`、`/v1/app/access/heartbeat`，配置正式 RSA 公钥及受控密钥轮换，并完成 Free/Pro/设备限制/封禁等真实账号状态测试。当前代码中的 endpoint 是客户端调用契约，不代表服务端已存在；未接入真实后端前，Android 按设计保持 fail-closed。iOS 还需实现同一协议的原生客户端。
 
 ## 3. Core 单一事实来源
 
