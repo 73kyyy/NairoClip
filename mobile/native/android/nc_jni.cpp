@@ -1268,7 +1268,33 @@ bool DispatchEdit(NcEditor* ed, const std::string& op, const std::string& a,
         *out = rc == NC_OK ? Ok("") : Err("设置蒙版失败，错误码 " + std::to_string(rc));
         return true;
     }
-    if (op == "chroma") {
+    if (op == "nc_get_clip_chroma_key") {
+        if (ti < 0 || cid == 0) { *out = Err("缺少目标片段"); return true; }
+        uint32_t keyRgb = 0x00FF00u;
+        double inner = 0.30, outer = 0.75, spill = 0.6;
+        const int32_t enabled = nc_get_clip_chroma_key(
+            ed, ti, cid, &keyRgb, &inner, &outer, &spill);
+        if (enabled < 0) {
+            *out = Err("读取色度抠像参数失败");
+            return true;
+        }
+        if (enabled == 0) {
+            // A disabled key has no persisted parameters; these are display defaults only.
+            *out = Ok("{\\"enabled\\":0,\\"key_color_rgb\\":65280,\\"inner\\":0.30,\\"outer\\":0.75,\\"spill\\":0.6}");
+            return true;
+        }
+        if (inner < 0.0 || inner > 1.0 || outer <= inner || outer > 1.0 ||
+            spill < 0.0 || spill > 1.0 || keyRgb > 0xFFFFFFu) {
+            *out = Err("引擎返回的色度抠像参数超出契约范围");
+            return true;
+        }
+        *out = Ok("{\\"enabled\\":1,\\"key_color_rgb\\":" +
+                  std::to_string(keyRgb) + ",\\"inner\\":" + Num(inner) +
+                  ",\\"outer\\":" + Num(outer) +
+                  ",\\"spill\\":" + Num(spill) + "}");
+        return true;
+    }
+    if (op == "chroma" || op == "nc_set_clip_chroma_key") {
         /* S1-2 / SF-2：前端发 key_r/key_g/key_b + similarity/smoothness；
            C ABI 要 "#RRGGBB" 字符串 + inner/outer 双阈值。旧实现完全对不上
            → 键色恒为默认绿、阈值恒为默认。 */
