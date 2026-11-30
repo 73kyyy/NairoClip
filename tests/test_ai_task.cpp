@@ -374,12 +374,18 @@ NC_TEST(AiTask, CapiProFeatureTaskGate) {
         NC_CHECK(editor != nullptr);
         if (editor == nullptr) continue;
         authorizeForTest(editor);
-        // A valid online Free heartbeat must not start a Pro-only AI task.
+        // Both AI task entry points must enforce the online app gate and Pro gate.
         NC_CHECK_EQ(nc_ai_task_begin(editor, feature, 100, nullptr), NC_ERROR_LOCKED);
+        NC_CHECK_EQ(nc_ai_task_begin_ex(editor, feature, 100, 1000, 10000, 1000,
+                                        nullptr, nullptr), NC_ERROR_LOCKED);
         authorizeProForTest(editor);
         // Pro entitlement passes, but no real model/session runtime exists yet.
         char* error = nullptr;
         NC_CHECK_EQ(nc_ai_task_begin(editor, feature, 100, &error), NC_ERROR_UNSUPPORTED);
+        NC_CHECK(takeString(error).find("运行时尚未就绪") != std::string::npos);
+        error = nullptr;
+        NC_CHECK_EQ(nc_ai_task_begin_ex(editor, feature, 100, 1000, 10000, 1000,
+                                        nullptr, &error), NC_ERROR_UNSUPPORTED);
         NC_CHECK(takeString(error).find("运行时尚未就绪") != std::string::npos);
         nc_editor_destroy(editor);
     }
