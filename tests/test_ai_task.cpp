@@ -136,7 +136,7 @@ NC_TEST(AiTask, CandidateModelMappingIsExplicitAndFailClosed) {
     NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::ObjectDetection, modelIds));
     NC_CHECK_EQ(modelIds[0], std::string("rf_detr_nano_fp16"));
     NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::VideoSuperResolution, modelIds));
-    NC_CHECK_EQ(modelIds[0], std::string("video_super_resolution_candidate"));
+    NC_CHECK_EQ(modelIds[0], std::string("nanovsr_644k_fp16"));
 
     // No approved local candidate: clear any previous result and fail closed.
     const AiFeatureType unsupported[] = {
