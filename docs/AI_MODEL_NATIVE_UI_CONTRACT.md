@@ -19,8 +19,8 @@
 | `video_super_resolution` | 视频时序超分 | NanoVSR-644k（Feature Aggregating Network with Inter-Frame Interaction）FP16 | 下载区 | 已确定具体模型；固定上游 revision、FP16 ONNX 转换、时序质量和 Android/iOS 性能仍需验收 |
 | `frame_interpolation` | 视频补帧 | Practical-RIFE 4.26 FP16 | APK | 4.26 导出、时序伪影与场景切换测试 |
 | `speech_to_text` | 中英/混合 ASR 自动字幕 | Whisper Small multilingual FP16 | 下载区 | 固定权重版本、tokenizer、WER/CER 和时间戳测试 |
-| `stem_separation` | 人声/伴奏分离 | Mini-BS-RoFormer V2.5 FP16（BF16 源权重转换） | 下载区 | 对比 Viperx；体积、推理峰值、SDR 和许可未通过前不替换 |
-| `audio_denoise` | 音频降噪 | GTCRN FP16 | APK | 风噪、音乐、混响、人声保真测试 |
+| `stem_separation` | 人声/伴奏分离 | 保留 Mini-BS-RoFormer V2.5 作为质量基线；正式权重必须改用商业训练数据重训或取得明确再分发许可 | 下载区 | 当前 HiDolen checkpoint 使用 MUSDB18-HQ 训练数据，官方数据条款限制商业用途；权利未清除前禁止打包/下载/发布，不得删除分轨功能 |
+| `audio_denoise` | 音频降噪 | GTCRN FP16（候选权重） | APK | 代码 MIT；DNS3/VCTK-DEMAND 训练数据的商业训练与衍生权重分发许可未核清，权利通过前不得发布权重；继续保留降噪能力 |
 | `ocr` | 中英文文字识别 | PP-OCRv6 Small FP16（det + rec + 字典） | APK | 两个模型、字典、配置作为一个原子版本包 |
 | `depth_estimation` | 单帧/视频深度估计 | Depth Anything 3 Small FP16 | 下载区（移动端峰值内存未通过前不内置） | 转换来源、许可、跨帧稳定性和移动端内存测试 |
 | `video_object_segmentation` | 视频目标分割/对象遮罩 | EdgeTAM FP16 | 下载区 | Android/iOS CPU 基线与硬件 EP 回退测试 |
@@ -101,7 +101,7 @@ Core 的 AI 功能级 Pro 策略（`aiFeatureRequiresPro`）为：功能 ID `1/2
 | 深度图（8） | `depth_anything_3_small_fp16` | 禁止访问/下载/安装/启动 | 权益通过后允许（仍需模型产物验收） |
 | 智能抠像（1） | 暂无获批本地模型 | 禁止 Pro 功能 | 仅服务端确认 Pro 后允许 |
 
-当前免费模型目录项：Whisper Small 多语言 ASR、GTCRN 语音增强降噪、PP-OCRv6 Small（detector + recognizer + 字典）、EdgeTAM 视频对象分割与遮罩传播、TAPNext++ 512 点跟踪、RF-DETR Nano 通用目标检测、NanoVSR-644k 视频时序超分。以上模型身份均已确定，不再使用泛化占位 ID；但产物仍须通过固定 revision、FP16 转换、SHA-256、张量签名、移动端性能和真实 Session 验收。以上“允许”只表示会员门控通过，不代表模型已下载、产物已验收或推理 Session 可执行。所有模型仍受全软件在线心跳门禁约束。 `nc_ai_feature_access` 的返回值也只代表全局在线授权与登录/Pro 权益门控，不代表模型或推理运行时已就绪。Android/iOS Facade 已分别暴露 `entitlementAllowed`、`canDownload` 与 `runtimeReady`：`entitlementAllowed` 只表示 Core 全局在线授权 + Pro 门控通过；由于应用内签名 manifest verifier 和正式下载传输器尚未接通，`canDownload` 当前必须固定为 `false`，不能仅凭 catalog 的 size/version 字段推断清单已验签；由于 feature→model resolver、真实 Adapter、Execution Provider 与 Session readiness 尚未交付，`runtimeReady` 也必须保持 `false`。UI 不得仅凭 `nc_ai_feature_access == 1` 或 `allowed == 1` 启动 AI 任务；只有运行时真实 Session 验证通过后，才可开放任务执行。
+当前免费模型目录项：Whisper Small 多语言 ASR、GTCRN 语音增强降噪、PP-OCRv6 Small（detector + recognizer + 字典）、EdgeTAM 视频对象分割与遮罩传播、TAPNext++ 512 点跟踪、RF-DETR Nano 通用目标检测、NanoVSR-644k 视频时序超分。以上模型身份均已确定，不再使用泛化占位 ID；GTCRN 与 Mini-BS-RoFormer 当前另有训练数据权利阻断，不能因代码/模型卡标注 MIT 就视为权重可商用。所有产物仍须通过固定 revision、FP16 转换、SHA-256、张量签名、移动端性能和真实 Session 验收。以上“允许”只表示会员门控通过，不代表模型已下载、产物已验收或推理 Session 可执行。所有模型仍受全软件在线心跳门禁约束。 `nc_ai_feature_access` 的返回值也只代表全局在线授权与登录/Pro 权益门控，不代表模型或推理运行时已就绪。Android/iOS Facade 已分别暴露 `entitlementAllowed`、`canDownload` 与 `runtimeReady`：`entitlementAllowed` 只表示 Core 全局在线授权 + Pro 门控通过；由于应用内签名 manifest verifier 和正式下载传输器尚未接通，`canDownload` 当前必须固定为 `false`，不能仅凭 catalog 的 size/version 字段推断清单已验签；由于 feature→model resolver、真实 Adapter、Execution Provider 与 Session readiness 尚未交付，`runtimeReady` 也必须保持 `false`。UI 不得仅凭 `nc_ai_feature_access == 1` 或 `allowed == 1` 启动 AI 任务；只有运行时真实 Session 验证通过后，才可开放任务执行。
 
 ### 统一任务语义
 
