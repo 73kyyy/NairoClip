@@ -159,7 +159,7 @@
 - 现有模型估算：912.54 MB。
 - 本次新增且可估算模型：163.70 MB。
 - **目前已知模型合计：1,076.24 MB，约 1.05 GiB。**
-- 相对于 1.3 GiB（约 1,331 MB）模型总预算，理论余量约 **255 MB（约 0.25 GiB）**。
+- 旧的 1.3 GiB 下载分区上限已取消，不再用它计算可用余量。唯一硬限制为安装应用与所有模型的合计 1.8 GiB。
 - 因此：**目前可估算部分尚不能证明完整模型集合满足 1.8 GiB 总容量。** 该上限还必须容纳 APK、native libraries、ONNX Runtime、应用资源、全部模型、tokenizer/字典及 sidecar；BOPBTL 和模型转换后的真实体积尚未全部实测。
 - BOPBTL 上游 README 只说明要分别下载 `global_checkpoints.zip` 与 `face_checkpoints.zip`，未在可核验页面提供资产字节数；在取得 release asset 的真实 Content-Length 和解压清单前，不得给它填估算数字。
 - 目前预算还没有计入任何获批的 Matting 模型；若后续选定抠像权重，必须重新做总量核算。
