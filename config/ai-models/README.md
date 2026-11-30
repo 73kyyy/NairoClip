@@ -36,7 +36,7 @@ python3 tools/verify_model_artifact_set.py --manifest config/ai-models/manifest.
 python3 tools/test_verify_model_artifact_set.py
 ```
 
-This second check rejects missing manifest files, unlisted payloads (including forgotten ONNX external-data shards), duplicate manifest paths, unsafe/non-canonical relative paths, symlink roots, and size/hash mismatches. The download partition alone is charged against the 1.3 GiB budget; APK-resident payloads are checked against the 500 MiB staging ceiling and the final APK size gate. It does not replace detached-signature verification: production downloads must still pass `tools/fetch_models.sh` signature validation. A release is not accepted unless both the manifest set verifier and physical footprint auditor pass.
+This second check rejects missing manifest files, unlisted payloads (including forgotten ONNX external-data shards), duplicate manifest paths, unsafe/non-canonical relative paths, symlink roots, and size/hash mismatches. The download partition alone is charged against the signed 1.3 GiB budget; APK-resident payloads are independently checked against the 500 MiB staging ceiling. The verifier also requires a non-empty manifest_version. The final APK is separately checked against the 500 MiB package gate. It does not replace detached-signature verification: production downloads must still pass `tools/fetch_models.sh` signature validation. A release is not accepted unless both the manifest set verifier and physical footprint auditor pass.
 
 
 ## Delivery commands
