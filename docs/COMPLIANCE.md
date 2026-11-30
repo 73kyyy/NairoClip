@@ -141,6 +141,19 @@ FAQ 原文：
 
 ---
 
+### 2.4 生产模型清单商用权利强制门禁（Manifest Schema v2）
+
+生产 manifest schema 已提升为 v2。每个模型制品必须同时具备：
+- `commercial_use_approved=true`：该精确权重制品已明确获准商业使用；
+- `weight_redistribution_approved=true`：该精确权重制品已明确获准随 NairoClip 分发；
+- `training_data_rights.status=approved`、`commercial_training_approved=true`、`derived_weights_distribution_approved=true`；
+- 每个训练数据集均记录固定版本、许可证标识、HTTPS 许可证证据，并明确允许商业训练及衍生权重分发；
+- 独立的训练数据权利证据 URL。代码仓库的 MIT/Apache/BSD 许可证不得替代权重或训练数据权利证明。
+
+`tools/fetch_models.sh` 在任何模型字节下载前，对签名 manifest 中全部模型执行商用权利预检；任一模型缺失、Pending、非商用或证据不完整，整份清单拒绝下载。即使使用单模型下载参数或仅选择 APK/download 分区，也不能绕过清单内其他模型的权利状态。下载后 `tools/verify_model_artifact_set.py` 再次验证全部权利字段、文件集合、精确字节数和 SHA-256。
+
+当前尚未提交生产 manifest，所有 14 个 Core 目录项仍 Pending。DeepLPF 的 Adobe FiveK 公开 checkpoint 与 NeuFlow v2 官方 mixed checkpoint 均不得直接进入生产清单；NeuFlow 仅保留架构候选，计划使用 TartanAir V2 / Spring 的 CC BY 4.0 数据从零训练自有权重，尚未训练或验收。
+ 
 ## 三、三端功能对等原则（强制）
 
 - **三端（Android/iOS/桌面）功能集合与最终导出效果质量上限必须完全一致**；
