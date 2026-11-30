@@ -1117,17 +1117,15 @@ class NativeTimelineView(context: Context) : View(context) {
         val gesture = activeClipGesture ?: return
         if (!x.isFinite() || !y.isFinite() || !pixelsPerSecond.isFinite() || pixelsPerSecond <= 0f) return
         gesture.targetTrackIndex = if (gesture.mode == ClipGestureMode.MOVE) {
-            val rowStride = rowHeight + rowGap
-            val row = if (rowStride > 0f) {
-                floor((y - rulerHeight + verticalScrollOffset) / rowStride).toInt()
-            } else -1
-            val target = tracks.getOrNull(row)
-            target?.takeIf {
-                it.visible && !it.locked && it.engineIndex >= 0 &&
-                    it.engineIndex != gesture.trackIndex &&
-                    y >= rulerHeight + row * rowStride - verticalScrollOffset &&
-                    y <= rulerHeight + row * rowStride - verticalScrollOffset + rowHeight
-            }?.engineIndex
+            NativeTimelineCrossTrackSpec.targetTrackIndexAt(
+                y = y,
+                rulerHeight = rulerHeight,
+                verticalScrollOffset = verticalScrollOffset,
+                rowHeight = rowHeight,
+                rowGap = rowGap,
+                tracks = tracks,
+                sourceTrackIndex = gesture.trackIndex
+            )
         } else null
         val deltaUs = ((x - gesture.downX).toDouble() /
             pixelsPerSecond.toDouble() * 1_000_000.0)
