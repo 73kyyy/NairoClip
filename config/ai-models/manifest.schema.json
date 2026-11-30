@@ -201,7 +201,8 @@
                     },
                     "license": {
                       "type": "string",
-                      "minLength": 1
+                      "enum": ["CC0-1.0", "CC-BY-2.0", "CC-BY-3.0", "CC-BY-4.0", "Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib"],
+                      "description": "Training data must use a recognized commercial-use license; NC, ND, research-only, custom or unclear terms are not admitted."
                     },
                     "license_url": {
                       "type": "string",
