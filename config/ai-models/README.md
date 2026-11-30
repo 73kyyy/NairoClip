@@ -26,3 +26,14 @@ The auditor measures actual file bytes and SHA-256 values. It counts every physi
 This is a disk-footprint measurement tool, not a model exporter: it cannot turn source checkpoints into FP16 ONNX artifacts.
 
 No production manifest is committed yet. The 12 Core catalog entries identify concrete model families, including NanoVSR-644k for temporal video super-resolution. They remain marked pending and cannot be downloaded or installed until exact converted artifacts, signed manifest metadata and catalog values are reviewed.
+
+## Manifest-to-disk completeness verification
+
+The footprint auditor measures what is physically present. Before accepting a release artifact set, also verify that the disk contents exactly match every entry in the signed manifest:
+
+```bash
+python3 tools/verify_model_artifact_set.py --manifest config/ai-models/manifest.json --root models --json reports/model-artifact-verification.json
+python3 tools/test_verify_model_artifact_set.py
+```
+
+This second check rejects missing manifest files, unlisted payloads (including forgotten ONNX external-data shards), duplicate manifest paths, unsafe relative paths, size/hash mismatches, and manifest totals above the 1.3 GiB ceiling. It does not replace detached-signature verification: production downloads must still pass `tools/fetch_models.sh` signature validation. A release is not accepted unless both the manifest set verifier and physical footprint auditor pass.
