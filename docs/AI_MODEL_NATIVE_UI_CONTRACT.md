@@ -2,7 +2,7 @@
 
 - 状态：迁移实施基线；不是模型文件已下载或端侧推理验收声明
 - 分支：`work/ai-model-runtime-lock`
-- 容量硬约束：APK（含内置模型）≤500 MB；安装后下载模型总量≤1.3 GiB；APK + 模型总占用≤1.8 GB
+- 容量硬约束（2026-11-30 更新）：APK 不再单独限制 500 MB；安装后下载模型分区仍≤1.3 GiB；最终安装应用 + APK 内置模型 + 下载模型的合计占用≤1.8 GiB。最终验收以实际制品/安装占用测量为准。
 - 精度硬约束：所有正式交付模型均为 FP16；禁止设备档位自动降为 INT8/FP8/INT4 或桌面自动改为 FP32
 - 平台：Android / iOS / Windows / macOS / Linux；Android 与 iOS 必须使用相同模型文件、版本、opset 和 SHA-256
 - UI 约束：本次只建立模型能力与交互契约，不迁移 Compose 页面、不更换正式 Activity、不移除 WebView fallback
