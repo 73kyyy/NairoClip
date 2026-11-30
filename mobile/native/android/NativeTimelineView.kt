@@ -857,6 +857,8 @@ class NativeTimelineView(context: Context) : View(context) {
                         kotlin.math.abs(dx) > touchSlop &&
                         kotlin.math.abs(dx) > kotlin.math.abs(dy)
                     ) {
+                        selectedClip = pendingClip.trackId to pendingClip.clipId
+                        onClipSelected?.invoke(pendingClip.trackIndex, pendingClip.clipId)
                         activeClipGesture = pendingClip
                         pendingClipGesture = null
                         updateActiveClipGesture(event.x)
@@ -910,8 +912,10 @@ class NativeTimelineView(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
-                // Explicitly cancel a pending playhead drag as soon as a second
-                // pointer joins; ScaleGestureDetector may not begin scaling yet.
+                // A multi-touch gesture is reserved for viewport zoom; never
+                // commit a partially dragged clip after a second pointer joins.
+                pendingClipGesture = null
+                activeClipGesture = null
                 gestureHadMultiplePointers = true
                 draggingPlayhead = false
                 moved = true
@@ -1067,13 +1071,23 @@ class NativeTimelineView(context: Context) : View(context) {
         val candidates = buildList {
             add(0L)
             add(playheadUs)
+            val movingDurationUs = gesture.originalEndUs - gesture.originalStartUs
             tracks.filter { it.visible }.forEach { track ->
                 track.clips.filterNot {
                     track.id == gesture.trackId && it.id == gesture.clipId
                 }.forEach { clip ->
-                    if (clip.startUs >= 0L) add(clip.startUs)
+                    if (clip.startUs >= 0L) {
+                        add(clip.startUs)
+                        if (movingDurationUs > 0L && clip.startUs >= movingDurationUs) {
+                            add(clip.startUs - movingDurationUs)
+                        }
+                    }
                     if (clip.durationUs > 0L && clip.startUs <= Long.MAX_VALUE - clip.durationUs) {
-                        add(clip.startUs + clip.durationUs)
+                        val edge = clip.startUs + clip.durationUs
+                        add(edge)
+                        if (movingDurationUs > 0L && edge >= movingDurationUs) {
+                            add(edge - movingDurationUs)
+                        }
                     }
                 }
             }
