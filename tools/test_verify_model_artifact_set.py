@@ -39,6 +39,38 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         data.update(overrides)
         self.manifest.write_text(json.dumps(data), encoding="utf-8")
 
+
+    def test_manifest_version_is_required(self):
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        del data["manifest_version"]
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            verify(self.manifest, self.root)
+
+    def test_apk_partition_budget_overflow_fails(self):
+        payload = b"apk-model"
+        data = {
+            "schema_version": 1,
+            "manifest_version": "test",
+            "max_models_bytes": 1,
+            "artifacts": [{
+                "model_id": "tiny",
+                "path": "encoder.bin",
+                "size_bytes": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(),
+                "delivery": "apk",
+            }],
+        }
+        (self.root / "whisper" / "model.onnx").unlink()
+        (self.root / "whisper").rmdir()
+        (self.root / "tiny").mkdir()
+        (self.root / "tiny" / "encoder.bin").write_bytes(payload)
+        data["artifacts"][0]["size_bytes"] = 500 * 1024 * 1024 + 1
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        report = verify(self.manifest, self.root, delivery="apk")
+        self.assertFalse(report["complete"])
+        self.assertTrue(any("APK model payload total exceeds staging budget" in item for item in report["blockers"]))
+
     def test_exact_manifest_set_passes(self):
         report = verify(self.manifest, self.root)
         self.assertTrue(report["complete"])
