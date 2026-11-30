@@ -32,8 +32,8 @@ No production manifest is committed yet. The 12 Core catalog entries identify co
 The footprint auditor measures what is physically present. Before accepting a release artifact set, also verify that the disk contents exactly match every entry in the signed manifest:
 
 ```bash
-python3 tools/verify_model_artifact_set.py --manifest config/ai-models/manifest.json --root models --json reports/model-artifact-verification.json
+python3 tools/verify_model_artifact_set.py --manifest config/ai-models/manifest.json --root models --delivery download --json reports/model-artifact-verification.json
 python3 tools/test_verify_model_artifact_set.py
 ```
 
-This second check rejects missing manifest files, unlisted payloads (including forgotten ONNX external-data shards), duplicate manifest paths, unsafe relative paths, size/hash mismatches, and manifest totals above the 1.3 GiB ceiling. It does not replace detached-signature verification: production downloads must still pass `tools/fetch_models.sh` signature validation. A release is not accepted unless both the manifest set verifier and physical footprint auditor pass.
+This second check rejects missing manifest files, unlisted payloads (including forgotten ONNX external-data shards), duplicate manifest paths, unsafe/non-canonical relative paths, symlink roots, size/hash mismatches, and manifest totals above the 1.3 GiB ceiling. The `--delivery download` partition is used for post-install payloads; `delivery: apk` artifacts are intentionally excluded from that downloader and must be packaged by the Android build from the separately staged APK artifact set. It does not replace detached-signature verification: production downloads must still pass `tools/fetch_models.sh` signature validation. A release is not accepted unless both the manifest set verifier and physical footprint auditor pass.
