@@ -13,6 +13,7 @@ PUBLIC_KEY="${NC_MODEL_PUBLIC_KEY:-$ROOT/keys/model-manifest-public.pem}"
 ONLY="${1:-}"
 
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+[[ "$DELIVERY" == "apk" || "$DELIVERY" == "download" ]] || die "NC_MODEL_DELIVERY 只能是 apk 或 download"
 bytes() { wc -c < "$1" | tr -d ' '; }
 sha256_file() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}';
@@ -34,10 +35,11 @@ schema="$(jq -r '.schema_version // empty' "$MANIFEST")"
 [[ "$schema" == "1" ]] || die "不支持的模型清单 schema_version：$schema"
 max_models_bytes="$(jq -r '.max_models_bytes // 0' "$MANIFEST")"
 max_allowed_models_bytes=$((13 * 1024 * 1024 * 1024 / 10))
+if [[ "$DELIVERY" == "apk" ]]; then delivery_limit=524288000; else delivery_limit="$max_models_bytes"; fi
 [[ "$max_models_bytes" =~ ^[0-9]+$ ]] && (( max_models_bytes > 0 && max_models_bytes <= max_allowed_models_bytes )) \
   || die "清单 max_models_bytes 必须大于 0 且不超过 1.3 GiB（APK 预留 500 MiB）"
 manifest_total_bytes="$(jq -r --arg delivery "$DELIVERY" '[.artifacts[] | select(.delivery == $delivery) | .size_bytes] | add // 0' "$MANIFEST")"
-[[ "$manifest_total_bytes" =~ ^[0-9]+$ ]] && (( manifest_total_bytes > 0 && manifest_total_bytes <= max_models_bytes )) \
+[[ "$manifest_total_bytes" =~ ^[0-9]+$ ]] && (( manifest_total_bytes > 0 && manifest_total_bytes <= delivery_limit )) \
   || die "签名清单中的全部模型文件总量超过 max_models_bytes"
 
 total=0
@@ -86,6 +88,7 @@ while IFS= read -r item; do
     [[ ! -L "$parent" ]] || die "模型路径不能经过符号链接：$parent"
   done
   mkdir -p "$(dirname "$dest")"
+  [[ ! -L "$dest" ]] || die "模型制品目标不能是符号链接：$dest"
   if [[ -f "$dest" ]]; then
     actual_size="$(bytes "$dest")"
     actual_sha="$(sha256_file "$dest")"
@@ -97,7 +100,6 @@ while IFS= read -r item; do
     rm -f "$dest"
   fi
 
-  [[ ! -L "$dest" ]] || die "模型制品目标不能是符号链接：$dest"
   tmp="$dest.part"
   [[ ! -L "$tmp" ]] || die "模型临时文件不能是符号链接：$tmp"
   [[ -f "$tmp" ]] || : > "$tmp"
@@ -137,7 +139,7 @@ while IFS= read -r item; do
   mv "$tmp" "$dest"
   total=$((total + expected_size))
   count=$((count + 1))
-  (( total <= max_models_bytes )) || die "模型总量超过签名清单预算"
+  (( total <= delivery_limit )) || die "模型总量超过当前 delivery 分区预算"
 done < <(jq -c '.artifacts[]' "$MANIFEST")
 (( count > 0 )) || die "没有匹配到可下载模型；检查清单或 model_id 参数"
 # A full-manifest run must prove both set completeness and physical footprint.
