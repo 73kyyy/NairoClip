@@ -102,14 +102,14 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             val maskResult = readClipMask(target)
             val opacityResult = readClipOpacity(target)
             listOf(
-                "audio" to audioResult.error,
-                "denoise" to denoiseResult.error,
-                "speedCurve" to speedCurveResult.error,
-                "filter" to filterResult.error,
-                "lut" to lutResult.error,
-                "colorGrade" to gradeResult.error,
-                "mask" to maskResult.error,
-                "opacity" to opacityResult.error
+                "audio" to if (audioResult.ok) null else (audioResult.error ?: "读取音频参数失败"),
+                "denoise" to if (denoiseResult.ok) null else (denoiseResult.error ?: "读取降噪参数失败"),
+                "speedCurve" to if (speedCurveResult.ok) null else (speedCurveResult.error ?: "读取变速曲线失败"),
+                "filter" to if (filterResult.ok) null else (filterResult.error ?: "读取滤镜参数失败"),
+                "lut" to if (lutResult.ok) null else (lutResult.error ?: "读取 LUT 参数失败"),
+                "colorGrade" to if (gradeResult.ok) null else (gradeResult.error ?: "读取调色曲线失败"),
+                "mask" to if (maskResult.ok) null else (maskResult.error ?: "读取蒙版参数失败"),
+                "opacity" to if (opacityResult.ok) null else (opacityResult.error ?: "读取不透明度失败")
             ).forEach { (field, message) ->
                 if (message != null) fieldErrors[field] = message
             }
