@@ -170,6 +170,8 @@ jobs:
 
       - name: AI 模型实际文件体积审计器自检
         run: python3 tools/test_audit_model_artifacts.py
+      - name: AI 模型清单与磁盘制品一一核验自检
+        run: python3 tools/test_verify_model_artifact_set.py
 
       - name: AI 模型清单与下载器静态检查
         run: |
