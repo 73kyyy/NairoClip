@@ -28,6 +28,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
             "path": "model.onnx",
             "size_bytes": len(self.payload),
             "sha256": hashlib.sha256(self.payload).hexdigest(),
+            "delivery": "download",
         }
         data = {
             "schema_version": 1,
@@ -92,6 +93,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
             "path": "model.onnx.data",
             "size_bytes": len(sidecar),
             "sha256": hashlib.sha256(sidecar).hexdigest(),
+            "delivery": "download",
         })
         self.manifest.write_text(json.dumps(data), encoding="utf-8")
         report = verify(self.manifest, self.root)
@@ -99,6 +101,31 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         self.assertEqual(report["manifest_artifact_count"], 2)
         self.assertEqual(report["verified_total_bytes"], len(self.payload) + len(sidecar))
 
+
+    def test_delivery_partition_excludes_apk_payloads(self):
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        data["artifacts"].append({
+            "model_id": "tiny",
+            "path": "encoder.bin",
+            "size_bytes": 12,
+            "sha256": hashlib.sha256(b"bundled-model").hexdigest(),
+            "delivery": "apk",
+        })
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        report = verify(self.manifest, self.root, delivery="download")
+        self.assertTrue(report["complete"])
+        self.assertEqual(report["manifest_artifact_count"], 1)
+        self.assertEqual(report["delivery_filter"], "download")
+
+    def test_noncanonical_paths_are_rejected(self):
+        for unsafe in ("folder//model.onnx", "folder/./model.onnx", "C:/model.onnx"):
+            with self.subTest(path=unsafe):
+                data = json.loads(self.manifest.read_text(encoding="utf-8"))
+                data["artifacts"][0]["path"] = unsafe
+                self.manifest.write_text(json.dumps(data), encoding="utf-8")
+                report = verify(self.manifest, self.root)
+                self.assertFalse(report["complete"])
+                self.assertTrue(any("unsafe artifact path" in item for item in report["blockers"]))
 
 if __name__ == "__main__":
     unittest.main()
