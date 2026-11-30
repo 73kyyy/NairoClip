@@ -5032,6 +5032,14 @@ int32_t nc_model_resume_plan(const NcEditor* editor, const char* model_id,
         return failNc(NC_ERROR_UNSUPPORTED,
                       "该模型尚未通过 FP16 产物与签名 manifest 验收");
     }
+    const std::int64_t nowUnix = static_cast<std::int64_t>(std::time(nullptr));
+    std::string accessReason;
+    if (!appAccessAllowed(editor, nowUnix, 1800, &accessReason)) {
+        return failNc(NC_ERROR_LOCKED, accessReason);
+    }
+    if (!modelAccessAllowed(*info, editor->entitlement, nowUnix)) {
+        return failNc(NC_ERROR_LOCKED, "该模型需要有效的 Pro 会员权益");
+    }
     const DownloadResumePlan plan =
         planDownloadResume(info->id, info->version, downloaded_bytes);
     if (!plan.valid) {
