@@ -246,6 +246,26 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
                 self.assertFalse(report["complete"])
                 self.assertTrue(any("not on the closed-source commercial allowlist" in item for item in report["blockers"]))
 
+    def test_restricted_training_data_licenses_are_rejected(self):
+        for license_id in ("CC-BY-NC-4.0", "CC-BY-ND-4.0", "CC-BY-NC-ND-4.0", "CC-BY-SA-4.0", "LicenseRef-Research-Only", "LicenseRef-Custom"):
+            with self.subTest(license=license_id):
+                self.write_manifest()
+                data = json.loads(self.manifest.read_text(encoding="utf-8"))
+                data["artifacts"][0]["training_data_rights"]["datasets"][0]["license"] = license_id
+                self.manifest.write_text(json.dumps(data), encoding="utf-8")
+                report = verify(self.manifest, self.root)
+                self.assertFalse(report["complete"])
+                self.assertTrue(any("training dataset[0] license is not on the commercial-use allowlist" in item for item in report["blockers"]))
+
+    def test_cc0_training_data_license_is_accepted_with_explicit_rights(self):
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        dataset = data["artifacts"][0]["training_data_rights"]["datasets"][0]
+        dataset["license"] = "CC0-1.0"
+        dataset["license_url"] = "https://creativecommons.org/publicdomain/zero/1.0/"
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        report = verify(self.manifest, self.root)
+        self.assertTrue(report["complete"])
+
     def test_manifest_requires_explicit_commercial_and_training_data_rights(self):
         mutations = [
             (lambda artifact: artifact.update(license_url="http://example.com/license"), "HTTPS weight license evidence URL"),
