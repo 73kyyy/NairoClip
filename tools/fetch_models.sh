@@ -72,6 +72,10 @@ while IFS= read -r item; do
   [[ "$mobile_platforms_ok" == "true" ]] || die "同一模型必须同时声明 Android arm64 和 iOS arm64：$model_id"
   [[ "$delivery" == "apk" || "$delivery" == "download" ]] || die "模型 delivery 字段无效：$model_id/$rel"
 
+  # APK-delivered artifacts are staged and packaged by the Android build; this
+  # downloader handles only post-install download payloads.
+  [[ "$delivery" == "download" ]] || continue
+
   dest="$OUT/$model_id/$rel"
   mkdir -p "$(dirname "$dest")"
   if [[ -f "$dest" ]]; then
@@ -130,7 +134,7 @@ done < <(jq -c '.artifacts[]' "$MANIFEST")
 # A model_id-scoped run intentionally verifies only the selected entries above.
 if [[ -z "$ONLY" ]]; then
   command -v python3 >/dev/null 2>&1 || die "完整模型集验收需要 python3"
-  python3 "$ROOT/tools/verify_model_artifact_set.py" --manifest "$MANIFEST" --root "$OUT" \
+  python3 "$ROOT/tools/verify_model_artifact_set.py" --manifest "$MANIFEST" --root "$OUT" --delivery download \
     || die "磁盘模型文件与签名清单不一致"
   python3 "$ROOT/tools/audit_model_artifacts.py" --root "$OUT" --max-bytes "$max_models_bytes" \
     || die "实际模型文件体积审计失败"
