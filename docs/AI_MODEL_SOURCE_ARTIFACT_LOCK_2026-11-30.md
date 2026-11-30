@@ -292,3 +292,28 @@ Primary evidence:
 - Upstream license file: https://github.com/Rikorose/DeepFilterNet/blob/main/DeepFilterNet/LICENSE
 - Upstream training instructions: https://github.com/Rikorose/DeepFilterNet#training
 - Open checkpoint-scope clarification issue: https://github.com/Rikorose/DeepFilterNet/issues/712
+
+
+## Fourteenth source group: image/video denoising and VRT exclusion
+
+### VRT video restoration — explicitly excluded
+
+Official upstream: https://github.com/JingyunLiang/VRT
+
+VRT supports video denoising, video deblurring and video super-resolution, but its official README states that the project is released under CC-BY-NC, with most of the project under that license. CC-BY-NC is not permitted for NairoClip's commercial distribution. Therefore VRT code and pretrained checkpoints are excluded from the product candidate pool; do not download, convert, bundle or use them as teacher weights. The fact that some upstream dependencies have MIT or Apache-2.0 licenses does not override VRT's project-level non-commercial restriction.
+
+### SIDD dataset — possible clean retraining source, subject to source-asset audit
+
+Official dataset page: https://abdokamel.github.io/sidd/
+
+The official SIDD page states that the dataset and associated code repositories are under MIT. This is a potentially usable source for a NairoClip-owned image-denoising checkpoint, provided the exact dataset release/files, copyright notices and any embedded third-party assets are pinned and inventoried. Do not infer that a model trained on SIDD alone automatically clears unrelated datasets used by a public checkpoint.
+
+SCUNet's official code repository declares Apache-2.0, but its exact pretrained checkpoint provenance and training-data manifest must be independently pinned before any weight is considered. NAFNet is also not approved as a pretrained checkpoint: a current upstream issue requests explicit clarification of the checkpoint-specific weight license and redistribution scope. A permissive code license is not a substitute for a checkpoint grant.
+
+Decision: prefer an isolated clean retraining evaluation using a permissively licensed architecture and an audited SIDD-only training manifest, rather than importing VRT or assuming an upstream SCUNet/NAFNet checkpoint is cleared. Any new checkpoint must have a documented training manifest, commercial derived-weight grant, exact artifact bytes/SHA-256, true FP16 ONNX compute, and Android/iOS parity. No image/video denoising model binary was downloaded or added in this pass.
+
+Primary evidence:
+- VRT's own README identifies CC-BY-NC licensing: https://github.com/JingyunLiang/VRT
+- SIDD's official dataset page states MIT: https://abdokamel.github.io/sidd/
+- SCUNet official license: https://github.com/cszn/SCUNet/blob/main/LICENSE
+- NAFNet checkpoint-scope clarification issue: https://github.com/megvii-research/NAFNet/issues/194
