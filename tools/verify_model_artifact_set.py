@@ -110,6 +110,8 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
                         blockers.append(f"{model_id}: training dataset[{dataset_index}] has no name")
                     if not isinstance(dataset.get("version"), str) or not dataset["version"].strip():
                         blockers.append(f"{model_id}: training dataset[{dataset_index}] has no pinned version")
+                    if not isinstance(dataset.get("content_manifest_sha256"), str) or not SHA256_RE.fullmatch(dataset["content_manifest_sha256"]):
+                        blockers.append(f"{model_id}: training dataset[{dataset_index}] has no valid content-manifest SHA-256")
                     if not isinstance(dataset.get("license"), str) or not dataset["license"].strip():
                         blockers.append(f"{model_id}: training dataset[{dataset_index}] has no license")
                     if not is_https_url(dataset.get("license_url")):

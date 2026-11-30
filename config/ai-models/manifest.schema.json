@@ -186,7 +186,8 @@
                     "commercial_use",
                     "derived_weights_allowed",
                     "source_url",
-                    "attribution_text"
+                    "attribution_text",
+                    "content_manifest_sha256"
                   ],
                   "properties": {
                     "name": {
@@ -221,6 +222,11 @@
                       "type": "string",
                       "minLength": 1,
                       "description": "Exact attribution/copyright notice to retain in NairoClip distribution where required."
+                    },
+                    "content_manifest_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-fA-F0-9]{64}$",
+                      "description": "SHA-256 of the exact pinned dataset/subset file manifest used for training."
                     }
                   }
                 }
