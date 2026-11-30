@@ -139,6 +139,15 @@ FAQ 原文：
 - **上游协议突变预案**：已下载旧版本模型——评估后决定「继续允许已下载用户使用」
   或「推送新版本替换」；新安装一律使用新版本。
 
+### 2.4 新增候选模型的发布阻断状态（非已批准清单）
+
+| 模型 | 规划功能 ID | 上游信息 | 当前阻断项 | 生产状态 |
+|---|---:|---|---|---|
+| DeepLPF | 17 | 作者当前仓库声明 MIT；提供基于 MIT-Adobe FiveK 训练的 checkpoint | checkpoint 再分发权及训练数据/衍生权重商业权利未形成独立证据；FP16 ONNX/设备验收未完成 | Pending；禁止生产下载/安装/推理 |
+| NeuFlow v2 | 18 | 官方仓库声明 Apache-2.0，包含 mixed checkpoint | checkpoint 许可适用范围及 FlyingChairs/FlyingThings3D/Sintel/KITTI/HD1K 数据权利仍需逐项核验；FP16 ONNX/设备验收未完成 | Pending；禁止生产下载/安装/推理 |
+
+以上候选已在 Core 目录中登记为 `pending-artifact-validation`，不等同于本节 2.1 的已核准模型。任何候选项只有完成代码/权重/训练数据许可审查、固定 revision、制品哈希与三端验收后，方可从 Pending 转为可发布。
+
 ---
 
 ## 三、三端功能对等原则（强制）
