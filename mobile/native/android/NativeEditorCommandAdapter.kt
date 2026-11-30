@@ -1183,6 +1183,45 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         }
     }
 
+    /** Move a clip to another unlocked, visible engine track and refresh the authoritative snapshot. */
+    fun moveClipToTrackAndReadEditorState(
+        source: ClipTarget,
+        targetTrackIndex: Int,
+        newStartUs: Long
+    ): Result<EditorStateSnapshot> = bridge.withEditorStateLock {
+        if (targetTrackIndex < 0 || newStartUs < 0L) {
+            return@withEditorStateLock Result(false, error = "目标轨道或片段起点无效")
+        }
+        val before = readTimelineSnapshotLocked()
+        if (!before.ok) {
+            return@withEditorStateLock Result(false, error = before.error ?: "编辑前无法读取工程时间轴")
+        }
+        val tracks = before.value?.tracks ?: return@withEditorStateLock Result(false, error = "工程轨道快照缺失")
+        val sourceTrack = tracks.firstOrNull { it.engineIndex == source.trackIndex }
+            ?: return@withEditorStateLock Result(false, error = "源轨道已不存在")
+        val targetTrack = tracks.firstOrNull { it.engineIndex == targetTrackIndex }
+            ?: return@withEditorStateLock Result(false, error = "目标轨道已不存在")
+        if (sourceTrack.locked || targetTrack.locked || !targetTrack.visible) {
+            return@withEditorStateLock Result(false, error = "源轨道或目标轨道已锁定/隐藏，不能跨轨移动")
+        }
+        if (sourceTrack.clips.none { it.id == source.clipId }) {
+            return@withEditorStateLock Result(false, error = "目标片段已不存在")
+        }
+        if (source.trackIndex == targetTrackIndex) {
+            return@withEditorStateLock Result(false, error = "跨轨移动的目标轨道与源轨道相同")
+        }
+        val args = JSONObject()
+            .put("from_track", source.trackIndex)
+            .put("to_track", targetTrackIndex)
+            .put("clip_id", source.clipId)
+            .put("start_us", newStartUs)
+        val changed = invoke("move_to_track", args) { Unit }
+        if (!changed.ok) {
+            return@withEditorStateLock Result(false, error = changed.error ?: "跨轨移动失败")
+        }
+        readEditorStateSnapshotLocked()
+    }
+
     /** Trim the source/timeline in-point while preserving the clip's end. */
     fun trimClipStartAndReadEditorState(
         target: ClipTarget,
