@@ -505,7 +505,11 @@ class NativeTimelineView(context: Context) : View(context) {
             if (!NativeTimelineRulerSpec.overlapsPlayheadReadout(
                     labelCenterX = x,
                     labelWidth = labelWidth,
-                    readoutCenterX = playheadXPosition(),
+                    readoutCenterX = NativeTimelineRulerSpec.clampedReadoutCenterX(
+                        viewportWidth = width.toFloat(),
+                        desiredCenterX = playheadXPosition(),
+                        readoutWidth = readoutWidth
+                    ),
                     readoutWidth = readoutWidth,
                     gapPx = 2f * density
                 )
@@ -777,7 +781,12 @@ class NativeTimelineView(context: Context) : View(context) {
         val text = formatTime(playheadUs / 1_000_000L)
         val width = readoutPaint.measureText(text) + 8f * density
         val top = 2f * density
-        val left = (centerX - width / 2f).coerceIn(0f, (this.width - width).coerceAtLeast(0f))
+        val readoutCenterX = NativeTimelineRulerSpec.clampedReadoutCenterX(
+            viewportWidth = this.width.toFloat(),
+            desiredCenterX = centerX,
+            readoutWidth = width
+        )
+        val left = readoutCenterX - width / 2f
         val rect = RectF(left, top, left + width, top + 13f * density)
         canvas.drawRoundRect(rect, 2f * density, 2f * density, playheadCapPaint)
         canvas.drawText(text, rect.left + 4f * density, rect.bottom - 3f * density, readoutPaint)
