@@ -33,8 +33,8 @@
 5. BOPBTL 上游仓库已归档，README 说明主要用于学术研究，但仓库同时明确代码与预训练模型使用 MIT。商用分发前必须把 MIT LICENSE、README 用途声明、依赖与权重来源一并交法务复核；未完成复核不得发布模型制品。
 6. DDColor 使用 `ddcolor_paper_tiny.pth`，不使用 912 MB 的 full `ddcolor_paper.pth`。FP16 ONNX 的精确字节数仍须实际转换后测量。
 
-7. DeepLPF 存在不同上游仓库：原始 `parisots/DeepLPF` 文件声明 BSD-0-Clause；作者维护的 `sjmoran/deeplpf-image-enhancement` 仓库声明 MIT，并提供 Adobe-DPE checkpoint。必须锁定唯一代码/权重来源并分别审查权重再分发和 Adobe FiveK 数据衍生权利；不能将两个仓库的许可混为一谈。未取得明确商用权利前不得使用公开 checkpoint，优先以商业授权数据重训同一架构。
-8. NeuFlow v2 官方仓库声明 Apache-2.0 并包含 mixed checkpoint，但这只说明代码/仓库分发许可，不能覆盖训练数据。上游 README 列出的 FlyingChairs 与 Freiburg SceneFlow/FlyingThings3D 官方条款均明确禁止商业使用；KITTI 为 CC BY-NC-SA 3.0；MPI Sintel 许可仅限非商业科学研究，并明确禁止用于商业产品/服务或训练商业神经网络；HD1K 权利未明确。上游未充分披露 mixed checkpoint 的逐项训练数据组成。当前按商用发布阻断处理：需取得相关数据权利人对训练及衍生权重商业分发的书面许可，或以明确商用授权数据重训后再评估。
+7. DeepLPF 存在不同上游仓库：原始 `parisots/DeepLPF` 文件声明 BSD-0-Clause；作者维护的 `sjmoran/deeplpf-image-enhancement` 仓库声明 MIT，并提供 Adobe-DPE checkpoint。MIT-Adobe FiveK 官方 `LicenseAdobeMIT.txt` 明确限定研究用途，禁止以商业优势或金钱报酬为目的使用（https://data.csail.mit.edu/graphics/fivek/legal/LicenseAdobeMIT.txt；Adobe 对应许可 https://data.csail.mit.edu/graphics/fivek/legal/LicenseAdobe.txt）。必须锁定唯一代码/权重来源并分别审查权重再分发和训练数据衍生权利；不能将两个仓库的许可混为一谈。未取得明确商用权利前不得使用公开 checkpoint，优先以商业授权数据重训同一架构。
+8. NeuFlow v2 官方仓库声明 Apache-2.0 并包含 mixed checkpoint，但这只说明代码/仓库分发许可，不能覆盖训练数据。上游 README 列出的 FlyingChairs 与 Freiburg SceneFlow/FlyingThings3D 官方条款均明确禁止商业使用（https://lmbweb.informatik.uni-freiburg.de/resources/datasets/FlyingChairs.en.html；https://lmbweb.informatik.uni-freiburg.de/resources/datasets/SceneFlowDatasets.en.html）；KITTI 为 CC BY-NC-SA 3.0（https://www.cvlibs.net/datasets/kitti/）；MPI Sintel 许可仅限非商业科学研究，并明确禁止用于商业产品/服务或训练商业神经网络（https://sintel.is.tue.mpg.de/license）；HD1K 权利未明确。上游未充分披露 mixed checkpoint 的逐项训练数据组成。当前按商用发布阻断处理：需取得相关数据权利人对训练及衍生权重商业分发的书面许可，或以明确商用授权数据重训后再评估。
 
 ## 3. 模型/算法复用与避免重复
 
@@ -121,7 +121,7 @@
 
 ## 9. 2026-11-30 全模型体积预估（非生产 manifest）
 
-按目前所有已选模型与本规划新增模型的公开参数/权重尺寸，先做一次保守容量盘点。单位统一按十进制 MB 估算，最终以转换后的 FP16 ONNX 文件精确字节数为准。
+按目前已选模型与本规划新增候选模型的公开参数/权重尺寸，先做一次保守容量盘点。单位统一按十进制 MB 估算，最终以转换后的 FP16 ONNX 文件精确字节数为准。**本估算包含 DeepLPF 与 NeuFlow v2 等尚未取得商业权利批准的候选模型，仅用于预算压力测试，不表示它们可进入生产 manifest 或可商用发布。
 
 ### 9.1 现有模型集合
 
@@ -148,7 +148,7 @@
 | DDColor Tiny | 110 | 220 MB 源 checkpoint 折半 |
 | NAFNet GoPro width32 | 33 | 约 66 MB FP32 源 checkpoint 折半 |
 | DeepLPF | 3.45 | 1.7M 参数 × 2 bytes；须先解决训练数据商业权利，现有公开权重暂不直接打包 |
-| NeuFlow v2 | 17.25 | 约 34.5 MB FP32 mixed checkpoint 折半 |
+| NeuFlow v2 | 17.25 | 约 34.5 MB FP32 mixed checkpoint 折半；仅预算估算，训练数据商业权利未清，禁止生产分发 |
 | **新增模型已知小计** | **163.70** | 不含 BOPBTL Global / Face 两组 checkpoint |
 
 ### 9.3 当前可计算总量与预算判断
