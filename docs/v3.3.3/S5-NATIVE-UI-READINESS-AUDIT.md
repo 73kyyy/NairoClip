@@ -1511,3 +1511,15 @@ This section records parameter domains that are explicitly enforced by the curre
 - Mask feather is stored as a normalized core value, but this does not authorize a free numeric editor. Preserve the separate preset-only UX constraint.
 
 This is a static source audit of `NativeEditorCommandAdapter.kt`, `NativeEditorHost.kt`, `NativeEditorHostController.kt`, `NativeKeyframeValueRules.kt` and `NativeEditorContracts.kt`. No Gradle build, Kotlin/JVM tests, Compose run, screenshot comparison or device test was executed. The native editor screen remains intentionally empty during the UI reset; this audit does not mark the editor UI or parameter panels complete.
+
+
+#### 2026-11-30 implementation follow-up: explicit parameter-panel read status
+
+The previously identified silent partial-read gap has been addressed in the isolated editor-reset branch:
+
+- `ClipEditorPanelSnapshot` now carries a stable-keyed `readErrors` map. It records transform, each keyframe channel, audio, denoise, speed curve, filter, LUT, color grade, mask and opacity read failures. Failed keyframe reads are no longer silently omitted; if transform read fails, dependent keyframe channels are explicitly marked unavailable because they cannot be safely read.
+- Failed field reads receive a fallback diagnostic even if an adapter failure has no message. Successfully read fields remain available in the same snapshot, so one unsupported/failed field does not erase unrelated valid panel state.
+- `NativeEditorHost` now exposes `clipPanelLoading` and `clipPanelReadErrors` through the retained `NativeEditorScreen` contract. It clears stale status when selection is cleared, marks the panel loading while a selected clip is read, forwards field-level diagnostics on partial success, and forwards aggregate read failure under the `panel` key.
+- The screen remains intentionally empty, so these are host-to-screen status contracts for the rebuilt UI, not visible error rendering or proof of a finished parameter panel. The future UI must distinguish loading, field error, unavailable, and successfully read values, and must never treat a null field as a saved default.
+- Changes are limited to `NativeEditorCommandAdapter.kt`, `NativeEditorHost.kt` and `NativeEditorScreen.kt`. No timeline implementation, formal Activity entry, WebView fallback, other UI page, AI model task or separate timeline-window task was changed.
+- No Gradle build, unit test, Compose render, screenshot comparison or real-device verification was run. This remains source-level implementation only.
