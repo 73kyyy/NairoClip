@@ -17,7 +17,7 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 bytes() { wc -c < "$1" | tr -d ' '; }
 safe_relative_path() {
   local value="$1" part
-  [[ -n "$value" && "$value" != /* && "$value" != *\\* && "$value" != *//* ]] || return 1
+  [[ -n "$value" && "$value" != /* && "$value" != */ && "$value" != *\\* && "$value" != *//* ]] || return 1
   IFS=/ read -r -a parts <<< "$value"
   for part in "${parts[@]}"; do
     [[ -n "$part" && "$part" != "." && "$part" != ".." && "$part" != *:* ]] || return 1
@@ -29,7 +29,14 @@ sha256_file() {
   else die "需要 sha256sum 或 shasum"; fi
 }
 
-[[ ! -L "$OUT" ]] || die "模型下载根目录不能是符号链接：$OUT"
+if [[ "$OUT" != /* ]]; then OUT="$PWD/$OUT"; fi
+probe="$OUT"
+while [[ "$probe" != "/" && -n "$probe" ]]; do
+  [[ ! -L "$probe" ]] || die "模型下载根路径及其父目录不能包含符号链接：$probe"
+  next_probe="$(dirname "$probe")"
+  [[ "$next_probe" != "$probe" ]] || break
+  probe="$next_probe"
+done
 [[ -f "$MANIFEST" ]] || die "缺少已审核模型清单：$MANIFEST；未提供清单时禁止下载旧模型或浮动版本。"
 [[ -f "$SIGNATURE" ]] || die "缺少模型清单签名：$SIGNATURE"
 [[ -f "$PUBLIC_KEY" ]] || die "缺少受信任的模型清单公钥：$PUBLIC_KEY"
