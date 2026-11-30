@@ -63,6 +63,13 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         self.manifest.write_text(json.dumps(data), encoding="utf-8")
 
 
+    def test_legacy_manifest_schema_v1_is_rejected(self):
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        data["schema_version"] = 1
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            verify(self.manifest, self.root)
+
     def test_manifest_version_is_required(self):
         for invalid in (None, "", "   "):
             with self.subTest(manifest_version=invalid):
