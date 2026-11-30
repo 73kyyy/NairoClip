@@ -330,6 +330,15 @@ class NativeTimelineView(context: Context) : View(context) {
             ) {
                 selectedClip = null
             }
+            val gesture = activeClipGesture ?: pendingClipGesture
+            if (gesture != null && tracks.none { track ->
+                    track.id == gesture.trackId && !track.locked && track.visible &&
+                        track.clips.any { it.id == gesture.clipId }
+                }
+            ) {
+                activeClipGesture = null
+                pendingClipGesture = null
+            }
         }
 
         val safeDurationUs = totalDurationUs.coerceAtLeast(1L)
@@ -929,6 +938,7 @@ class NativeTimelineView(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_UP -> {
+                activeClipGesture?.let { updateActiveClipGesture(event.x) }
                 val completedClipGesture = activeClipGesture
                 if (completedClipGesture != null && !gestureHadMultiplePointers) {
                     when (completedClipGesture.mode) {
