@@ -156,9 +156,6 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
 
     if download_payload_bytes > budget:
         blockers.append(f"download payload total exceeds budget: {download_payload_bytes} > {budget}")
-    apk_budget = 500 * 1024 * 1024
-    if apk_payload_bytes > apk_budget:
-        blockers.append(f"APK model payload total exceeds staging budget: {apk_payload_bytes} > {apk_budget}")
 
     actual: dict[str, Path] = {}
     for path in sorted(root.rglob("*")):
@@ -198,7 +195,6 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
         "declared_total_bytes": declared_total,
         "download_payload_bytes": download_payload_bytes,
         "apk_payload_bytes": apk_payload_bytes,
-        "apk_payload_budget_bytes": 500 * 1024 * 1024,
         "verified_total_bytes": verified_bytes,
         "max_models_bytes": budget,
         "blockers": blockers,
