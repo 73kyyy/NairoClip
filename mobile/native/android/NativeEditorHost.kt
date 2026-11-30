@@ -60,6 +60,9 @@ fun NativeEditorHost(
     }
     val state by controller.state.collectAsState()
     val latestSelectedClip by rememberUpdatedState(state.selectedClip)
+    var pendingTransform by remember(state.selectedClip) { mutableStateOf<NativeTransform?>(null) }
+    var pendingAnchor by remember(state.selectedClip) { mutableStateOf<Int?>(null) }
+    var transformIntentRevision by remember(state.selectedClip) { mutableStateOf(0L) }
     var isImportingImages by remember(projectName) { mutableStateOf(false) }
     var imagePanelMessage by remember(projectName) { mutableStateOf<String?>(null) }
     var isImportingMedia by remember(projectName) { mutableStateOf(false) }
@@ -523,20 +526,70 @@ fun NativeEditorHost(
         transitionTypesReadError = transitionTypesReadError,
         subtitleCues = subtitleCues,
         onTransformChanged = { track, clipId, value ->
-            transform = value
-            controller.setTransform(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                value,
-                anchor = anchor
-            )
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val nextAnchor = pendingAnchor ?: anchor
+            pendingTransform = value
+            pendingAnchor = nextAnchor
+            transformIntentRevision += 1L
+            val revision = transformIntentRevision
+            val job = controller.setTransform(target, value, anchor = nextAnchor)
+            scope.launch {
+                job.join()
+                val mutationError = controller.state.value.errorMessage
+                val readback = withContext(Dispatchers.IO) { adapter.getTransform(target) }
+                currentCoroutineContext().ensureActive()
+                if (latestSelectedClip != target || revision != transformIntentRevision) return@launch
+                val confirmed = readback.value
+                pendingTransform = null
+                pendingAnchor = null
+                if (readback.ok && confirmed != null) {
+                    transform = confirmed.transform
+                    anchor = confirmed.anchor
+                    clipPanelReadErrors = if (mutationError == null) {
+                        clipPanelReadErrors - "transform"
+                    } else {
+                        clipPanelReadErrors + ("transform" to mutationError)
+                    }
+                } else {
+                    clipPanelReadErrors = clipPanelReadErrors + (
+                        "transform" to (readback.error ?: mutationError ?: "写入后读取变换状态失败")
+                    )
+                }
+                keyframeRevision += 1
+            }
         },
         onAnchorChanged = { track, clipId, value ->
-            anchor = value
-            controller.setTransform(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                transform,
-                anchor = value
-            )
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val nextTransform = pendingTransform ?: transform
+            pendingTransform = nextTransform
+            pendingAnchor = value
+            transformIntentRevision += 1L
+            val revision = transformIntentRevision
+            val job = controller.setTransform(target, nextTransform, anchor = value)
+            scope.launch {
+                job.join()
+                val mutationError = controller.state.value.errorMessage
+                val readback = withContext(Dispatchers.IO) { adapter.getTransform(target) }
+                currentCoroutineContext().ensureActive()
+                if (latestSelectedClip != target || revision != transformIntentRevision) return@launch
+                val confirmed = readback.value
+                pendingTransform = null
+                pendingAnchor = null
+                if (readback.ok && confirmed != null) {
+                    transform = confirmed.transform
+                    anchor = confirmed.anchor
+                    clipPanelReadErrors = if (mutationError == null) {
+                        clipPanelReadErrors - "transform"
+                    } else {
+                        clipPanelReadErrors + ("transform" to mutationError)
+                    }
+                } else {
+                    clipPanelReadErrors = clipPanelReadErrors + (
+                        "transform" to (readback.error ?: mutationError ?: "写入后读取变换状态失败")
+                    )
+                }
+                keyframeRevision += 1
+            }
         },
         onInsertKeyframe = { track, clipId, parameter ->
             val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
