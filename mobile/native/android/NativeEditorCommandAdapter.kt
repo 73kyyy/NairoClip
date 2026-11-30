@@ -1976,6 +1976,70 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         }
     }
 
+    /**
+     * Engine-authoritative chroma-key parameters. The C ABI getter does not
+     * persist/expose the selected quality tier, so quality is intentionally
+     * not represented in this readback model.
+     */
+    data class ClipChromaKeyState(
+        val enabled: Boolean,
+        val keyColorRgb: Int,
+        val innerThreshold: Double,
+        val outerThreshold: Double,
+        val spillSuppression: Double
+    )
+
+    fun readClipChromaKey(target: ClipTarget): Result<ClipChromaKeyState> =
+        bridge.withEditorStateLock {
+            val valid = validateEditableClipLocked(target)
+            if (!valid.ok) return@withEditorStateLock Result(false, error = valid.error)
+            invoke("nc_get_clip_chroma_key", targetArgs(target)) { payload ->
+                val enabled = payload.getInt("enabled")
+                val rgb = payload.getInt("key_color_rgb")
+                val inner = payload.getDouble("inner")
+                val outer = payload.getDouble("outer")
+                val spill = payload.getDouble("spill")
+                require(enabled in 0..1)
+                require(rgb in 0..0xFFFFFF)
+                require(inner.isFinite() && inner in 0.0..1.0)
+                require(outer.isFinite() && outer in 0.0..1.0)
+                require(spill.isFinite() && spill in 0.0..1.0)
+                require(enabled == 0 || outer > inner)
+                ClipChromaKeyState(enabled == 1, rgb, inner, outer, spill)
+            }
+        }
+
+    /** Writes Pro-gated chroma-key parameters and confirms the persisted values by JNI readback. */
+    fun setClipChromaKeyAndRead(
+        target: ClipTarget,
+        state: ClipChromaKeyState,
+        quality: Int
+    ): Result<ClipChromaKeyState> {
+        if (quality !in 0..1 || state.keyColorRgb !in 0..0xFFFFFF ||
+            !state.innerThreshold.isFinite() || state.innerThreshold !in 0.0..1.0 ||
+            !state.outerThreshold.isFinite() || state.outerThreshold !in 0.0..1.0 ||
+            !state.spillSuppression.isFinite() || state.spillSuppression !in 0.0..1.0 ||
+            (state.enabled && state.innerThreshold >= state.outerThreshold)
+        ) return Result(false, error = "色度抠像参数无效")
+        return bridge.withEditorStateLock {
+            val valid = validateEditableClipLocked(target)
+            if (!valid.ok) return@withEditorStateLock Result(false, error = valid.error)
+            val color = "#%06X".format(java.util.Locale.ROOT, state.keyColorRgb)
+            val changed = invoke(
+                "nc_set_clip_chroma_key",
+                targetArgs(target)
+                    .put("key", color)
+                    .put("inner", state.innerThreshold)
+                    .put("outer", state.outerThreshold)
+                    .put("spill", state.spillSuppression)
+                    .put("quality", quality)
+                    .put("enabled", if (state.enabled) 1 else 0)
+            ) { Unit }
+            if (!changed.ok) return@withEditorStateLock Result(false, error = changed.error)
+            readClipChromaKey(target)
+        }
+    }
+
     data class ClipMaskState(
         val shape: Int,
         val centerX: Double,
