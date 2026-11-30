@@ -62,7 +62,20 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
     if any(ancestor.is_symlink() for ancestor in (root, *root.parents)) or not root.is_dir():
         raise ValueError(f"model root and its parent path must not contain symlinks: {root}")
 
+    all_manifest_payload_bytes = sum(
+        artifact.get("size_bytes", 0)
+        for artifact in artifacts
+        if isinstance(artifact, dict)
+        and isinstance(artifact.get("size_bytes"), int)
+        and not isinstance(artifact.get("size_bytes"), bool)
+        and artifact.get("size_bytes") > 0
+    )
     blockers: list[str] = []
+    if all_manifest_payload_bytes > budget:
+        blockers.append(
+            "all model artifact payloads exceed shared manifest budget: "
+            f"{all_manifest_payload_bytes} > {budget}"
+        )
     expected: dict[str, dict[str, Any]] = {}
     declared_total = 0
     download_payload_bytes = 0
@@ -196,7 +209,7 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
         "download_payload_bytes": download_payload_bytes,
         "apk_payload_bytes": apk_payload_bytes,
         "verified_total_bytes": verified_bytes,
-        "max_models_bytes": budget,
+        "max_models_bytes": budget,\n        "all_manifest_payload_bytes": all_manifest_payload_bytes,
         "blockers": blockers,
     }
 
