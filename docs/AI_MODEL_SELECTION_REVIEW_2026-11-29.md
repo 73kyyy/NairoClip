@@ -215,3 +215,8 @@ Do not bind a new model ID to a guessed public checkpoint. For each affected cap
 The only hard size limit is the combined installed application + APK-resident models + downloaded models <= 1.8 GiB. No separate APK or download partition ceiling is permitted. The mandatory application-wide online heartbeat and server-confirmed Pro entitlement remain unchanged.
 
 **Current delivery status:** no replacement weights, retrained checkpoints, FP16 ONNX files, signed production manifest, or exact final model footprint are claimed delivered by this correction. CI validates the guards and build; it does not validate model quality or confer dataset rights.
+
+## Depth replacement follow-up — ZipDepth architecture only
+
+The official ZipDepth implementation is now recorded as a possible lightweight mobile architecture, not as an approved pretrained model. Its code is MIT at inspected revision `91f3fd21e131641f51e8d35736d1958350180e3a`, with a 6.1M-parameter NPU-oriented ONNX export path. Its published weights are excluded: the upstream README says they were distilled from Depth Anything V2 Large pseudo-depth and trained on 14.1M samples across 17 public datasets, including SA-1B, with no single commercial derived-weight redistribution grant. Only a fresh NairoClip-trained checkpoint on a fully cleared corpus and a cleared teacher may be evaluated. No upstream ZipDepth or Depth Anything V2 Large weights may enter staging. Mobile parity, FP16 graph compute and quality remain untested.
+
