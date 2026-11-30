@@ -15,6 +15,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <ctime>
 #include <string>
 
 #include "nairoclip/core/capi.h"
@@ -26,6 +27,14 @@ namespace {
 struct Fixture {
     NcEditor* ed = nullptr;
     uint64_t clipId = 0;
+
+    bool grantPro() {
+        if (ed == nullptr) return false;
+        const auto now = static_cast<std::int64_t>(std::time(nullptr));
+        return nc_heartbeat_handle(ed, now, 1, 1, 0, 1, 3, 1, 0,
+                                   "S1-2 test Pro heartbeat", nullptr, nullptr) == NC_OK &&
+               nc_get_entitlement(ed) == 1;
+    }
 
     Fixture() {
         ed = nc_editor_create();
@@ -253,7 +262,7 @@ NC_TEST(S1_2, Sf1InvalidTypeRejected) {
 NC_TEST(S1_2, Sf2RgbSynthesizedAndThresholds) {
     Fixture f;
     NC_CHECK(f.ed != nullptr);
-    nc_set_entitlement(f.ed, 1, 1, 0);   // Pro：抠像受权益门控
+    NC_CHECK(f.grantPro());
     // 纯红 + 阈值（旧实现：键色恒默认绿、阈值恒默认）
     NC_CHECK(f.isOk("chroma", j("{\"track\":0,\"clip\":%llu,"
                                 "\"key_r\":255,\"key_g\":0,\"key_b\":0,"
@@ -271,7 +280,7 @@ NC_TEST(S1_2, Sf2RgbSynthesizedAndThresholds) {
 NC_TEST(S1_2, Sf2InnerNotLessThanOuterRejected) {
     Fixture f;
     NC_CHECK(f.ed != nullptr);
-    nc_set_entitlement(f.ed, 1, 1, 0);
+    NC_CHECK(f.grantPro());
     // inner >= outer 必须报错，且**不得自动交换**
     const std::string r = f.run("chroma",
         j("{\"track\":0,\"clip\":%llu,\"key_r\":0,\"key_g\":255,\"key_b\":0,"
@@ -283,7 +292,7 @@ NC_TEST(S1_2, Sf2InnerNotLessThanOuterRejected) {
 NC_TEST(S1_2, Sf2IncompleteRgbRejected) {
     Fixture f;
     NC_CHECK(f.ed != nullptr);
-    nc_set_entitlement(f.ed, 1, 1, 0);
+    NC_CHECK(f.grantPro());
     const std::string r = f.run("chroma",
         j("{\"track\":0,\"clip\":%llu,\"key_r\":255}", (unsigned long long)f.clipId));
     NC_CHECK(r.find("\"ok\":false") != std::string::npos);
