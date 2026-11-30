@@ -94,7 +94,8 @@
           },
           "license": {
             "type": "string",
-            "minLength": 1
+            "enum": ["Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib"],
+            "description": "Only permissive licenses approved for closed-source commercial distribution; copyleft, source-available and non-commercial licenses are forbidden."
           },
           "license_url": {
             "type": "string",
