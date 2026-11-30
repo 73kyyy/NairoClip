@@ -68,6 +68,7 @@ data class NativeTimelineSnapshot(
                 val sourceTracks = state.optJSONArray("tracks") ?: return null
 
                 val assetNames = HashMap<Long, String>()
+                val assetTypes = HashMap<Long, Int>()
                 val assetIds = HashSet<Long>()
                 val parsedAssets = ArrayList<NativeTimelineAsset>()
                 val sourceAssets = state.optJSONArray("assets")
@@ -88,6 +89,7 @@ data class NativeTimelineSnapshot(
                         }
                         val path = asset.optString("path", "").takeIf { it.isNotBlank() }
                         assetNames[id] = name
+                        assetTypes[id] = type
                         parsedAssets += NativeTimelineAsset(id, name, type, assetDurationUs, path)
                     }
                 }
@@ -193,12 +195,14 @@ data class NativeTimelineSnapshot(
                             reversed = reversedValue == 1L,
                             frozen = frozenValue == 1L,
                             hasSpeedCurve = speedCurveValue == 1L,
-                            assetId = assetId
+                            assetId = assetId,
+                            mediaType = assetTypes[assetId] ?: -1
                         )
                     }
 
                     tracks += NativeTimelineTrack(
                         id = trackId,
+                        trackType = sourceTrack.longField("type")?.takeIf { it in 0L..4L }?.toInt() ?: return null,
                         name = sourceTrack.optString("name", "轨道 $trackId")
                             .ifBlank { "轨道 $trackId" },
                         clips = clips,
