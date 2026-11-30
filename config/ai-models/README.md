@@ -1,5 +1,8 @@
 # Signed AI model manifest
 
+> **2026-11-30 clean-license decision:** This file's earlier screening tables are historical discovery notes, not production approvals. The current authoritative disposition is `docs/AI_MODEL_LICENSE_CLEAN_REPLACEMENT_PLAN_2026-11-30.md`. In particular, EdgeTAM and NanoVSR-644k pretrained checkpoints are blocked pending training-data/derived-weight rights; RVM GPL-3.0 is excluded; the currently listed rights-held checkpoints remain `sizeBytes=0` and unavailable for download/install/inference. No model is production-ready merely because its repository code license is Apache/MIT/BSD.
+
+
 The production manifest belongs here, outside the ignored `/models/` weights directory:
 
 - `manifest.json`: versioned artifact metadata.
