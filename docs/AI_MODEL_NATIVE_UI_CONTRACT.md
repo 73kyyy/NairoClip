@@ -99,7 +99,7 @@ Core 的 AI 功能级 Pro 策略（`aiFeatureRequiresPro`）为：功能 ID `1/2
 | 深度图（8） | `depth_anything_3_small_fp16` | 禁止访问/下载/安装/启动 | 权益通过后允许（仍需模型产物验收） |
 | 智能抠像（1） | 暂无获批本地模型 | 禁止 Pro 功能 | 仅服务端确认 Pro 后允许 |
 
-当前免费模型目录项：Whisper ASR、GTCRN、PP-OCRv6、EdgeTAM、TAPNext++、RF-DETR Nano；视频时序超分候选尚未选定生产模型，当前暂按非 Pro 功能策略登记。以上“允许”只表示会员门控通过，不代表模型已下载、产物已验收或推理 Session 可执行。所有模型仍受全软件在线心跳门禁约束。
+当前免费模型目录项：Whisper ASR、GTCRN、PP-OCRv6、EdgeTAM、TAPNext++、RF-DETR Nano；视频时序超分候选尚未选定生产模型，当前暂按非 Pro 功能策略登记。以上“允许”只表示会员门控通过，不代表模型已下载、产物已验收或推理 Session 可执行。所有模型仍受全软件在线心跳门禁约束。 `nc_ai_feature_access` 的返回值也只代表全局在线授权与登录/Pro 权益门控，不代表模型或推理运行时已就绪。Android/iOS Facade 已分别暴露 `entitlementAllowed`、`canDownload` 与 `runtimeReady`：前两项分别表示授权状态和签名模型清单可下载状态；由于 feature→model resolver、真实 Adapter、Execution Provider 与 Session readiness 尚未交付，当前 `runtimeReady` 必须保持 `false`。UI 不得仅凭 `nc_ai_feature_access == 1` 或 `allowed == 1` 启动 AI 任务；只有运行时真实 Session 验证通过后，才可开放任务执行。
 
 ### 统一任务语义
 
