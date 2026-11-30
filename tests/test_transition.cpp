@@ -58,6 +58,10 @@ NC_TEST(Transition, RejectsDurationAboveDocumentedMaximum) {
     NC_CHECK(!r.isOk());
     NC_CHECK(r.code == ErrorCode::OutOfRange);
 }
+NC_TEST(Transition, DurationRangeIncludesBothDocumentedEndpoints) {
+    NC_CHECK(transitionDurationValid(Rational::make(1, 10)));
+    NC_CHECK(transitionDurationValid(Rational::make(2)));
+}
 NC_TEST(Transition, RejectsMissingClips) {
     const Track track = makeTrack();
     Transition tr = makeTransition(1, TransitionType::CrossDissolve, Rational::make(1));
