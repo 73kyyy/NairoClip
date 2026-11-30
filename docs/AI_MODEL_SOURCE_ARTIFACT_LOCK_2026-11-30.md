@@ -456,3 +456,17 @@ Primary evidence:
 - OpenASR pack page: FP16/q8/q4 displayed sizes, memory/RTF claims, conversion lineage and inherited Apache license: https://huggingface.co/OpenASR/xasr-zh-en
 - Official X-ASR project source: https://github.com/Gilgamesh-J/X-ASR
 - sherpa-onnx runtime: https://github.com/k2-fsa/sherpa-onnx
+
+
+## X-ASR-zh-en follow-up: upstream confirms in-house training corpus, but no rights ledger (2026-11-30)
+
+A direct upstream maintainer response in X-ASR issue #11 materially sharpens the training-data risk. In response to a public request for the exact list and whether all data are open-source, the maintainer stated on 2026-07-12 that the training mix includes WenetSpeech, LibriSpeech, GigaSpeech, plus approximately 1 million hours of in-house data; at that time the in-house portion was approximately 470,000 hours English and 539,000 hours Chinese. The issue remains open and the reply does not identify the in-house sources, contributors/recording contracts, consent and usage scope, provenance records, license grants, retention/deletion terms, or commercial training and derived-weight redistribution permissions. It also does not provide a per-corpus manifest or clarify whether the three named public corpora account for additional training hours outside the in-house figure. This is direct upstream evidence that a large portion is in-house data, not simply a fully enumerated open dataset collection.
+
+**Disposition remains CONDITIONAL / DO NOT SHIP.** The Apache-2.0 model-card declaration is useful evidence for the published model artifact license, but it does not establish rights to the undisclosed in-house training recordings or a commercial grant from every source/rightsholder. Require a written, auditable rights statement from the model publisher covering the full in-house 1M-hour corpus, including lawful collection/consent, commercial model training, and commercial redistribution/use of the resulting weights and converted derivatives. If the publisher cannot provide it, exclude this checkpoint and train an equivalent Zipformer model on a NairoClip-controlled, fully rights-cleared corpus.
+
+Additional integrity issue: the GitHub project README and Hugging Face artifact card currently publish different values for the same public benchmark table. For example, the GitHub README lists 160 ms LibriSpeech clean WER 3.49 and offline 2.56, while the HF card lists 3.91 and 2.69; the corresponding GigaSpeech/WenetSpeech columns also differ. Both sources label the results as current-release greedy-search evaluations. Until the publisher pins a single evaluation revision, test-set split, metric protocol, and reproducible result artifacts, treat all published benchmark figures as upstream self-reported claims, not a stable verified performance baseline. Do not quote a single number as independently validated.
+
+Primary evidence:
+- X-ASR upstream issue #11, question requesting the corpus list and maintainer reply identifying WenetSpeech, LibriSpeech, GigaSpeech and approximately 1M hours in-house data (470K English / 539K Chinese): https://github.com/Gilgamesh-J/X-ASR/issues/11
+- GitHub project README benchmark table and report status: https://github.com/Gilgamesh-J/X-ASR
+- Hugging Face artifact card benchmark table, model license and report status: https://huggingface.co/GilgameshWind/X-ASR-zh-en
