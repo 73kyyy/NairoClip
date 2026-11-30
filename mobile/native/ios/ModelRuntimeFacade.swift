@@ -10,7 +10,14 @@ struct NativeModelCatalogEntry: Decodable {
     let requires_pro: Int
     let capability: Int
     let status: Int
+    /// App heartbeat + membership entitlement gate; not model/runtime readiness.
     let allowed: Int
+
+    var entitlementAllowed: Bool { allowed == 1 }
+    /// Manifest metadata is verified and the current account may download this model.
+    var canDownload: Bool { entitlementAllowed && artifact_ready }
+    /// No feature-to-model resolver/provider/session readiness adapter is shipped yet.
+    var runtimeReady: Bool { false }
 }
 
 struct NativeModelOperationResult {
