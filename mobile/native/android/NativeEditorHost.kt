@@ -404,6 +404,9 @@ fun NativeEditorHost(
         onClipMoveRequested = { track, clipId, startUs ->
             controller.moveClip(track, clipId, startUs)
         },
+        onClipMoveToTrackRequested = { fromTrack, toTrack, clipId, startUs ->
+            controller.moveClipToTrack(fromTrack, toTrack, clipId, startUs)
+        },
         onClipTrimStartRequested = { track, clipId, startUs ->
             controller.trimClipStart(track, clipId, startUs)
         },
