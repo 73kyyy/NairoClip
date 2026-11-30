@@ -18,6 +18,7 @@ from typing import Any
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 MODEL_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{1,63}$")
 ALLOWED_MODEL_LICENSES = {"Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib"}
+ALLOWED_TRAINING_DATA_LICENSES = {"CC0-1.0", "CC-BY-2.0", "CC-BY-3.0", "CC-BY-4.0", "Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib"}
 
 
 def digest_file(path: Path) -> str:
@@ -126,8 +127,8 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
                         blockers.append(f"{model_id}: training dataset[{dataset_index}] has no pinned version")
                     if not isinstance(dataset.get("content_manifest_sha256"), str) or not SHA256_RE.fullmatch(dataset["content_manifest_sha256"]):
                         blockers.append(f"{model_id}: training dataset[{dataset_index}] has no valid content-manifest SHA-256")
-                    if not isinstance(dataset.get("license"), str) or not dataset["license"].strip():
-                        blockers.append(f"{model_id}: training dataset[{dataset_index}] has no license")
+                    if dataset.get("license") not in ALLOWED_TRAINING_DATA_LICENSES:
+                        blockers.append(f"{model_id}: training dataset[{dataset_index}] license is not on the commercial-use allowlist")
                     if not is_https_url(dataset.get("license_url")):
                         blockers.append(f"{model_id}: training dataset[{dataset_index}] has no HTTPS license URL")
                     if not is_https_url(dataset.get("source_url")):
