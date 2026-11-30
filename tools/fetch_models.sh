@@ -15,6 +15,14 @@ ONLY="${1:-}"
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [[ "$DELIVERY" == "apk" || "$DELIVERY" == "download" ]] || die "NC_MODEL_DELIVERY 只能是 apk 或 download"
 bytes() { wc -c < "$1" | tr -d ' '; }
+safe_relative_path() {
+  local value="$1" part
+  [[ -n "$value" && "$value" != /* && "$value" != *\\* && "$value" != *//* ]] || return 1
+  IFS=/ read -r -a parts <<< "$value"
+  for part in "${parts[@]}"; do
+    [[ -n "$part" && "$part" != "." && "$part" != ".." && "$part" != *:* ]] || return 1
+  done
+}
 sha256_file() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}';
   elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{print $1}';
@@ -64,7 +72,7 @@ while IFS= read -r item; do
 
   [[ "$model_id" =~ ^[a-z0-9][a-z0-9_.-]{1,63}$ ]] || die "非法 model_id：$model_id"
   [[ -z "$ONLY" || "$ONLY" == "$model_id" ]] || continue
-  [[ -n "$rel" && "$rel" != /* && "$rel" != *".."* ]] || die "非法模型相对路径：$rel"
+  safe_relative_path "$rel" || die "非法或非规范模型相对路径：$rel"
   [[ "$url" == https://* ]] || die "模型 URL 必须使用 HTTPS：$model_id"
   [[ "$expected_size" =~ ^[0-9]+$ ]] && (( expected_size > 0 )) || die "无效 size_bytes：$model_id"
   [[ "$expected_sha" =~ ^[a-fA-F0-9]{64}$ ]] || die "无效 SHA-256：$model_id/$rel"
