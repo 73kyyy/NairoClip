@@ -348,3 +348,47 @@ Primary evidence:
 - Real-ESRGAN source code license: https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE
 - Real-ESRGAN training guide names DF2K + OST: https://github.com/xinntao/Real-ESRGAN/blob/master/docs/Training.md
 - Open pretrained-weight and training-data commercial-use question: https://github.com/xinntao/Real-ESRGAN/issues/1015
+
+
+## Sixteenth source group: point tracking and 3D camera tracking (2026-11-30)
+
+### TAPIR — strongest clean-license point-tracking candidate, conditional on training-data provenance
+
+Official source: https://github.com/google-deepmind/tapnet
+Official checkpoint cards: https://huggingface.co/google/tapnet
+Official Kubric training source: https://github.com/google-research/kubric
+
+Google DeepMind's official tapnet repository states that all software and released pretrained checkpoints (including TAPIR) are Apache-2.0. The official model card independently declares Apache-2.0 for all TAP-family checkpoints. TAPIR directly addresses user-selected point trajectories across video frames and returns visibility/occlusion estimates, so its task semantics match NairoClip's point-tracking requirement more closely than object-detection or segmentation models. The official repository says TAPIR training is performed on Kubric; Kubric's code repository itself declares Apache-2.0.
+
+**Disposition: CONDITIONAL / NOT PRODUCTION-APPROVED.** The Apache grants for code and checkpoint are explicit, but the exact training-data composition and rights chain for the released TAPIR checkpoint still need a pinned inventory. Kubric's MOVi family includes asset sources such as Google Scanned Objects and Poly Haven HDRIs in some variants; the Kubric generator's Apache code license does not automatically relicense each rendered source asset. Do not assume the checkpoint's Apache declaration alone resolves every third-party data right. Require Google DeepMind/publisher confirmation or a complete Kubric Point Tracking dataset asset manifest with commercial-training and derived-weight redistribution permissions. Also pin the exact checkpoint revision, verify bytes/hashes, convert to ONNX with true FP16 graph compute, and validate interactive query-point latency, long occlusions, camera cuts, multi-point batching and Android/iOS parity. No TAPIR weights were downloaded.
+
+### VGGSfM — pretrained checkpoint explicitly excluded
+
+Official code: https://github.com/facebookresearch/vggsfm
+Official checkpoint card: https://huggingface.co/facebook/VGGSfM
+
+The code repository may be reviewed separately under its declared license, but the official Hugging Face checkpoint card explicitly declares CC-BY-NC-4.0. This is a non-commercial license and is not allowed for NairoClip. **Exclude the published VGGSfM weights and all converted derivatives.** Do not use them as teachers or initialize commercial checkpoints from them.
+
+### MapAnything Apache variant — license-compatible, but exceeds the entire model budget
+
+Official code: https://github.com/facebookresearch/map-anything
+Commercial variant: https://huggingface.co/facebook/map-anything-apache
+Training/data documentation: https://github.com/facebookresearch/map-anything/blob/main/train.md and https://map-anything.github.io/assets/MapAnything.pdf
+
+MapAnything publishes a distinct facebook/map-anything-apache variant whose model card declares Apache-2.0; do not confuse it with facebook/map-anything, whose card declares CC-BY-NC-4.0 and is excluded. The paper identifies the Apache variant's training composition separately and states that dataset-owner approvals were obtained for certain otherwise non-commercial datasets to permit training/model release under a permissive license. However, the current Apache checkpoint repository lists model.safetensors at 4.91 GB. This alone exceeds NairoClip's complete 1.8 GiB installed-app-plus-all-models budget. **Do not download or package this checkpoint.** It may be used as architecture/research reference only; any smaller NairoClip model would need its own fully cleared training data, weight grant, artifact hashes and mobile validation.
+
+### COLMAP — permissive classical SfM fallback/reference, not an AI model
+
+Official source: https://github.com/colmap/colmap
+
+COLMAP describes itself as a general-purpose Structure-from-Motion and Multi-View Stereo pipeline and declares the New BSD license. It is a classical geometry pipeline, not a neural model. It is a potential fallback/reference for camera-pose estimation and bundle adjustment if a compact learned model cannot meet the 1.8 GiB cap. Before reusing code or shipping a linked build, audit its full dependency tree and third-party notices (the project itself calls out Ceres, PoseLib, SiftGPU and VLFeat as relevant third-party works). No COLMAP code or binary was added in this pass.
+
+Primary evidence:
+- TAP repository license and checkpoint grant: https://github.com/google-deepmind/tapnet
+- TAPIR checkpoint model card: https://huggingface.co/google/tapnet
+- Kubric source license: https://github.com/google-research/kubric/blob/main/LICENSE
+- Kubric MOVi dataset source asset notes: https://github.com/google-research/kubric/blob/main/challenges/movi/README.md
+- VGGSfM checkpoint declares CC-BY-NC-4.0: https://huggingface.co/facebook/VGGSfM
+- MapAnything Apache checkpoint size and license: https://huggingface.co/facebook/map-anything-apache/tree/main
+- MapAnything dataset composition and model variants: https://map-anything.github.io/assets/MapAnything.pdf
+- COLMAP BSD license description: https://github.com/colmap/colmap
