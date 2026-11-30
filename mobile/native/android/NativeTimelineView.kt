@@ -77,6 +77,7 @@ class NativeTimelineView(context: Context) : View(context) {
     var onPlayheadChanged: ((Long) -> Unit)? = null
     var onClipSelected: ((Int, Long) -> Unit)? = null
     var onClipMoveRequested: ((Int, Long, Long) -> Unit)? = null
+    var onClipMoveToTrackRequested: ((Int, Int, Long, Long) -> Unit)? = null
     var onClipTrimStartRequested: ((Int, Long, Long) -> Unit)? = null
     var onClipTrimEndRequested: ((Int, Long, Long) -> Unit)? = null
     var onClipSelectionCleared: (() -> Unit)? = null
@@ -173,6 +174,11 @@ class NativeTimelineView(context: Context) : View(context) {
         color = 0xFF63D8C8.toInt()
         strokeWidth = 1.25f * density
     }
+    private val crossTrackPreviewPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0x8063D8C8.toInt()
+        style = Paint.Style.STROKE
+        strokeWidth = 2f * density
+    }
     private val readoutPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.BLACK
         // Match ruler labels: the playhead readout is distinguished by its
@@ -249,7 +255,8 @@ class NativeTimelineView(context: Context) : View(context) {
         val downX: Float,
         val downY: Float,
         var previewStartUs: Long,
-        var previewEndUs: Long
+        var previewEndUs: Long,
+        var targetTrackIndex: Int? = null
     )
     private var pendingClipGesture: ActiveClipGesture? = null
     private var activeClipGesture: ActiveClipGesture? = null
@@ -485,6 +492,7 @@ class NativeTimelineView(context: Context) : View(context) {
         drawRuler(canvas)
         drawTracks(canvas)
         if (tracks.isEmpty()) drawEmptyTimeline(canvas)
+        drawCrossTrackPreview(canvas)
 
         snapGuideTimeUs?.let { guideTimeUs ->
             val guideX = NativeTimelineViewportSpec.xForTime(
@@ -876,7 +884,7 @@ class NativeTimelineView(context: Context) : View(context) {
                     val dy = event.y - lastTouchY
                     val pendingClip = pendingClipGesture
                     if (activeClipGesture != null) {
-                        updateActiveClipGesture(event.x)
+                        updateActiveClipGesture(event.x, event.y)
                         moved = true
                         invalidate()
                     } else if (
@@ -963,11 +971,23 @@ class NativeTimelineView(context: Context) : View(context) {
                     when (completedClipGesture.mode) {
                         ClipGestureMode.MOVE -> if (
                             completedClipGesture.previewStartUs != completedClipGesture.originalStartUs
-                        ) onClipMoveRequested?.invoke(
-                            completedClipGesture.trackIndex,
-                            completedClipGesture.clipId,
-                            completedClipGesture.previewStartUs
-                        )
+                        ) {
+                            val targetTrack = completedClipGesture.targetTrackIndex
+                            if (targetTrack != null) {
+                                onClipMoveToTrackRequested?.invoke(
+                                    completedClipGesture.trackIndex,
+                                    targetTrack,
+                                    completedClipGesture.clipId,
+                                    completedClipGesture.previewStartUs
+                                )
+                            } else {
+                                onClipMoveRequested?.invoke(
+                                    completedClipGesture.trackIndex,
+                                    completedClipGesture.clipId,
+                                    completedClipGesture.previewStartUs
+                                )
+                            }
+                        }
                         ClipGestureMode.TRIM_START -> if (
                             completedClipGesture.previewStartUs != completedClipGesture.originalStartUs
                         ) onClipTrimStartRequested?.invoke(
@@ -1091,9 +1111,22 @@ class NativeTimelineView(context: Context) : View(context) {
         return null
     }
 
-    private fun updateActiveClipGesture(x: Float) {
+    private fun updateActiveClipGesture(x: Float, y: Float) {
         val gesture = activeClipGesture ?: return
-        if (!x.isFinite() || !pixelsPerSecond.isFinite() || pixelsPerSecond <= 0f) return
+        if (!x.isFinite() || !y.isFinite() || !pixelsPerSecond.isFinite() || pixelsPerSecond <= 0f) return
+        gesture.targetTrackIndex = if (gesture.mode == ClipGestureMode.MOVE) {
+            val rowStride = rowHeight + rowGap
+            val row = if (rowStride > 0f) {
+                floor((y - rulerHeight + verticalScrollOffset) / rowStride).toInt()
+            } else -1
+            val target = tracks.getOrNull(row)
+            target?.takeIf {
+                it.visible && !it.locked && it.engineIndex >= 0 &&
+                    it.engineIndex != gesture.trackIndex &&
+                    y >= rulerHeight + row * rowStride - verticalScrollOffset &&
+                    y <= rulerHeight + row * rowStride - verticalScrollOffset + rowHeight
+            }?.engineIndex
+        } else null
         val deltaUs = ((x - gesture.downX).toDouble() /
             pixelsPerSecond.toDouble() * 1_000_000.0)
             .takeIf { it.isFinite() }
@@ -1177,6 +1210,42 @@ class NativeTimelineView(context: Context) : View(context) {
                 )
                 gesture.previewStartUs = gesture.originalStartUs
             }
+        }
+    }
+
+    private fun drawCrossTrackPreview(canvas: Canvas) {
+        val gesture = activeClipGesture ?: return
+        val targetTrackIndex = gesture.targetTrackIndex ?: return
+        val targetRow = tracks.indexOfFirst { it.engineIndex == targetTrackIndex }
+        if (targetRow < 0) return
+        val left = NativeTimelineViewportSpec.xForTime(
+            width.toFloat(),
+            gesture.previewStartUs.toDouble() / 1_000_000.0,
+            pixelsPerSecond.toDouble(),
+            scrollOffset.toDouble()
+        ).toFloat()
+        val right = NativeTimelineViewportSpec.xForTime(
+            width.toFloat(),
+            gesture.previewEndUs.toDouble() / 1_000_000.0,
+            pixelsPerSecond.toDouble(),
+            scrollOffset.toDouble()
+        ).toFloat()
+        val top = rulerHeight + targetRow * (rowHeight + rowGap) -
+            verticalScrollOffset + 5f * density
+        val bottom = rulerHeight + targetRow * (rowHeight + rowGap) -
+            verticalScrollOffset + rowHeight - 5f * density
+        if (right > trackControlsWidth && left < width && bottom > rulerHeight && top < height) {
+            canvas.drawRoundRect(
+                RectF(
+                    max(left, trackControlsWidth),
+                    max(top, rulerHeight),
+                    min(right, width.toFloat()),
+                    min(bottom, height.toFloat())
+                ),
+                5f * density,
+                5f * density,
+                crossTrackPreviewPaint
+            )
         }
     }
 
