@@ -151,6 +151,31 @@ class NativeTimelineRulerSpecTest {
     }
 
     @Test
+    fun rulerLabelsYieldSpaceToThePlayheadTimeReadout() {
+        assertTrue(
+            NativeTimelineRulerSpec.overlapsPlayheadReadout(
+                labelCenterX = 100f,
+                labelWidth = 30f,
+                readoutCenterX = 120f,
+                readoutWidth = 40f
+            )
+        )
+        assertFalse(
+            NativeTimelineRulerSpec.overlapsPlayheadReadout(
+                labelCenterX = 80f,
+                labelWidth = 20f,
+                readoutCenterX = 120f,
+                readoutWidth = 30f
+            )
+        )
+        assertFalse(
+            NativeTimelineRulerSpec.overlapsPlayheadReadout(
+                Float.NaN, 20f, 120f, 30f
+            )
+        )
+    }
+
+    @Test
     fun initialTimelineZoomFitsTheSequenceAroundTheCenteredPlayhead() {
         val cssPixelScale = NativeTimelineViewportSpec.fitPixelsPerSecond(
             widthPx = 692f,
