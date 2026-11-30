@@ -350,14 +350,18 @@ NC_TEST(AiTask, CapiLoginGate) {
     const std::int32_t freeLocalFeatures[] = {10, 11, 12, 13, 14, 15, 16};
     for (std::int32_t localFeature : freeLocalFeatures) {
         requiresNetwork = -1;
-        NC_CHECK_EQ(nc_ai_feature_access(editor, localFeature, 0, &requiresNetwork, nullptr, nullptr), 1);
-        NC_CHECK_EQ(requiresNetwork, 0);
+        requiresPro = -1;
+        NC_CHECK_EQ(nc_ai_feature_access(editor, localFeature, 0, &requiresNetwork, &requiresPro, nullptr), 1);
+        NC_CHECK_EQ(requiresNetwork, 0);  // no cloud inference backend
+        NC_CHECK_EQ(requiresPro, 0);
     }
     const std::int32_t proLocalFeatures[] = {2, 3, 4, 8};
     for (std::int32_t localFeature : proLocalFeatures) {
         requiresNetwork = -1;
-        NC_CHECK_EQ(nc_ai_feature_access(editor, localFeature, 0, &requiresNetwork, nullptr, nullptr), 1);
-        NC_CHECK_EQ(requiresNetwork, 0);
+        requiresPro = -1;
+        NC_CHECK_EQ(nc_ai_feature_access(editor, localFeature, 0, &requiresNetwork, &requiresPro, nullptr), 1);
+        NC_CHECK_EQ(requiresNetwork, 0);  // local inference, but app heartbeat is still mandatory
+        NC_CHECK_EQ(requiresPro, 1);
     }
     // 非法功能
     NC_CHECK_EQ(nc_ai_feature_access(editor, 99, 1, nullptr, nullptr, nullptr), -1);
