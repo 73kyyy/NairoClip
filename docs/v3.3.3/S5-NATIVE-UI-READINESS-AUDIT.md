@@ -1599,3 +1599,14 @@ The previously identified silent partial-read gap has been addressed in the isol
 - Chroma-key is also still incomplete on the native editor path: JNI has a write operation but no corresponding read operation, while the C ABI quality getter contract needs inspection before adding a lossless UI model. Do not expose chroma as a complete native panel until readback and Pro gating are represented end-to-end.
 - Changed files: `mobile/native/android/NativeEditorHost.kt`, `mobile/native/android/NativeEditorScreen.kt`, and this audit document. No timeline rendering/layout/gesture, formal Activity entry, WebView fallback, other UI page, AI model, PR #32, main branch, activity-development branch, or separate timeline-window task was changed.
 - No Gradle build, Kotlin test, Compose render, screenshot comparison, or real-device verification was run.
+
+
+### 2026-11-30 follow-up: add Android chroma-key readback path
+
+- Confirmed `nc_get_clip_chroma_key()` already exists in `core/include/nairoclip/core/capi.h` and `core/src/capi.cpp`; the earlier gap was the missing Android JNI dispatcher branch, not a missing C ABI API.
+- Added `nc_get_clip_chroma_key` JNI dispatch. It validates target and returned ranges, distinguishes disabled state from enabled state, and emits documented display defaults only when the C ABI reports the feature disabled (those defaults are not claimed as persisted values).
+- The JNI write branch now also accepts the `nc_set_clip_chroma_key` operation name, matching the Kotlin bridge's `nc_` allowlist while retaining the legacy `chroma` alias.
+- Added Adapter state/read/write-with-readback, Controller command, and Host-to-Screen state/callback contracts. C ABI enforces Pro entitlement fail-closed on enabled writes. The getter does not expose the selected quality tier; the native UI contract therefore deliberately does not claim to read or preserve that tier. UI must treat quality choice as an explicit write-time choice until the engine persists it.
+- The Screen remains an empty shell. The existing Host mutation helper still uses shared `errorMessage` for operation error attribution; the operation-scoped result-channel fix remains outstanding and is not hidden by this chroma work.
+- No C ABI signature/ABI version, timeline layout/gesture, formal Activity entry, WebView fallback, other UI page, AI model, PR #32, main branch, activity-development branch, or separate timeline-window task was changed.
+- No build, test, rendering, screenshot, or device verification was run.
