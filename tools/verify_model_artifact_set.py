@@ -58,6 +58,7 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
     blockers: list[str] = []
     expected: dict[str, dict[str, Any]] = {}
     declared_total = 0
+    download_payload_bytes = 0
     for index, artifact in enumerate(artifacts):
         if not isinstance(artifact, dict):
             blockers.append(f"artifact[{index}] is not an object")
@@ -88,9 +89,11 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
             continue
         expected[key] = {"size_bytes": size, "sha256": sha.lower()}
         declared_total += size
+        if artifact_delivery == "download":
+            download_payload_bytes += size
 
-    if declared_total > budget:
-        blockers.append(f"manifest total exceeds budget: {declared_total} > {budget}")
+    if download_payload_bytes > budget:
+        blockers.append(f"download payload total exceeds budget: {download_payload_bytes} > {budget}")
 
     actual: dict[str, Path] = {}
     for path in sorted(root.rglob("*")):
@@ -128,6 +131,7 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
         "manifest_artifact_count": len(expected),
         "actual_file_count": len(actual),
         "declared_total_bytes": declared_total,
+        "download_payload_bytes": download_payload_bytes,
         "verified_total_bytes": verified_bytes,
         "max_models_bytes": budget,
         "blockers": blockers,
