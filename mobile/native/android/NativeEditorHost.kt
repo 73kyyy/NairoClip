@@ -657,49 +657,25 @@ fun NativeEditorHost(
                 val job = controller.insertTransformKeyframe(
                     target, parameter, transform, localTimeUs
                 )
-                scope.launch {
-                    job.join()
-                    keyframeRevision += 1
-                }
+                publishPanelCommand("keyframes", target, job)
             }
         },
         onRemoveKeyframe = { track, clipId, parameter, timeUs ->
-            val job = controller.removeKeyframe(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                parameter,
-                timeUs
-            )
-            scope.launch {
-                job.join()
-                keyframeRevision += 1
-            }
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val job = controller.removeKeyframe(target, parameter, timeUs)
+            publishPanelCommand("keyframes", target, job)
         },
         onSetKeyframeEasing = { track, clipId, parameter, timeUs, easing, c1x, c1y, c2x, c2y ->
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
             val job = controller.setKeyframeEasing(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                parameter,
-                timeUs,
-                easing,
-                c1x,
-                c1y,
-                c2x,
-                c2y
+                target, parameter, timeUs, easing, c1x, c1y, c2x, c2y
             )
-            scope.launch {
-                job.join()
-                keyframeRevision += 1
-            }
+            publishPanelCommand("keyframes", target, job)
         },
         onClipSpeedChanged = { track, clipId, numerator, denominator ->
-            val job = controller.setClipSpeed(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                numerator,
-                denominator
-            )
-            scope.launch {
-                job.join()
-                keyframeRevision += 1
-            }
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val job = controller.setClipSpeed(target, numerator, denominator)
+            publishPanelCommand("speed", target, job)
         },
         onSpeedCurvePreset = { track, clipId, preset ->
             val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
