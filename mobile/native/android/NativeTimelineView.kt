@@ -76,6 +76,9 @@ class NativeTimelineView(context: Context) : View(context) {
 
     var onPlayheadChanged: ((Long) -> Unit)? = null
     var onClipSelected: ((Int, Long) -> Unit)? = null
+    var onClipMoveRequested: ((Int, Long, Long) -> Unit)? = null
+    var onClipTrimStartRequested: ((Int, Long, Long) -> Unit)? = null
+    var onClipTrimEndRequested: ((Int, Long, Long) -> Unit)? = null
     var onClipSelectionCleared: (() -> Unit)? = null
     var onTrackVisibilityChanged: ((Int) -> Unit)? = null
     var onTrackMuteChanged: ((Int) -> Unit)? = null
@@ -231,6 +234,20 @@ class NativeTimelineView(context: Context) : View(context) {
     private var gestureHadMultiplePointers = false
     private val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private var selectedClip: Pair<Long, Long>? = null
+    private enum class ClipGestureMode { MOVE, TRIM_START, TRIM_END }
+    private data class ActiveClipGesture(
+        val trackIndex: Int,
+        val trackId: Long,
+        val clipId: Long,
+        val mode: ClipGestureMode,
+        val originalStartUs: Long,
+        val originalEndUs: Long,
+        val downX: Float,
+        var previewStartUs: Long,
+        var previewEndUs: Long
+    )
+    private var pendingClipGesture: ActiveClipGesture? = null
+    private var activeClipGesture: ActiveClipGesture? = null
 
     private val scaleDetector = ScaleGestureDetector(
         context,
@@ -286,6 +303,8 @@ class NativeTimelineView(context: Context) : View(context) {
         draggingPlayhead = false
         draggingTimelineVertically = false
         draggingTimelineHorizontally = false
+        pendingClipGesture = null
+        activeClipGesture = null
         gestureHadMultiplePointers = false
         parent?.requestDisallowInterceptTouchEvent(false)
         super.onDetachedFromWindow()
@@ -620,10 +639,18 @@ class NativeTimelineView(context: Context) : View(context) {
             if (clip.startUs < 0L || clip.durationUs <= 0L ||
                 clip.startUs >= durationUs
             ) return@clipLoop
-            val visibleDurationUs = min(clip.durationUs, durationUs - clip.startUs)
+            val gesture = activeClipGesture?.takeIf {
+                it.trackId == track.id && it.clipId == clip.id
+            }
+            val renderStartUs = gesture?.previewStartUs ?: clip.startUs
+            val renderEndUs = gesture?.previewEndUs ?: (clip.startUs + clip.durationUs)
+            if (renderStartUs < 0L || renderEndUs <= renderStartUs ||
+                renderStartUs >= durationUs
+            ) return@clipLoop
+            val visibleDurationUs = min(renderEndUs - renderStartUs, durationUs - renderStartUs)
             val left = NativeTimelineViewportSpec.xForTime(
                 width.toFloat(),
-                clip.startUs.toDouble() / 1_000_000.0,
+                renderStartUs.toDouble() / 1_000_000.0,
                 pixelsPerSecond.toDouble(),
                 scrollOffset.toDouble()
             ).toFloat()
@@ -802,6 +829,8 @@ class NativeTimelineView(context: Context) : View(context) {
                 draggingTimelineVertically = false
                 draggingTimelineHorizontally = false
                 touchStartedInTimelineLane = event.y >= rulerHeight
+                pendingClipGesture = hitTestClipGesture(event.x, event.y)
+                activeClipGesture = null
                 gestureHadMultiplePointers = false
                 // The draggable handle is in the fixed ruler, not every point
                 // along the playhead line; this keeps vertical lane scrolling usable.
@@ -817,7 +846,22 @@ class NativeTimelineView(context: Context) : View(context) {
                 ) {
                     val dx = event.x - lastTouchX
                     val dy = event.y - lastTouchY
-                    if (draggingPlayhead) {
+                    val pendingClip = pendingClipGesture
+                    if (activeClipGesture != null) {
+                        updateActiveClipGesture(event.x)
+                        moved = true
+                        invalidate()
+                    } else if (
+                        pendingClip != null &&
+                        kotlin.math.abs(dx) > touchSlop &&
+                        kotlin.math.abs(dx) > kotlin.math.abs(dy)
+                    ) {
+                        activeClipGesture = pendingClip
+                        pendingClipGesture = null
+                        updateActiveClipGesture(event.x)
+                        moved = true
+                        invalidate()
+                    } else if (draggingPlayhead) {
                         if (kotlin.math.abs(dx) > touchSlop) moved = true
                         if (moved) updatePlayheadFromTouch(event.x)
                     } else if (
@@ -879,7 +923,35 @@ class NativeTimelineView(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_UP -> {
-                if (!moved && !gestureHadMultiplePointers && !scaleDetector.isInProgress) {
+                val completedClipGesture = activeClipGesture
+                if (completedClipGesture != null && !gestureHadMultiplePointers) {
+                    when (completedClipGesture.mode) {
+                        ClipGestureMode.MOVE -> if (
+                            completedClipGesture.previewStartUs != completedClipGesture.originalStartUs
+                        ) onClipMoveRequested?.invoke(
+                            completedClipGesture.trackIndex,
+                            completedClipGesture.clipId,
+                            completedClipGesture.previewStartUs
+                        )
+                        ClipGestureMode.TRIM_START -> if (
+                            completedClipGesture.previewStartUs != completedClipGesture.originalStartUs
+                        ) onClipTrimStartRequested?.invoke(
+                            completedClipGesture.trackIndex,
+                            completedClipGesture.clipId,
+                            completedClipGesture.previewStartUs
+                        )
+                        ClipGestureMode.TRIM_END -> if (
+                            completedClipGesture.previewEndUs != completedClipGesture.originalEndUs
+                        ) onClipTrimEndRequested?.invoke(
+                            completedClipGesture.trackIndex,
+                            completedClipGesture.clipId,
+                            completedClipGesture.previewEndUs
+                        )
+                    }
+                }
+                if (completedClipGesture == null &&
+                    !moved && !gestureHadMultiplePointers && !scaleDetector.isInProgress
+                ) {
                     if (draggingPlayhead) {
                         updatePlayheadFromTouch(event.x)
                     } else {
@@ -904,11 +976,15 @@ class NativeTimelineView(context: Context) : View(context) {
                 draggingPlayhead = false
                 draggingTimelineVertically = false
                 draggingTimelineHorizontally = false
+                pendingClipGesture = null
+                activeClipGesture = null
                 gestureHadMultiplePointers = false
                 parent?.requestDisallowInterceptTouchEvent(false)
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
+                pendingClipGesture = null
+                activeClipGesture = null
                 draggingPlayhead = false
                 draggingTimelineVertically = false
                 draggingTimelineHorizontally = false
@@ -924,6 +1000,133 @@ class NativeTimelineView(context: Context) : View(context) {
     override fun performClick(): Boolean {
         super.performClick()
         return true
+    }
+
+    private fun hitTestClipGesture(x: Float, y: Float): ActiveClipGesture? {
+        if (x < trackControlsWidth || y < rulerHeight || y >= height ||
+            width <= 0 || !x.isFinite() || !y.isFinite()
+        ) return null
+        val rowStride = rowHeight + rowGap
+        if (rowStride <= 0f) return null
+        val visibleRow = floor((y - rulerHeight + verticalScrollOffset) / rowStride).toInt()
+        val track = tracks.getOrNull(visibleRow) ?: return null
+        if (!track.visible || track.locked) return null
+        val trackIndex = track.engineIndex.takeIf { it >= 0 } ?: visibleRow
+        val laneTop = rulerHeight + visibleRow * rowStride - verticalScrollOffset
+        if (y > laneTop + rowHeight) return null
+        val edgeZone = 10f * density
+        for (clip in track.clips.asReversed()) {
+            if (clip.startUs < 0L || clip.durationUs <= 0L ||
+                clip.startUs > Long.MAX_VALUE - clip.durationUs
+            ) continue
+            val endUs = clip.startUs + clip.durationUs
+            if (clip.startUs >= durationUs) continue
+            val left = NativeTimelineViewportSpec.xForTime(
+                width.toFloat(),
+                clip.startUs.toDouble() / 1_000_000.0,
+                pixelsPerSecond.toDouble(),
+                scrollOffset.toDouble()
+            ).toFloat()
+            val right = left + max(
+                clip.durationUs.toDouble() / 1_000_000.0 * pixelsPerSecond.toDouble()
+                    .toFloat(),
+                5f * density
+            )
+            if (x < left || x > right) continue
+            val mode = when {
+                right - left >= edgeZone * 2f && x - left <= edgeZone -> ClipGestureMode.TRIM_START
+                right - left >= edgeZone * 2f && right - x <= edgeZone -> ClipGestureMode.TRIM_END
+                else -> ClipGestureMode.MOVE
+            }
+            return ActiveClipGesture(
+                trackIndex = trackIndex,
+                trackId = track.id,
+                clipId = clip.id,
+                mode = mode,
+                originalStartUs = clip.startUs,
+                originalEndUs = endUs,
+                downX = x,
+                previewStartUs = clip.startUs,
+                previewEndUs = endUs
+            )
+        }
+        return null
+    }
+
+    private fun updateActiveClipGesture(x: Float) {
+        val gesture = activeClipGesture ?: return
+        if (!x.isFinite() || !pixelsPerSecond.isFinite() || pixelsPerSecond <= 0f) return
+        val deltaUs = ((x - gesture.downX).toDouble() /
+            pixelsPerSecond.toDouble() * 1_000_000.0)
+            .takeIf { it.isFinite() }
+            ?.coerceIn(-gesture.originalStartUs.toDouble(),
+                (durationUs - gesture.originalStartUs).coerceAtLeast(0L).toDouble())
+            ?.toLong() ?: return
+        val candidates = buildList {
+            add(0L)
+            add(playheadUs)
+            tracks.filter { it.visible }.forEach { track ->
+                track.clips.filterNot {
+                    track.id == gesture.trackId && it.id == gesture.clipId
+                }.forEach { clip ->
+                    if (clip.startUs >= 0L) add(clip.startUs)
+                    if (clip.durationUs > 0L && clip.startUs <= Long.MAX_VALUE - clip.durationUs) {
+                        add(clip.startUs + clip.durationUs)
+                    }
+                }
+            }
+        }
+        val threshold = NativeTimelineSnapSpec.thresholdUs(
+            pixelsPerSecond,
+            density
+        )
+        when (gesture.mode) {
+            ClipGestureMode.MOVE -> {
+                val proposed = (gesture.originalStartUs + deltaUs)
+                    .coerceIn(0L, (durationUs - (gesture.originalEndUs - gesture.originalStartUs))
+                        .coerceAtLeast(0L))
+                gesture.previewStartUs = NativeTimelineSnapSpec.snapTimeUs(
+                    proposed,
+                    candidates,
+                    threshold
+                ).coerceIn(0L, (durationUs - (gesture.originalEndUs - gesture.originalStartUs))
+                    .coerceAtLeast(0L))
+                gesture.previewEndUs = gesture.previewStartUs +
+                    (gesture.originalEndUs - gesture.originalStartUs)
+            }
+            ClipGestureMode.TRIM_START -> {
+                val pointerSeconds = NativeTimelineViewportSpec.timeAtX(
+                    x, width.toFloat(), pixelsPerSecond.toDouble(), scrollOffset.toDouble()
+                )
+                val pointerTimeUs = (pointerSeconds.coerceAtLeast(0.0) * 1_000_000.0)
+                    .coerceAtMost(Long.MAX_VALUE.toDouble()).toLong()
+                val proposed = pointerTimeUs.coerceIn(
+                    0L, (gesture.originalEndUs - 1L).coerceAtLeast(0L)
+                )
+                gesture.previewStartUs = NativeTimelineSnapSpec.snapTimeUs(
+                    proposed, candidates, threshold
+                ).coerceIn(0L, (gesture.originalEndUs - 1L).coerceAtLeast(0L))
+                gesture.previewEndUs = gesture.originalEndUs
+            }
+            ClipGestureMode.TRIM_END -> {
+                val pointerSeconds = NativeTimelineViewportSpec.timeAtX(
+                    x, width.toFloat(), pixelsPerSecond.toDouble(), scrollOffset.toDouble()
+                )
+                val pointerTimeUs = (pointerSeconds.coerceAtLeast(0.0) * 1_000_000.0)
+                    .coerceAtMost(Long.MAX_VALUE.toDouble()).toLong()
+                val proposed = pointerTimeUs.coerceIn(
+                    gesture.originalStartUs + 1L,
+                    durationUs.coerceAtLeast(gesture.originalStartUs + 1L)
+                )
+                gesture.previewEndUs = NativeTimelineSnapSpec.snapTimeUs(
+                    proposed, candidates, threshold
+                ).coerceIn(
+                    gesture.originalStartUs + 1L,
+                    durationUs.coerceAtLeast(gesture.originalStartUs + 1L)
+                )
+                gesture.previewStartUs = gesture.originalStartUs
+            }
+        }
     }
 
     private fun handleClipTap(x: Float, y: Float): Boolean {
