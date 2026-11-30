@@ -41,7 +41,7 @@ NC_TEST(ModelManager, CatalogHasExpandedTargetCapabilities) {
     NC_CHECK_EQ(catalog.size(), std::size_t(14));
     const char* expected[] = {
         "real_esrgan_x4plus_fp16", "hat_s_x4_fp16", "nanovsr_644k_fp16",
-        "practical_rife_426_fp16", "whisper_small_multilingual_fp16", "mini_bs_roformer_v2_5_fp16",
+        "practical_rife_426_fp16", "x_asr_zh_en_zipformer2", "mini_bs_roformer_v2_5_fp16",
         "gtcrn_fp16", "pp_ocrv6_small_fp16", "depth_anything_3_small_fp16",
         "edgetam_fp16", "tapnextpp_512_fp16", "rf_detr_nano_fp16",
         "deeplpf_fp16", "neuflow_v2_fp16"};
@@ -87,7 +87,7 @@ NC_TEST(ModelManager, RestrictedUpstreamCheckpointsAreExplicitlyBlocked) {
 
 NC_TEST(ModelManager, ConditionalModelCheckpointsAreExplicitlyBlocked) {
     const char* conditionalIds[] = {
-        "whisper_small_multilingual_fp16",
+        "x_asr_zh_en_zipformer2",
         "pp_ocrv6_small_fp16",
         "rf_detr_nano_fp16"};
     for (const char* id : conditionalIds) {
@@ -161,7 +161,7 @@ NC_TEST(ModelManager, ProFeatureModelsRequirePro) {
 
 NC_TEST(ModelManager, FreeTierModelsDoNotRequirePro) {
     const char* freeIds[] = {
-        "nanovsr_644k_fp16", "whisper_small_multilingual_fp16",
+        "nanovsr_644k_fp16", "x_asr_zh_en_zipformer2",
         "gtcrn_fp16", "pp_ocrv6_small_fp16", "edgetam_fp16",
         "rf_detr_nano_fp16"};
     for (const char* id : freeIds) {
