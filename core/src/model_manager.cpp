@@ -105,7 +105,7 @@ std::vector<ModelInfo> makeCatalog() {
     std::vector<ModelInfo> catalog;
 
     auto addPending = [&catalog](const char* id, const char* name, const char* description,
-                                 ModelCapability capability, bool requiresPro = false) {
+                                 ModelCapability capability, bool requiresPro) {
         ModelInfo info;
         info.id = id;
         info.name = name;
@@ -127,25 +127,25 @@ std::vector<ModelInfo> makeCatalog() {
     addPending("hat_s_x4_fp16", "HAT-S x4", "高质量图片超分增强；安装后下载；FP16 ONNX 待验收",
                ModelCapability::SuperResolution, true);
     addPending("video_super_resolution_candidate", "视频时序超分", "BasicVSR++ / LIF-VSR 对比选型未完成，暂不可下载",
-               ModelCapability::VideoSuperResolution);
+               ModelCapability::VideoSuperResolution, false);
     addPending("practical_rife_426_fp16", "Practical-RIFE 4.26", "视频补帧；计划 APK 内置；FP16 ONNX 待验收",
                ModelCapability::FrameInterpolation, true);
     addPending("whisper_small_multilingual_fp16", "Whisper Small Multilingual", "中文、英文及中英混合自动字幕；安装后下载；FP16 待验收",
-               ModelCapability::SpeechToText);
+               ModelCapability::SpeechToText, false);
     addPending("mini_bs_roformer_v2_5_fp16", "Mini-BS-RoFormer V2.5", "高质量人声/伴奏分离；安装后下载；BF16→FP16转换与体积待验收",
                ModelCapability::StemSeparation, true);
     addPending("gtcrn_fp16", "GTCRN", "音频降噪；计划 APK 内置；FP16 ONNX 待验收",
-               ModelCapability::AudioDenoise);
+               ModelCapability::AudioDenoise, false);
     addPending("pp_ocrv6_small_fp16", "PP-OCRv6 Small", "中英文 OCR（det + rec + 字典）；计划 APK 内置；FP16 待验收",
-               ModelCapability::Ocr);
+               ModelCapability::Ocr, false);
     addPending("depth_anything_3_small_fp16", "Depth Anything 3 Small", "深度估计；计划 APK 内置；FP16/许可/转换待验收",
                ModelCapability::Depth, true);
     addPending("edgetam_fp16", "EdgeTAM", "视频目标分割与遮罩传播；安装后下载；FP16 待验收",
-               ModelCapability::ObjectSegmentation);
+               ModelCapability::ObjectSegmentation, false);
     addPending("tapnextpp_512_fp16", "TAPNext++ 512", "高分辨率点跟踪；安装后下载；FP16 待验收",
-               ModelCapability::PointTracking);
+               ModelCapability::PointTracking, false);
     addPending("rf_detr_nano_fp16", "RF-DETR Nano", "轻量级人体/通用目标检测；安装后下载；FP16 权重与端侧性能待验收",
-               ModelCapability::ObjectDetection);
+               ModelCapability::ObjectDetection, false);
 
     return catalog;
 }
