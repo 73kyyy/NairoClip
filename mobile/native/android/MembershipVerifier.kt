@@ -125,6 +125,10 @@ internal class MembershipVerifier(
                 "pro" -> 1
                 else -> throw IllegalStateException("会员服务器返回未知会员等级")
             }
+            val lifetime = claims.optBoolean("lifetime", false)
+            val entitlementExpiresAt = claims.optLong("expires_at_unix", 0)
+            val serverTime = claims.optLong("server_time_unix", 0)
+            require(serverTime > 0) { "会员令牌缺少服务端时间" }
             val connectivity = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val activeNetwork = connectivity.activeNetwork
             val capabilities = activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
@@ -138,7 +142,7 @@ internal class MembershipVerifier(
             val coreResponse = JSONObject()
                 .put("signature_valid", 1)
                 .put("server_locked", if (claims.optBoolean("server_locked", false)) 1 else 0)
-                .put("server_time_unix", claims.optLong("server_time_unix", 0))
+                .put("server_time_unix", serverTime)
                 .put("tier", tier)
                 .put("lifetime", if (lifetime) 1 else 0)
                 .put("expires_at_unix", entitlementExpiresAt)
