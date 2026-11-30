@@ -377,61 +377,46 @@ NC_TEST(AiTask, CapiProFeatureTaskGate) {
         // A valid online Free heartbeat must not start a Pro-only AI task.
         NC_CHECK_EQ(nc_ai_task_begin(editor, feature, 100, nullptr), NC_ERROR_LOCKED);
         authorizeProForTest(editor);
-        NC_CHECK_EQ(nc_ai_task_begin(editor, feature, 100, nullptr), NC_OK);
-        NC_CHECK_EQ(nc_ai_task_reset(editor), NC_OK);
+        // Pro entitlement passes, but no real model/session runtime exists yet.
+        char* error = nullptr;
+        NC_CHECK_EQ(nc_ai_task_begin(editor, feature, 100, &error), NC_ERROR_UNSUPPORTED);
+        NC_CHECK(takeString(error).find("运行时尚未就绪") != std::string::npos);
         nc_editor_destroy(editor);
     }
 }
 
 NC_TEST(AiTask, CapiTaskLifecycle) {
     NcEditor* editor = nc_editor_create();
-    // 初始空闲
     std::int32_t feature = -1;
     std::int32_t state = -1;
     double progress = -1.0;
     NC_CHECK_EQ(nc_ai_task_status(editor, &feature, &state, &progress, nullptr, nullptr, nullptr,
-                                  nullptr),
-                NC_OK);
+                                  nullptr), NC_OK);
     NC_CHECK_EQ(state, 0);  // Idle
-    // 本地 AI 任务同样必须先通过应用级在线会员校验。
+
+    // App heartbeat gate remains mandatory, including local inference features.
     NC_CHECK_EQ(nc_ai_task_begin(editor, 3, 77, nullptr), NC_ERROR_LOCKED);
-    // 在线但 Free 仍不能启动 Pro 超分任务。
     authorizeForTest(editor);
+    // Free users cannot start Pro-only image SR.
     NC_CHECK_EQ(nc_ai_task_begin(editor, 3, 77, nullptr), NC_ERROR_LOCKED);
-    // Pro 服务端心跳成功后才可启动。
     authorizeProForTest(editor);
-    NC_CHECK_EQ(nc_ai_task_begin(editor, 3, 77, nullptr), NC_OK);  // 超分辨率
-    NC_CHECK_EQ(nc_ai_task_status(editor, &feature, &state, &progress, nullptr, nullptr, nullptr,
-                                  nullptr),
-                NC_OK);
-    NC_CHECK_EQ(feature, 3);
-    NC_CHECK_EQ(state, 1);
-    // 重复开始被拒绝
+
+    // A valid Pro entitlement is necessary but not sufficient: model resolver,
+    // verified artifact, provider and inference Session are not implemented.
     char* error = nullptr;
-    authorizeForTest(editor);
-    NC_CHECK_EQ(nc_ai_task_begin(editor, 6, 0, &error), NC_ERROR_UNSUPPORTED);
-    NC_CHECK(!takeString(error).empty());
-    // 回填进度（含阶段文案）
-    NC_CHECK_EQ(nc_ai_task_progress(editor, 0.45, "处理中 45%"), NC_OK);
-    char* stageNote = nullptr;
-    NC_CHECK_EQ(nc_ai_task_status(editor, nullptr, nullptr, &progress, &stageNote, nullptr,
-                                  nullptr, nullptr),
-                NC_OK);
-    NC_CHECK(std::abs(progress - 0.45) < 1e-9);
-    NC_CHECK_EQ(takeString(stageNote), std::string("处理中 45%"));
-    // 成功（载荷交接）
-    NC_CHECK_EQ(nc_ai_task_succeed(editor, "{\"outputPath\":\"/tmp/x.png\"}"), NC_OK);
-    char* payload = nullptr;
-    NC_CHECK_EQ(nc_ai_task_status(editor, nullptr, &state, nullptr, nullptr, nullptr, nullptr,
-                                  &payload),
-                NC_OK);
-    NC_CHECK_EQ(state, 2);
-    NC_CHECK_EQ(takeString(payload), std::string("{\"outputPath\":\"/tmp/x.png\"}"));
-    // 复位
+    NC_CHECK_EQ(nc_ai_task_begin(editor, 3, 77, &error), NC_ERROR_UNSUPPORTED);
+    NC_CHECK(takeString(error).find("运行时尚未就绪") != std::string::npos);
+    NC_CHECK_EQ(nc_ai_task_status(editor, &feature, &state, &progress, nullptr, nullptr, nullptr,
+                                  nullptr), NC_OK);
+    NC_CHECK_EQ(state, 0);
+    NC_CHECK_EQ(nc_ai_task_progress(editor, 0.45, "处理中 45%"), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_ai_task_succeed(editor, "{\\"outputPath\\":\\"/tmp/x.png\\"}"),
+                NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_ai_task_fail(editor, "test", 1), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_ai_task_cancel(editor), NC_ERROR_UNSUPPORTED);
     NC_CHECK_EQ(nc_ai_task_reset(editor), NC_OK);
     NC_CHECK_EQ(nc_ai_task_status(editor, nullptr, &state, nullptr, nullptr, nullptr, nullptr,
-                                  nullptr),
-                NC_OK);
+                                  nullptr), NC_OK);
     NC_CHECK_EQ(state, 0);
     nc_editor_destroy(editor);
 }
@@ -439,29 +424,19 @@ NC_TEST(AiTask, CapiTaskLifecycle) {
 NC_TEST(AiTask, CapiFailureFlow) {
     NcEditor* editor = nc_editor_create();
     authorizeProForTest(editor);
-    NC_CHECK_EQ(nc_ai_task_begin(editor, 4, 0, nullptr), NC_OK);  // 人声分离
-    // 失败（原因 + 可重试）
-    NC_CHECK_EQ(nc_ai_task_fail(editor, "未检测到人声", 1), NC_OK);
+    // Failure/progress callbacks cannot manufacture a task without a real executor.
+    NC_CHECK_EQ(nc_ai_task_fail(editor, "未检测到人声", 1), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_ai_task_progress(editor, 0.5, nullptr), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_ai_task_cancel(editor), NC_ERROR_UNSUPPORTED);
     std::int32_t state = -1;
     std::int32_t retryable = -1;
     char* failureReason = nullptr;
     NC_CHECK_EQ(nc_ai_task_status(editor, nullptr, &state, nullptr, nullptr, &failureReason,
-                                  &retryable, nullptr),
-                NC_OK);
-    NC_CHECK_EQ(state, 3);  // Failed
-    NC_CHECK_EQ(retryable, 1);
-    NC_CHECK_EQ(takeString(failureReason), std::string("未检测到人声"));
-    // 统一失败文案
-    const std::string text = takeString(nc_ai_task_failure_text(editor));
-    NC_CHECK(text.find("人声分离") != std::string::npos);
-    NC_CHECK(text.find("未检测到人声") != std::string::npos);
-    // 无运行中任务时操作被拒
-    NC_CHECK_EQ(nc_ai_task_progress(editor, 0.5, nullptr), NC_ERROR_UNSUPPORTED);
-    NC_CHECK_EQ(nc_ai_task_cancel(editor), NC_ERROR_UNSUPPORTED);
-    // NULL 安全
+                                  &retryable, nullptr), NC_OK);
+    NC_CHECK_EQ(state, 0);
+    (void)takeString(failureReason);
     NC_CHECK_EQ(nc_ai_task_status(nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                  nullptr),
-                NC_ERROR_INVALID_ARGUMENT);
+                                  nullptr), NC_ERROR_INVALID_ARGUMENT);
     NC_CHECK(nc_ai_task_failure_text(nullptr) == nullptr);
     nc_editor_destroy(editor);
 }
@@ -469,27 +444,20 @@ NC_TEST(AiTask, CapiFailureFlow) {
 NC_TEST(AiTask, CapiCancelAndEngineInfo) {
     NcEditor* editor = nc_editor_create();
     authorizeForTest(editor);
-    NC_CHECK_EQ(nc_ai_task_begin(editor, 7, 0, nullptr), NC_OK);  // 镜头追踪
-    NC_CHECK_EQ(nc_ai_task_cancel(editor), NC_OK);
+    NC_CHECK_EQ(nc_ai_task_begin(editor, 7, 0, nullptr), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_ai_task_cancel(editor), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_ai_task_cancel_ack(editor), NC_ERROR_UNSUPPORTED);
     std::int32_t state = -1;
     NC_CHECK_EQ(nc_ai_task_status(editor, nullptr, &state, nullptr, nullptr, nullptr, nullptr,
-                                  nullptr),
-                NC_OK);
-    NC_CHECK_EQ(state, 1);  // 仍是 Running：取消请求已登记，但未确认停止
-    NC_CHECK_EQ(nc_ai_task_cancel_ack(editor), NC_OK);
-    NC_CHECK_EQ(nc_ai_task_status(editor, nullptr, &state, nullptr, nullptr, nullptr, nullptr,
-                                  nullptr),
-                NC_OK);
-    NC_CHECK_EQ(state, 4);  // 执行器确认后才 Cancelled
-    // 引擎信息（本构建含 ORT → 可用；不含则不可用——两种均为真实状态）
+                                  nullptr), NC_OK);
+    NC_CHECK_EQ(state, 0);  // No fake Running task can be created.
+
     std::int32_t available = -1;
     char* version = nullptr;
     char* note = nullptr;
     NC_CHECK_EQ(nc_ai_engine_info(editor, &available, &version, &note), NC_OK);
     NC_CHECK(available == 0 || available == 1);
-    if (available == 1) {
-        NC_CHECK(!takeString(version).empty());
-    }
+    if (available == 1) NC_CHECK(!takeString(version).empty());
     (void)takeString(note);
     nc_editor_destroy(editor);
 }
