@@ -4862,6 +4862,9 @@ int32_t nc_model_download_begin(NcEditor* editor, const char* model_id, int64_t 
     if (!appAccessAllowed(editor, now_unix, 1800, &accessReason)) {
         return failNc(NC_ERROR_LOCKED, accessReason);
     }
+    if (!modelAccessAllowed(*model, editor->entitlement, now_unix)) {
+        return failNc(NC_ERROR_LOCKED, "该模型需要有效的 Pro 会员权益");
+    }
     return failResult(modelDownloads().begin(model_id, total_bytes, now_unix));
 }
 
@@ -4921,6 +4924,9 @@ int32_t nc_model_download_resume(NcEditor* editor, const char* model_id, int64_t
     if (!appAccessAllowed(editor, now_unix, 1800, &accessReason)) {
         return failNc(NC_ERROR_LOCKED, accessReason);
     }
+    if (!modelAccessAllowed(*model, editor->entitlement, now_unix)) {
+        return failNc(NC_ERROR_LOCKED, "该模型需要有效的 Pro 会员权益");
+    }
     return failResult(modelDownloads().resume(model_id, now_unix));
 }
 
@@ -4960,6 +4966,9 @@ int32_t nc_model_download_finish(NcEditor* editor, const char* model_id, int64_t
     std::string accessReason;
     if (!appAccessAllowed(editor, now_unix, 1800, &accessReason)) {
         return failNc(NC_ERROR_LOCKED, accessReason);
+    }
+    if (!modelAccessAllowed(*model, editor->entitlement, now_unix)) {
+        return failNc(NC_ERROR_LOCKED, "该模型需要有效的 Pro 会员权益");
     }
     return failResult(modelDownloads().finishDownload(model_id, now_unix));
 }
@@ -5056,6 +5065,9 @@ int32_t nc_model_install(NcEditor* editor, const char* model_id, const uint8_t* 
     std::string accessReason;
     if (!appAccessAllowed(editor, now_unix, 1800, &accessReason)) {
         return failNc(NC_ERROR_LOCKED, accessReason);
+    }
+    if (!modelAccessAllowed(*info, editor->entitlement, now_unix)) {
+        return failNc(NC_ERROR_LOCKED, "该模型需要有效的 Pro 会员权益");
     }
     std::vector<std::uint8_t> payload;
     if (size > 0) {
