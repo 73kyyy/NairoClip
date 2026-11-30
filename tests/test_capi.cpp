@@ -955,7 +955,7 @@ NC_TEST(Capi, ClipMaskSetGetAndClear) {
 NC_TEST(Capi, ModelCatalogAndInfo) {
     int32_t count = 0;
     NC_CHECK_EQ(nc_model_catalog(nullptr, 0, &count), NC_OK);
-    NC_CHECK_EQ(count, 12);
+    NC_CHECK_EQ(count, 14);
 
     char** ids = nullptr;
     int32_t got = 0;
@@ -967,7 +967,7 @@ NC_TEST(Capi, ModelCatalogAndInfo) {
         "practical_rife_426_fp16", "whisper_small_multilingual_fp16",
         "mini_bs_roformer_v2_5_fp16", "gtcrn_fp16", "pp_ocrv6_small_fp16",
         "depth_anything_3_small_fp16", "edgetam_fp16", "tapnextpp_512_fp16",
-        "rf_detr_nano_fp16"};
+        "rf_detr_nano_fp16", "deeplpf_fp16", "neuflow_v2_fp16"};
     for (const char* wanted : expected) {
         bool found = false;
         for (int32_t i = 0; i < got; ++i) {
@@ -989,6 +989,7 @@ NC_TEST(Capi, ModelCatalogAndInfo) {
         {"gtcrn_fp16", 10, 0}, {"pp_ocrv6_small_fp16", 11, 0},
         {"depth_anything_3_small_fp16", 9, 1}, {"edgetam_fp16", 13, 0},
         {"tapnextpp_512_fp16", 14, 1}, {"rf_detr_nano_fp16", 15, 0},
+        {"deeplpf_fp16", 17, 1}, {"neuflow_v2_fp16", 18, 1},
     };
     for (const auto& entry : catalogExpected) {
         char* entryName = nullptr;
