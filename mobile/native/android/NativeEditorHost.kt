@@ -401,6 +401,15 @@ fun NativeEditorHost(
         onAddMarker = { timeUs -> controller.addMarker(timeUs) },
         onRemoveMarker = { markerId -> controller.removeMarker(markerId) },
         onClipSelected = controller::selectClip,
+        onClipMoveRequested = { track, clipId, startUs ->
+            controller.moveClip(track, clipId, startUs)
+        },
+        onClipTrimStartRequested = { track, clipId, startUs ->
+            controller.trimClipStart(track, clipId, startUs)
+        },
+        onClipTrimEndRequested = { track, clipId, endUs ->
+            controller.trimClipEnd(track, clipId, endUs)
+        },
         onClipSelectionCleared = controller::clearSelection,
         onTrackVisibilityChanged = { track -> controller.toggleTrackVisibility(track) },
         onTrackMuteChanged = { track -> controller.toggleTrackMuted(track) },
