@@ -1551,3 +1551,13 @@ The previously identified silent partial-read gap has been addressed in the isol
 - No Gradle build, Kotlin/JVM test, Compose render, screenshot comparison or real-device validation was run.
 
 - Follow-up during review: when selection changes, the Host now clears the previous clip's transition list and transition-read error before beginning the new read. This prevents the old clip's transitions from remaining visible during the loading interval.
+
+### 2026-11-30 follow-up: enforce transition duration and lock anchor mapping
+
+- Core transitionDurationValid() already documented the inclusive 0.1s..2.0s duration range, but validateTransition() did not call it. As a result, the authoritative AddTransitionCommand path could accept values outside the documented product range whenever the other transition checks passed.
+- validateTransition() now rejects durations outside 0.1s..2.0s with ErrorCode::OutOfRange. The Android NativeEditorCommandAdapter.addTransition() applies the same 100,000..2,000,000 microsecond bound before JNI dispatch, so the native editor reports a direct validation error instead of relying on a lower-level failure.
+- Existing requirements remain unchanged: same-track target, unlocked track, two existing clips, correct clip order, exact end-to-start adjacency at the Android editor boundary, and a transition type present in the engine catalogue. No duration is synthesized by the UI or Host.
+- Added core tests for values below the documented minimum (0.05s) and above the maximum (2.1s). Existing zero-duration and gap-overrun tests remain in place. Tests were added but not executed in this pass.
+- Anchor mapping was cross-checked against docs/v3.3.3/TRANSFORM-PARAMETER-STANDARD.md and the core constants: 0 top-left, 1 top-center, 2 top-right, 3 middle-left, 4 center, 5 middle-right, 6 bottom-left, 7 bottom-center, 8 bottom-right; default 4. No enum remapping was introduced.
+- Changed files: core/src/transition.cpp, tests/test_transition.cpp, mobile/native/android/NativeEditorCommandAdapter.kt, and this audit document. No timeline drawing/gesture/layout, other UI page, formal Activity entry, WebView fallback, PR #32, main branch, activity development branch, or separate timeline-window task was changed.
+- No CMake/Gradle build, C++ test, Kotlin test, Compose render, screenshot comparison, or real-device verification was run.
