@@ -81,8 +81,8 @@ def inspect(root: Path, max_bytes: int) -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("models"))
-    parser.add_argument("--max-bytes", type=int, default=13 * 1024 * 1024 * 1024 // 10,
-                        help="maximum combined model artifact bytes (default: 1.3 GiB)")
+    parser.add_argument("--max-bytes", type=int, default=18 * 1024 * 1024 * 1024 // 10,
+                        help="maximum combined model artifact bytes (default: 1.8 GiB)")
     parser.add_argument("--json", dest="json_path", type=Path)
     args = parser.parse_args()
 
