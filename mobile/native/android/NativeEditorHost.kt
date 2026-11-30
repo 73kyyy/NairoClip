@@ -60,9 +60,9 @@ fun NativeEditorHost(
     }
     val state by controller.state.collectAsState()
     val latestSelectedClip by rememberUpdatedState(state.selectedClip)
-    var pendingTransform by remember(state.selectedClip) { mutableStateOf<NativeTransform?>(null) }
-    var pendingAnchor by remember(state.selectedClip) { mutableStateOf<Int?>(null) }
-    var transformIntentRevision by remember(state.selectedClip) { mutableStateOf(0L) }
+    var pendingTransform by remember(projectName, state.selectedClip) { mutableStateOf<NativeTransform?>(null) }
+    var pendingAnchor by remember(projectName, state.selectedClip) { mutableStateOf<Int?>(null) }
+    var transformIntentRevision by remember(projectName, state.selectedClip) { mutableStateOf(0L) }
     var isImportingImages by remember(projectName) { mutableStateOf(false) }
     var imagePanelMessage by remember(projectName) { mutableStateOf<String?>(null) }
     var isImportingMedia by remember(projectName) { mutableStateOf(false) }
