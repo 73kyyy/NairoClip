@@ -120,35 +120,35 @@ std::vector<ModelInfo> makeCatalog() {
         catalog.push_back(std::move(info));
     };
 
-    // 新模型目录只登记目标能力，不代表权重已下载或可推理。
+    // 新模型目录只登记目标能力，不代表权重已下载或可推理。Rights-held checkpoints are explicitly blocked; sizeBytes=0 keeps every entry unavailable.
     // 所有旧模型 ID 从生产目录移除；待模型文件/签名 manifest 验收后再开放下载。
-    addPending("real_esrgan_x4plus_fp16", "Real-ESRGAN x4plus", "图片超分；计划 APK 内置；FP16 ONNX 待验收",
+    addPending("real_esrgan_x4plus_fp16", "Real-ESRGAN x4plus", "BLOCKED: Real-ESRGAN checkpoint training-data/derived-weight commercial redistribution rights not cleared; replace with a clean-data retrain or fully cleared checkpoint",
                ModelCapability::SuperResolution, true);
-    addPending("hat_s_x4_fp16", "HAT-S x4", "高质量图片超分增强；安装后下载；FP16 ONNX 待验收",
+    addPending("hat_s_x4_fp16", "HAT-S x4", "BLOCKED: HAT-S checkpoint training-data/derived-weight commercial redistribution rights not cleared; replace with a clean-data retrain or fully cleared checkpoint",
                ModelCapability::SuperResolution, true);
-    addPending("nanovsr_644k_fp16", "NanoVSR 644k", "4x 视频时序超分；644,245 参数双向循环边缘模型；官方 v1.0 预训练权重与 ONNX 导出；FP16 转换和手机端性能待验收",
+    addPending("nanovsr_644k_fp16", "NanoVSR 644k", "BLOCKED: NanoVSR-644k checkpoint Vimeo-90K training subset rights not cleared; retain 4x temporal video-SR capability and replace checkpoint after clean-data training/clearance",
                ModelCapability::VideoSuperResolution, false);
-    addPending("practical_rife_426_fp16", "Practical-RIFE 4.26", "视频补帧；计划 APK 内置；FP16 ONNX 待验收",
+    addPending("practical_rife_426_fp16", "Practical-RIFE 4.26", "BLOCKED: Practical-RIFE 4.26 training-data/third-party asset provenance not cleared; retain frame interpolation and replace checkpoint after rights clearance",
                ModelCapability::FrameInterpolation, true);
     addPending("whisper_small_multilingual_fp16", "Whisper Small Multilingual ASR", "多语言 Transformer encoder-decoder 语音识别；NairoClip 仅开放中文/英文自动字幕，不启用翻译或强制对齐；tokenizer 随版本锁定",
                ModelCapability::SpeechToText, false);
-    addPending("mini_bs_roformer_v2_5_fp16", "Mini-BS-RoFormer V2.5", "高质量人声/伴奏分离；安装后下载；BF16→FP16转换与体积待验收",
+    addPending("mini_bs_roformer_v2_5_fp16", "Mini-BS-RoFormer V2.5", "BLOCKED: Mini-BS-RoFormer V2.5 MUSDB18-HQ training rights do not establish commercial derived-weight redistribution; replace with clean licensed-stem training",
                ModelCapability::StemSeparation, true);
-    addPending("gtcrn_fp16", "GTCRN", "超轻量级语音增强/降噪网络；非 ASR、非人声分离；流式状态与分块边界需适配",
+    addPending("gtcrn_fp16", "GTCRN", "BLOCKED: GTCRN DNS3/VCTK-DEMAND training-data and derived-weight rights not cleared; preserve streaming denoise and retrain on commercially cleared speech/noise pairs",
                ModelCapability::AudioDenoise, false);
     addPending("pp_ocrv6_small_fp16", "PP-OCRv6 Small (Det+Rec)", "官方 Small 文字检测 + 文字识别双模型与匹配字典；中文/英文 OCR；必须作为原子模型组安装",
                ModelCapability::Ocr, false);
-    addPending("depth_anything_3_small_fp16", "Depth Anything 3 Small", "深度估计；计划 APK 内置；FP16/许可/转换待验收",
+    addPending("depth_anything_3_small_fp16", "Depth Anything 3 Small", "BLOCKED: Depth Anything 3 Small full training-data rights inventory missing; replace with a commercially cleared mobile depth checkpoint or clean retrain",
                ModelCapability::Depth, true);
-    addPending("edgetam_fp16", "EdgeTAM", "SAM 2 轻量化端侧视频对象分割；encoder + memory encoder + video decoder；输出对象 mask，不是人像 alpha matting",
+    addPending("edgetam_fp16", "EdgeTAM", "BLOCKED: EdgeTAM SA-1B/MOSE training provenance is not cleared for commercial redistribution; do not treat object masks as alpha matting; replace with a clean-data model",
                ModelCapability::ObjectSegmentation, false);
-    addPending("tapnextpp_512_fp16", "TAPNext++ 512", "Google TAPNext++ 512x512 点轨迹预测；Pro 专属；跟踪可选点并估计遮挡/可见性；不是目标检测",
+    addPending("tapnextpp_512_fp16", "TAPNext++ 512", "BLOCKED: TAPNext++ PointOdyssey/Kubric-1024 training-data rights not cleared; Pro point-tracking capability must use a clean-data retrain or cleared checkpoint",
                ModelCapability::PointTracking, true);
     addPending("rf_detr_nano_fp16", "RF-DETR Nano", "Roboflow 实时 DETR 通用目标检测；384x384 输入、约 30.5M 参数；输出类别/边界框/置信度",
                ModelCapability::ObjectDetection, false);
-    addPending("deeplpf_fp16", "DeepLPF", "AI 智能调色；Pro 专属；官方 Adobe-DPE checkpoint 基于 Adobe FiveK 研究用途数据，不得直接分发；仅允许经商业授权数据重训的 NairoClip 权重；FP16 ONNX 与端侧验收待完成",
+    addPending("deeplpf_fp16", "DeepLPF", "BLOCKED upstream checkpoint: DeepLPF Pro smart grading may use only NairoClip-owned weights trained on commercially cleared image/edit data; FP16 ONNX and mobile validation pending",
                ModelCapability::ColorGrading, true);
-    addPending("neuflow_v2_fp16", "NeuFlow v2", "AI 运动补偿与增强型果冻效应/rolling-shutter 光流校正；Pro 专属；官方 neuflow_mixed checkpoint 涉及非商业训练数据，不得直接分发；仅允许经商业授权光流数据自训的 NairoClip 权重；TartanAir V2/Spring 数据适配、训练、FP16 ONNX 与端侧验收待完成",
+    addPending("neuflow_v2_fp16", "NeuFlow v2", "BLOCKED upstream checkpoint: NeuFlow v2 Pro motion compensation may use only NairoClip-owned weights trained on commercially cleared optical-flow data; FP16 ONNX and mobile validation pending",
                ModelCapability::OpticalFlow, true);
 
     return catalog;
