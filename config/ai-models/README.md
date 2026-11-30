@@ -12,4 +12,4 @@ The downloader rejects a missing manifest, signature, public key, unsupported sc
 
 **Do not create a production manifest from the estimated sizes in planning documents.** Every artifact must first have a fixed upstream revision, commercial-use license review, validated FP16 conversion, exact byte size, SHA-256, ONNX input/output signature, and Android/iOS/desktop compatibility evidence. The same model artifact and hash must be used on Android and iOS.
 
-No production manifest is committed yet. The 12 Core catalog entries are intentionally marked pending and cannot be downloaded or installed until the manifest and exact catalog metadata are reviewed.
+No production manifest is committed yet. The 12 Core catalog entries now identify concrete model families, including FANI Mobile RRN for temporal video super-resolution. They remain marked pending and cannot be downloaded or installed until exact converted artifacts, signed manifest metadata and catalog values are reviewed.
