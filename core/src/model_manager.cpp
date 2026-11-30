@@ -130,13 +130,13 @@ std::vector<ModelInfo> makeCatalog() {
                ModelCapability::VideoSuperResolution, false);
     addPending("practical_rife_426_fp16", "Practical-RIFE 4.26", "BLOCKED: Practical-RIFE 4.26 training-data/third-party asset provenance not cleared; retain frame interpolation and replace checkpoint after rights clearance",
                ModelCapability::FrameInterpolation, true);
-    addPending("whisper_small_multilingual_fp16", "Whisper Small Multilingual ASR", "多语言 Transformer encoder-decoder 语音识别；NairoClip 仅开放中文/英文自动字幕，不启用翻译或强制对齐；tokenizer 随版本锁定",
+    addPending("whisper_small_multilingual_fp16", "Whisper Small Multilingual ASR", "BLOCKED: Whisper Small weights remain conditional until exact training-corpus provenance, commercial use and derived-weight redistribution are cleared; preserve Chinese/English ASR only, no translation or forced alignment",
                ModelCapability::SpeechToText, false);
     addPending("mini_bs_roformer_v2_5_fp16", "Mini-BS-RoFormer V2.5", "BLOCKED: Mini-BS-RoFormer V2.5 MUSDB18-HQ training rights do not establish commercial derived-weight redistribution; replace with clean licensed-stem training",
                ModelCapability::StemSeparation, true);
     addPending("gtcrn_fp16", "GTCRN", "BLOCKED: GTCRN DNS3/VCTK-DEMAND training-data and derived-weight rights not cleared; preserve streaming denoise and retrain on commercially cleared speech/noise pairs",
                ModelCapability::AudioDenoise, false);
-    addPending("pp_ocrv6_small_fp16", "PP-OCRv6 Small (Det+Rec)", "官方 Small 文字检测 + 文字识别双模型与匹配字典；中文/英文 OCR；必须作为原子模型组安装",
+    addPending("pp_ocrv6_small_fp16", "PP-OCRv6 Small (Det+Rec)", "BLOCKED: PP-OCRv6 Small code/weight Apache declarations do not complete training-data, dictionary and sidecar rights review; keep Chinese/English OCR unavailable until the complete artifact chain is cleared",
                ModelCapability::Ocr, false);
     addPending("depth_anything_3_small_fp16", "Depth Anything 3 Small", "BLOCKED: Depth Anything 3 Small full training-data rights inventory missing; replace with a commercially cleared mobile depth checkpoint or clean retrain",
                ModelCapability::Depth, true);
@@ -144,7 +144,7 @@ std::vector<ModelInfo> makeCatalog() {
                ModelCapability::ObjectSegmentation, false);
     addPending("tapnextpp_512_fp16", "TAPNext++ 512", "BLOCKED: TAPNext++ PointOdyssey/Kubric-1024 training-data rights not cleared; Pro point-tracking capability must use a clean-data retrain or cleared checkpoint",
                ModelCapability::PointTracking, true);
-    addPending("rf_detr_nano_fp16", "RF-DETR Nano", "Roboflow 实时 DETR 通用目标检测；384x384 输入、约 30.5M 参数；输出类别/边界框/置信度",
+    addPending("rf_detr_nano_fp16", "RF-DETR Nano", "BLOCKED: RF-DETR Nano is only a conditional Apache-variant candidate; exact checkpoint redistribution, COCO attribution/data provenance and mobile FP16 validation are not complete",
                ModelCapability::ObjectDetection, false);
     addPending("deeplpf_fp16", "DeepLPF", "BLOCKED upstream checkpoint: DeepLPF Pro smart grading may use only NairoClip-owned weights trained on commercially cleared image/edit data; FP16 ONNX and mobile validation pending",
                ModelCapability::ColorGrading, true);
