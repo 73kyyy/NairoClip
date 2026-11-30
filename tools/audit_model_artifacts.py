@@ -24,7 +24,7 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def inspect(root: Path) -> dict[str, Any]:
+def inspect(root: Path, max_bytes: int) -> dict[str, Any]:
     if not root.exists() or not root.is_dir():
         raise ValueError(f"model directory does not exist: {root}")
 
@@ -53,6 +53,9 @@ def inspect(root: Path) -> dict[str, Any]:
     # Physical storage accounting: two distinct paths count twice even when
     # their hashes match. Shared features should reference one physical file.
     total_bytes = sum(item["size_bytes"] for item in records)
+    budget_exceeded = total_bytes > max_bytes
+    if budget_exceeded:
+        blockers.append(f"model artifact budget exceeded: {total_bytes} > {max_bytes} bytes")
     by_model: dict[str, int] = {}
     for item in records:
         parts = Path(item["path"]).parts
@@ -65,6 +68,8 @@ def inspect(root: Path) -> dict[str, Any]:
         "complete": not blockers,
         "file_count": len(records),
         "total_bytes": total_bytes,
+        "max_bytes": max_bytes,
+        "budget_exceeded": budget_exceeded,
         "total_MiB": round(total_bytes / (1024 ** 2), 6),
         "total_GiB": round(total_bytes / (1024 ** 3), 9),
         "by_model_bytes": dict(sorted(by_model.items())),
@@ -76,11 +81,15 @@ def inspect(root: Path) -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("models"))
+    parser.add_argument("--max-bytes", type=int, default=13 * 1024 * 1024 * 1024 // 10,
+                        help="maximum combined model artifact bytes (default: 1.3 GiB)")
     parser.add_argument("--json", dest="json_path", type=Path)
     args = parser.parse_args()
 
     try:
-        report = inspect(args.root)
+        if args.max_bytes <= 0:
+            raise ValueError("--max-bytes must be positive")
+        report = inspect(args.root, args.max_bytes)
     except (OSError, ValueError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 2
