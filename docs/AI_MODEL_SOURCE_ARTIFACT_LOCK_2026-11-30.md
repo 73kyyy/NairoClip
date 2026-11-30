@@ -426,3 +426,33 @@ Primary evidence:
 - Fixed-revision ONNX redistribution/license-scope questions: https://github.com/modelscope/FunASR/issues/3715
 - Commercial Android app use, bundling and conversion questions: https://github.com/modelscope/FunASR/issues/3795
 - ModelScope model page metadata (Apache label and rounded size, conflicting with upstream's weight-license statements): https://www.modelscope.cn/models/iic/SenseVoiceSmall
+
+
+## Eighteenth source candidate: X-ASR-zh-en Zipformer2 — promising compact bilingual candidate, conditional (2026-11-30)
+
+Official upstream model card: https://huggingface.co/GilgameshWind/X-ASR-zh-en
+Official project source: https://github.com/Gilgamesh-J/X-ASR
+Mobile/edge conversion pack reference: https://huggingface.co/OpenASR/xasr-zh-en
+Runtime reference: https://github.com/k2-fsa/sherpa-onnx
+
+This is a better task/size fit than SenseVoiceSmall and Qwen3-ASR-0.6B for NairoClip's narrow Chinese+English ASR requirement. The upstream model card explicitly declares Apache-2.0 for the weights, identifies a compact ~0.16B Zipformer2 RNN-T transducer, and provides matched ONNX encoder/decoder/joiner/token groups for 160 ms, 480 ms, 960 ms and 1920 ms streaming chunks. It supports both true streaming and offline decoding. The separate OpenASR repackaging page lists an FP16 .oasr pack at 315 MB, q8_0 at 176 MB and q4_k at 112 MB, with a reported 824 MB FP16 peak RAM on an M1 CPU. Those are publisher-displayed rounded values and third-party repackaging measurements, not NairoClip artifact or Android measurements. Prefer inspecting the upstream ONNX files for NairoClip's existing ONNX Runtime integration rather than adopting the third-party GGUF-backed .oasr runtime without a separate dependency audit.
+
+The upstream model card reports training on approximately one million hours of open-source and collected speech data, but the technical report is marked as forthcoming and the inspected card does not provide a version-pinned corpus inventory, dataset licenses, third-party recording/source rights or a commercial derivative-weight rights matrix. It also describes the release as intended for research, evaluation, demos and deployment experiments; this wording is not treated as a commercial-production grant beyond the explicit Apache-2.0 model declaration, but should be clarified with the publisher. Thus:
+
+**Disposition: CONDITIONAL / PRIORITY FOR FURTHER RIGHTS AND ARTIFACT AUDIT; NOT PRODUCTION-APPROVED.** The model-level Apache-2.0 declaration makes it a stronger candidate than SenseVoiceSmall under NairoClip's permissive allowlist. It is not yet safe to ship until the complete training-data provenance and commercial derived-weight distribution rights are documented and the publisher confirms the intended-use wording does not narrow production commercial use.
+
+Required next gates:
+1. Pin immutable upstream repository revision and the exact chosen ONNX chunk group, including encoder, decoder, joiner, tokens, config and any required sidecars.
+2. Obtain a complete training-corpus manifest with each dataset/source/version/license, commercial training permission, source recording rights and derivative-weight redistribution grant; obtain written publisher clarification if the deployment-experiments wording is narrower than production use.
+3. Download only after the rights gate; recompute exact bytes and SHA-256 locally for every file. The current model card and OpenASR page's rounded package sizes are not exact artifact evidence.
+4. Inspect ONNX graph input/output/state contracts and tensor dtypes. Determine whether the upstream ONNX files are FP32 or mixed precision; produce reproducible FP16-compute graphs if supported, not merely FP16 stored weights.
+5. Test Chinese, English, code-switching, accents, music/background noise, long-form chunk boundary handling, punctuation, timestamps and streaming state continuity on Android and iOS using identical artifact bytes.
+6. Measure peak RAM, latency, thermal behavior and installed footprint on physical target devices. The third-party M1 figures do not predict Android/iOS results.
+
+No X-ASR model binary has been downloaded into NairoClip, hashed locally, converted, integrated or admitted to the signed manifest. Keep the current ASR catalog entry blocked until every gate above closes.
+
+Primary evidence:
+- Official X-ASR-zh-en model card: Apache-2.0, 0.16B architecture, training-scale statement, ONNX artifact layout, chunk variants, evaluation and intended-use wording: https://huggingface.co/GilgameshWind/X-ASR-zh-en
+- OpenASR pack page: FP16/q8/q4 displayed sizes, memory/RTF claims, conversion lineage and inherited Apache license: https://huggingface.co/OpenASR/xasr-zh-en
+- Official X-ASR project source: https://github.com/Gilgamesh-J/X-ASR
+- sherpa-onnx runtime: https://github.com/k2-fsa/sherpa-onnx
