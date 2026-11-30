@@ -23,6 +23,15 @@ class NativeTimelineCrossTrackSpecTest {
         )
 
     @Test
+    fun verticalClipDragCanStartCrossTrackMoveWithoutHorizontalTravel() {
+        assertEquals(true, NativeTimelineCrossTrackSpec.shouldBeginClipDrag(0f, 9f, 8f))
+        assertEquals(true, NativeTimelineCrossTrackSpec.shouldBeginClipDrag(9f, 0f, 8f))
+        assertEquals(false, NativeTimelineCrossTrackSpec.shouldBeginClipDrag(8f, 0f, 8f))
+        assertEquals(false, NativeTimelineCrossTrackSpec.shouldBeginClipDrag(Float.NaN, 20f, 8f))
+        assertEquals(false, NativeTimelineCrossTrackSpec.shouldBeginClipDrag(0f, 20f, Float.NaN))
+    }
+
+    @Test
     fun resolvesVisibleUnlockedDifferentTrack() {
         assertEquals(1, targetAt(65f))
         assertEquals(2, targetAt(109f))
