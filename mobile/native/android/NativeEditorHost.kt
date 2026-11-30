@@ -347,6 +347,8 @@ fun NativeEditorHost(
         } else {
             clipPanelLoading = true
             clipPanelReadErrors = emptyMap()
+            clipTransitions = emptyList()
+            clipTransitionReadError = null
             transform = NativeTransform()
             anchor = NativeTransformRange.ANCHOR_CENTER
             keyframes = emptyMap()
