@@ -203,3 +203,14 @@ UI 必须提供：下载同意/拒绝、下载进度/暂停/继续/取消、模�
 - 不删除 FFmpeg 容器/码流处理、系统 MediaCodec/AVFoundation 包装、预览与导出所需的非 AI 代码。
 - 删除仓库模型二进制前必须先列出 tracked 文件、LFS 对象、APK assets/jniLibs 打包来源和运行时引用；禁止按目录名粗暴删除。
 - 完成后运行 C++ tests、Android build、manifest 校验测试、模型签名/哈希负向测试和 JNI/C ABI 符号核对；未执行的测试明确标记未执行。
+
+## 2026-11-30 entitlement and future-feature addendum
+
+This addendum supersedes the earlier point-tracking Free-tier statements above.
+
+- Feature ID 14 (`PointTracking`) and model `tapnextpp_512_fp16` require Pro. The Core feature gate, catalog metadata and C API model-access tests have been updated together.
+- The Free local model set is Whisper Small, GTCRN, PP-OCRv6 Small, EdgeTAM, RF-DETR Nano and NanoVSR-644k. EdgeTAM and NanoVSR remain the two free flagship benefits.
+- The newly planned features are all Pro: old-photo restoration (BOPBTL + DDColor, sharing Real-ESRGAN), image deblur (NAFNet GoPro width32), smart color grading (DeepLPF), user-applied motion blur (GPU shader, no model), motion compensation (NeuFlow v2), and rolling-shutter/jelly correction (IMU geometry plus NeuFlow optical-flow fallback).
+- Background generation and intelligent expansion are one later Pro feature group; model selection is deferred.
+- The complete selection, size estimates, license blockers, precision policy and sequencing are in `docs/AI_FUTURE_CAPABILITIES_PLAN_2026-11-30.md`. New model artifacts remain unavailable until all production-lock criteria are met.
+
