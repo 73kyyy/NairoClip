@@ -25,6 +25,8 @@ const char* aiFeatureName(AiFeatureType feature) {
         case AiFeatureType::PointTracking: return "point_tracking";
         case AiFeatureType::ObjectDetection: return "object_detection";
         case AiFeatureType::VideoSuperResolution: return "video_super_resolution";
+        case AiFeatureType::AiColorGrading: return "ai_color_grading";
+        case AiFeatureType::MotionCompensation: return "motion_compensation";
     }
     return "none";
 }
@@ -48,6 +50,8 @@ const char* aiFeatureDisplayName(AiFeatureType feature) {
         case AiFeatureType::PointTracking: return "多点跟踪";
         case AiFeatureType::ObjectDetection: return "目标检测";
         case AiFeatureType::VideoSuperResolution: return "视频时序超分";
+        case AiFeatureType::AiColorGrading: return "AI 智能调色";
+        case AiFeatureType::MotionCompensation: return "AI 运动补偿";
     }
     return "无";
 }
@@ -62,7 +66,7 @@ bool aiFeatureFromString(const char* text, AiFeatureType& out) {
             c = static_cast<char>(c - 'A' + 'a');
         }
     }
-    for (int i = 0; i <= 16; ++i) {
+    for (int i = 0; i <= 18; ++i) {
         const auto feature = static_cast<AiFeatureType>(i);
         if (s == aiFeatureName(feature)) {
             out = feature;
@@ -82,7 +86,7 @@ bool aiFeatureFromString(const char* text, AiFeatureType& out) {
 }
 
 bool aiFeatureFromInt(int value, AiFeatureType& out) {
-    if (value < 0 || value > 16) {
+    if (value < 0 || value > 18) {
         return false;
     }
     out = static_cast<AiFeatureType>(value);
@@ -128,6 +132,12 @@ bool aiFeatureCandidateModelIds(AiFeatureType feature,
         case AiFeatureType::VideoSuperResolution:
             outputModelIds.emplace_back("nanovsr_644k_fp16");
             return true;
+        case AiFeatureType::AiColorGrading:
+            outputModelIds.emplace_back("deeplpf_fp16");
+            return true;
+        case AiFeatureType::MotionCompensation:
+            outputModelIds.emplace_back("neuflow_v2_fp16");
+            return true;
         case AiFeatureType::None:
         case AiFeatureType::Matting:
         case AiFeatureType::SubtitleTranslate:
@@ -157,6 +167,8 @@ bool aiFeatureRequiresNetwork(AiFeatureType feature) {
         case AiFeatureType::PointTracking:
         case AiFeatureType::ObjectDetection:
         case AiFeatureType::VideoSuperResolution:
+        case AiFeatureType::AiColorGrading:
+        case AiFeatureType::MotionCompensation:
         case AiFeatureType::None:
             return false;
         // No approved on-device model binding: keep the existing network/login
