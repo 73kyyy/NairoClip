@@ -179,3 +179,39 @@ The clean-license replacement policy in `docs/AI_MODEL_LICENSE_CLEAN_REPLACEMENT
 - Preserve all product capabilities. A blocked checkpoint must not be represented as a ready model, and a substitute must pass the same task-quality contract before replacing its model ID.
 - There is one capacity ceiling only: installed application + APK-resident models + downloaded models <= 1.8 GiB. No separate 1.3 GiB download limit applies.
 - No replacement binary is claimed delivered by this decision. All affected catalog entries remain fail-closed until exact, rights-cleared FP16 artifacts and Android/iOS parity tests exist.
+
+ 
+## 2026-11-30 execution correction — clean replacements only
+
+This section is the controlling decision for implementation. Earlier candidate tables in this historical review are discovery records only; they do not authorize selecting, downloading, converting, or shipping those pretrained checkpoints.
+
+### Checkpoints removed from the active replacement set
+
+The following previously named checkpoints are **not active production selections** and must remain unavailable to download/install/inference until the specific rights gate is resolved. If it cannot be resolved, replace the checkpoint rather than weakening the policy:
+
+- Real-ESRGAN x4plus and Anime 6B; HAT-S x4 — source image/training corpus and derivative-weight redistribution rights are not fully evidenced.
+- Practical-RIFE 4.26 — training-data and derived-weight rights are not fully evidenced.
+- NanoVSR-644k — Vimeo-90K subset/source-video and derived-weight rights are not fully evidenced.
+- GTCRN — DNS3/VCTK-DEMAND training-data and derived-weight rights are not fully evidenced.
+- Mini-BS-RoFormer V2.5 — MUSDB18-HQ commercial-use restriction blocks the current checkpoint absent express permissions.
+- EdgeTAM — SA-1B research-only and MOSE non-commercial provenance blocks the current checkpoint.
+- TAPNext++ 512 — PointOdyssey/Kubric-1024 asset and derived-weight rights are not fully evidenced.
+- Depth Anything 3 Small — complete training-data rights inventory is absent; all CC-BY-NC variants are excluded outright.
+- DeepLPF and official NeuFlow v2 checkpoints — training/checkpoint rights are not cleared; only a clean retrain using fully documented commercially cleared data may be reconsidered.
+- RVM — excluded outright because GPL-3.0 is outside the project's approved license policy.
+
+PP-OCRv6 Small, Whisper Small and RF-DETR Nano are **conditional audit targets only**, not approved shipping models. Their exact checkpoint, tokenizer/dictionary, dataset, third-party assets, notices and redistribution scope must all clear before they can be reselected. RF-DETR PML 1.0 variants remain excluded.
+
+### Replacement engineering rule
+
+Do not bind a new model ID to a guessed public checkpoint. For each affected capability, use this order:
+
+1. Search for a checkpoint whose exact weights, training data, third-party assets and commercial redistribution rights are explicitly documented under an allowed permissive license.
+2. If no such checkpoint exists, retain only a permissively licensed architecture/codebase and train NairoClip-owned weights from scratch using an itemized, version-pinned dataset with explicit commercial training and derived-weight distribution rights.
+3. Keep the feature's existing quality contract: image/video SR must preserve detail and temporal consistency; denoise and separation must preserve speech/music quality; matting must output a soft alpha matte rather than a binary object mask; point tracking must retain multi-point visibility/occlusion; depth and 3D camera tracking remain distinct tasks; ASR remains Chinese/English only.
+4. Convert to real FP16-compute ONNX, pin all sidecars, record exact byte counts/SHA-256, and validate numerical/task parity on Android and iOS using identical artifact bytes.
+5. Only then create the signed manifest entry. Until then, catalog entries remain fail-closed (sizeBytes=0, not downloadable/installable/inferable).
+
+The only hard size limit is the combined installed application + APK-resident models + downloaded models <= 1.8 GiB. No separate APK or download partition ceiling is permitted. The mandatory application-wide online heartbeat and server-confirmed Pro entitlement remain unchanged.
+
+**Current delivery status:** no replacement weights, retrained checkpoints, FP16 ONNX files, signed production manifest, or exact final model footprint are claimed delivered by this correction. CI validates the guards and build; it does not validate model quality or confer dataset rights.
