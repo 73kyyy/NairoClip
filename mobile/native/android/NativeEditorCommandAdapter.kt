@@ -1976,6 +1976,26 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         }
     }
 
+    data class ChromaKeyAccessState(
+        val requestedQuality: Int,
+        val allowed: Boolean,
+        val effectiveQuality: Int,
+        val showPaywall: Boolean,
+        val reason: String
+    )
+
+    fun readChromaKeyAccess(quality: Int): Result<ChromaKeyAccessState> {
+        if (quality !in 0..1) return Result(false, error = "色度抠像质量档位无效")
+        return invoke("nc_matting_access", JSONObject().put("quality", quality)) { payload ->
+            val allowed = payload.getInt("allowed")
+            val effective = payload.getInt("quality")
+            val paywall = payload.getInt("show_paywall")
+            require(allowed in 0..1 && paywall in 0..1 && effective in 0..1)
+            require((allowed == 1) == (paywall == 0))
+            ChromaKeyAccessState(quality, allowed == 1, effective, paywall == 1, payload.optString("reason", ""))
+        }
+    }
+
     /**
      * Engine-authoritative chroma-key parameters. The C ABI getter does not
      * persist/expose the selected quality tier, so quality is intentionally
