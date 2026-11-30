@@ -261,3 +261,8 @@ No image/video denoising weights were downloaded or added. Video denoising remai
 **MapAnything:** Distinguish the Apache-2.0 commercial checkpoint from the CC-BY-NC research variant. The Apache checkpoint is listed at 4.91 GB, which alone exceeds NairoClip's complete 1.8 GiB app-plus-model budget; do not download/package it. It is architecture/reference only. The paper documents the Apache variant's separate training-data composition and dataset-owner permissions.
 
 **COLMAP:** BSD-licensed classical SfM/MVS pipeline is a possible non-neural camera-pose/bundle-adjustment reference, subject to dependency and notices audit. It is not a replacement AI checkpoint. No code/binary added.
+
+
+### TAPIR checkpoint sizing and hash evidence (2026-11-30)
+
+The official tapir_checkpoint_panning.pt file page reports 124 MB and publishes SHA-256 `628611c656b3bd65d4a70fbf5526b62afe82d1b085ce6044685287fb78509daa`. Upstream identifies it as offline TAPIR at 256×256 with DAVIS First AJ 58.5%. The displayed 124 MB is rounded hosting metadata, not a locally verified byte count. No download or independent hash verification has occurred. This is a materially more budget-plausible candidate than TAPNext++ 512, whose listed file size is 2.53 GB and exceeds the entire 1.8 GiB cap. TAPIR remains conditional pending exact Kubric training-asset rights, immutable revision, exact byte/hash verification, ONNX true-FP16 conversion and device tests.
