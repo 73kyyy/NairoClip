@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -282,6 +284,7 @@ fun NativeEditorHost(
 
     LaunchedEffect(adapter) {
         val countResult = withContext(Dispatchers.IO) { adapter.readTransitionTypeCount() }
+        currentCoroutineContext().ensureActive()
         val count = countResult.value
         if (countResult.ok && count != null) {
             val types = mutableListOf<Pair<Int, String>>()
@@ -289,6 +292,7 @@ fun NativeEditorHost(
                 val result = withContext(Dispatchers.IO) {
                     adapter.readTransitionTypeName(type)
                 }
+                currentCoroutineContext().ensureActive()
                 val name = result.value
                 if (result.ok && !name.isNullOrBlank()) types += type to name
             }
@@ -297,6 +301,7 @@ fun NativeEditorHost(
         val baseSpecs = linkedMapOf<Int, NativeEditorCommandAdapter.EffectSpec>()
         for (effectType in 0..13) {
             val result = withContext(Dispatchers.IO) { adapter.readEffectSpec(effectType) }
+            currentCoroutineContext().ensureActive()
             val spec = result.value
             if (result.ok && spec != null) baseSpecs[effectType] = spec
         }
@@ -305,6 +310,7 @@ fun NativeEditorHost(
 
     LaunchedEffect(state.timeline, state.history, keyframeRevision) {
         val result = withContext(Dispatchers.IO) { adapter.readSubtitles() }
+        currentCoroutineContext().ensureActive()
         subtitleCues = if (result.ok) result.value.orEmpty() else emptyList()
     }
 
@@ -350,6 +356,7 @@ fun NativeEditorHost(
                 val loadedEffectSpecs = clipEffectSpecs.toMutableMap()
                 missingEffectTypes.forEach { effectType ->
                     val specResult = withContext(Dispatchers.IO) { adapter.readEffectSpec(effectType) }
+                    currentCoroutineContext().ensureActive()
                     val spec = specResult.value
                     if (specResult.ok && spec != null) loadedEffectSpecs[effectType] = spec
                 }
@@ -358,10 +365,12 @@ fun NativeEditorHost(
             val transitionsResult = withContext(Dispatchers.IO) {
                 adapter.readTransitions(target.trackIndex)
             }
+            currentCoroutineContext().ensureActive()
             clipTransitions = if (transitionsResult.ok) transitionsResult.value.orEmpty() else emptyList()
             val clipSnapshot = withContext(Dispatchers.IO) {
                 adapter.readClipEditorPanelSnapshot(target)
             }
+            currentCoroutineContext().ensureActive()
             val snapshot = clipSnapshot.value
             if (clipSnapshot.ok && snapshot != null) {
                 clipPanelReadErrors = snapshot.readErrors
