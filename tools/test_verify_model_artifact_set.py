@@ -91,7 +91,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         data = {
             "schema_version": 2,
             "manifest_version": "test",
-            "max_models_bytes": 1,
+            "max_models_bytes": 1024,
             "artifacts": [{
                 **self.license_metadata(),
                 "model_id": "tiny",
@@ -145,6 +145,40 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         self.write_manifest(max_models_bytes=1_932_735_284)
         with self.assertRaisesRegex(ValueError, "1932735283"):
             verify(self.manifest, self.root)
+
+    def test_apk_and_download_artifacts_share_one_manifest_budget(self):
+        download_payload = b"download-model"
+        apk_payload = b"apk-model"
+        (self.root / "whisper" / "model.onnx").write_bytes(download_payload)
+        (self.root / "tiny").mkdir()
+        (self.root / "tiny" / "encoder.bin").write_bytes(apk_payload)
+        data = {
+            "schema_version": 2,
+            "manifest_version": "test",
+            "max_models_bytes": len(download_payload) + len(apk_payload) - 1,
+            "artifacts": [
+                {
+                    **self.license_metadata(),
+                    "model_id": "whisper",
+                    "path": "model.onnx",
+                    "size_bytes": len(download_payload),
+                    "sha256": hashlib.sha256(download_payload).hexdigest(),
+                    "delivery": "download",
+                },
+                {
+                    **self.license_metadata(),
+                    "model_id": "tiny",
+                    "path": "encoder.bin",
+                    "size_bytes": len(apk_payload),
+                    "sha256": hashlib.sha256(apk_payload).hexdigest(),
+                    "delivery": "apk",
+                },
+            ],
+        }
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        report = verify(self.manifest, self.root)
+        self.assertFalse(report["complete"])
+        self.assertTrue(any("all model artifact payloads exceed shared manifest budget" in item for item in report["blockers"]))
 
     def test_budget_overflow_fails(self):
         self.write_manifest(max_models_bytes=1)
@@ -313,7 +347,6 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         self.manifest.write_text(json.dumps(data), encoding="utf-8")
         report = verify(self.manifest, self.root, delivery="apk")
         self.assertTrue(report["complete"])
-        self.assertEqual(report["download_payload_bytes"], 0)
-
+        self.assertEqual(report["download_payload_bytes"], 0)\n        self.assertEqual(report["apk_payload_bytes"], len(apk_payload))\n
 if __name__ == "__main__":
     unittest.main()
