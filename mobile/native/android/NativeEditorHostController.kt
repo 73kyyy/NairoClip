@@ -1,7 +1,10 @@
 package com.nairoclip.app
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +27,57 @@ class NativeEditorHostController(
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
+    data class OperationResult(
+        val ok: Boolean,
+        val error: String? = null,
+        val stateMayHaveChanged: Boolean = false
+    )
+
     private val operationMutex = Mutex()
+    // Weak keys let completed Job/result pairs disappear after all callers release the Job.
+    private val operationResults = java.util.WeakHashMap<Job, CompletableDeferred<OperationResult>>()
+
+    private fun launchTracked(
+        block: suspend (CompletableDeferred<OperationResult>) -> Unit
+    ): Job {
+        val completion = CompletableDeferred<OperationResult>()
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                block(completion)
+            } catch (cancelled: CancellationException) {
+                completion.cancel(cancelled)
+                throw cancelled
+            } catch (error: Throwable) {
+                completion.complete(
+                    OperationResult(false, error.message ?: error.javaClass.simpleName)
+                )
+            }
+        }
+        synchronized(operationResults) { operationResults[job] = completion }
+        job.invokeOnCompletion { cause ->
+            if (!completion.isCompleted) {
+                if (cause is CancellationException) completion.cancel(cause)
+                else completion.complete(
+                    OperationResult(false, cause?.message ?: "编辑操作未返回结果")
+                )
+            }
+        }
+        job.start()
+        return job
+    }
+
+    /** Returns the result belonging to this exact Job, never the shared UI error field. */
+    suspend fun awaitOperationResult(job: Job): OperationResult {
+        val completion = synchronized(operationResults) { operationResults[job] }
+            ?: run {
+                job.join()
+                return OperationResult(
+                    ok = job.isCompleted && !job.isCancelled,
+                    error = if (job.isCancelled) "编辑操作已取消" else null
+                )
+            }
+        return completion.await()
+    }
     private enum class TrackToggle { VISIBILITY, MUTE, LOCK }
     private val trackToggleIntents = NativeTrackToggleIntents()
     private val mutableState = MutableStateFlow(NativeEditorHostState())
@@ -225,8 +278,10 @@ class NativeEditorHostController(
                 }
                 trackToggleIntents.reserve(key, confirmed)
             }
-        } ?: return scope.launch {
-            dispatch(NativeEditorHostEvent.MutationFailed("找不到轨道，无法切换轨道控制"))
+        } ?: return launchTracked { completion ->
+            val message = "找不到轨道，无法切换轨道控制"
+            dispatch(NativeEditorHostEvent.MutationFailed(message))
+            completion.complete(OperationResult(false, message))
         }
 
         return runTimelineMutation(
@@ -464,7 +519,7 @@ class NativeEditorHostController(
     private fun runTimelineMutation(
         operation: () -> NativeEditorCommandAdapter.Result<NativeTimelineSnapshot>,
         pendingToggle: Pair<Pair<Int, String>, NativeTrackToggleIntents.Reservation>? = null
-    ): Job = scope.launch {
+    ): Job = launchTracked { completion ->
         try {
             operationMutex.withLock {
                 dispatch(NativeEditorHostEvent.RefreshStarted)
@@ -476,12 +531,11 @@ class NativeEditorHostController(
                         isRefreshing = false,
                         errorMessage = null
                     ).normalized()
+                    completion.complete(OperationResult(true))
                 } else {
-                    dispatch(
-                        NativeEditorHostEvent.MutationFailed(
-                            result.error ?: "轨道命令执行失败"
-                        )
-                    )
+                    val message = result.error ?: "轨道命令执行失败"
+                    dispatch(NativeEditorHostEvent.MutationFailed(message))
+                    completion.complete(OperationResult(false, message, result.stateMayHaveChanged))
                 }
             }
         } finally {
@@ -496,96 +550,87 @@ class NativeEditorHostController(
     private fun <T : Any> runEditorMutation(
         operation: () -> NativeEditorCommandAdapter.Result<T>,
         onSuccess: (T) -> NativeEditorHostEvent
-    ): Job = scope.launch {
+    ): Job = launchTracked { completion ->
         operationMutex.withLock {
             dispatch(NativeEditorHostEvent.RefreshStarted)
             val result = withContext(ioDispatcher) { executeNativeEditorOperationSafely(operation) }
             val value = result.value
             if (result.ok && value != null) {
                 dispatch(onSuccess(value))
+                completion.complete(OperationResult(true))
             } else if (result.stateMayHaveChanged) {
                 val refreshed = withContext(ioDispatcher) {
                     executeNativeEditorOperationSafely { adapter.editorStateSnapshot() }
                 }
                 val snapshot = refreshed.value
-                if (refreshed.ok && snapshot != null) {
+                val message = if (refreshed.ok && snapshot != null) {
                     dispatch(NativeEditorHostEvent.SnapshotLoaded(snapshot))
-                    dispatch(
-                        NativeEditorHostEvent.MutationFailed(
-                            result.error ?: "原生编辑命令状态已刷新，请检查结果"
-                        )
-                    )
+                    result.error ?: "原生编辑命令状态已刷新，请检查结果"
                 } else {
-                    dispatch(
-                        NativeEditorHostEvent.SnapshotLoadFailed(
-                            (result.error ?: "原生编辑命令状态不确定") +
-                                "；重新读取工程状态失败：" +
-                                (refreshed.error ?: "未知错误")
-                        )
-                    )
+                    (result.error ?: "原生编辑命令状态不确定") +
+                        "；重新读取工程状态失败：" +
+                        (refreshed.error ?: "未知错误")
                 }
+                if (refreshed.ok && snapshot != null) {
+                    dispatch(NativeEditorHostEvent.MutationFailed(message))
+                } else {
+                    dispatch(NativeEditorHostEvent.SnapshotLoadFailed(message))
+                }
+                completion.complete(OperationResult(false, message, true))
             } else {
-                dispatch(
-                    NativeEditorHostEvent.MutationFailed(
-                        result.error ?: "原生编辑命令执行失败"
-                    )
-                )
+                val message = result.error ?: "原生编辑命令执行失败"
+                dispatch(NativeEditorHostEvent.MutationFailed(message))
+                completion.complete(OperationResult(false, message))
             }
         }
     }
 
     private fun <T : Any> runRefreshMutation(
         operation: () -> NativeEditorCommandAdapter.Result<T>
-    ): Job = scope.launch {
+    ): Job = launchTracked { completion ->
         operationMutex.withLock {
             dispatch(NativeEditorHostEvent.RefreshStarted)
             val changed = withContext(ioDispatcher) { executeNativeEditorOperationSafely(operation) }
             if (!changed.ok || changed.value == null) {
-                dispatch(
-                    NativeEditorHostEvent.MutationFailed(
-                        changed.error ?: "原生编辑命令执行失败"
-                    )
-                )
-                return@withLock
-            }
-            val refreshed = withContext(ioDispatcher) { executeNativeEditorOperationSafely { adapter.editorStateSnapshot() } }
-            val snapshot = refreshed.value
-            if (refreshed.ok && snapshot != null) {
-                dispatch(NativeEditorHostEvent.MutationCommitted(snapshot))
+                val message = changed.error ?: "原生编辑命令执行失败"
+                dispatch(NativeEditorHostEvent.MutationFailed(message))
+                completion.complete(OperationResult(false, message, changed.stateMayHaveChanged))
             } else {
-                dispatch(
-                    NativeEditorHostEvent.SnapshotLoadFailed(
-                        refreshed.error ?: "编辑已提交，但刷新工程状态失败"
-                    )
-                )
+                val refreshed = withContext(ioDispatcher) { executeNativeEditorOperationSafely { adapter.editorStateSnapshot() } }
+                val snapshot = refreshed.value
+                if (refreshed.ok && snapshot != null) {
+                    dispatch(NativeEditorHostEvent.MutationCommitted(snapshot))
+                    completion.complete(OperationResult(true))
+                } else {
+                    val message = refreshed.error ?: "编辑已提交，但刷新工程状态失败"
+                    dispatch(NativeEditorHostEvent.SnapshotLoadFailed(message))
+                    completion.complete(OperationResult(false, message, true))
+                }
             }
         }
     }
 
     private fun runUnitMutation(
         operation: () -> NativeEditorCommandAdapter.Result<Unit>
-    ): Job = scope.launch {
+    ): Job = launchTracked { completion ->
         operationMutex.withLock {
             dispatch(NativeEditorHostEvent.RefreshStarted)
             val changed = withContext(ioDispatcher) { executeNativeEditorOperationSafely(operation) }
             if (!changed.ok) {
-                dispatch(
-                    NativeEditorHostEvent.MutationFailed(
-                        changed.error ?: "原生编辑命令执行失败"
-                    )
-                )
-                return@withLock
-            }
-            val refreshed = withContext(ioDispatcher) { executeNativeEditorOperationSafely { adapter.editorStateSnapshot() } }
-            val snapshot = refreshed.value
-            if (refreshed.ok && snapshot != null) {
-                dispatch(NativeEditorHostEvent.MutationCommitted(snapshot))
+                val message = changed.error ?: "原生编辑命令执行失败"
+                dispatch(NativeEditorHostEvent.MutationFailed(message))
+                completion.complete(OperationResult(false, message, changed.stateMayHaveChanged))
             } else {
-                dispatch(
-                    NativeEditorHostEvent.SnapshotLoadFailed(
-                        refreshed.error ?: "编辑已提交，但刷新工程状态失败"
-                    )
-                )
+                val refreshed = withContext(ioDispatcher) { executeNativeEditorOperationSafely { adapter.editorStateSnapshot() } }
+                val snapshot = refreshed.value
+                if (refreshed.ok && snapshot != null) {
+                    dispatch(NativeEditorHostEvent.MutationCommitted(snapshot))
+                    completion.complete(OperationResult(true))
+                } else {
+                    val message = refreshed.error ?: "编辑已提交，但刷新工程状态失败"
+                    dispatch(NativeEditorHostEvent.SnapshotLoadFailed(message))
+                    completion.complete(OperationResult(false, message, true))
+                }
             }
         }
     }
