@@ -1268,6 +1268,23 @@ bool DispatchEdit(NcEditor* ed, const std::string& op, const std::string& a,
         *out = rc == NC_OK ? Ok("") : Err("设置蒙版失败，错误码 " + std::to_string(rc));
         return true;
     }
+    if (op == "nc_matting_access") {
+        const int32_t quality = static_cast<int32_t>(JInt(a, "quality", 1));
+        int32_t effectiveQuality = 0;
+        char* reason = nullptr;
+        const int32_t access = nc_matting_access(ed, quality, &effectiveQuality, &reason);
+        const std::string message = reason != nullptr ? reason : "";
+        if (reason != nullptr) nc_free_string(reason);
+        if (access < 0) {
+            *out = Err("查询色度抠像 Pro 权益失败");
+            return true;
+        }
+        *out = Ok("{\"allowed\":" + std::string(access == 1 ? "1" : "0") +
+                  ",\"quality\":" + std::to_string(effectiveQuality) +
+                  ",\"show_paywall\":" + (access == 1 ? "0" : "1") +
+                  ",\"reason\":\"" + JEsc(message) + "\"}");
+        return true;
+    }
     if (op == "nc_get_clip_chroma_key") {
         if (ti < 0 || cid == 0) { *out = Err("缺少目标片段"); return true; }
         uint32_t keyRgb = 0x00FF00u;
@@ -1348,12 +1365,21 @@ bool DispatchEdit(NcEditor* ed, const std::string& op, const std::string& a,
             *out = Err("抠像溢色抑制类型非法（spill 须为数值）");
             return true;
         }
+        const int32_t quality = static_cast<int32_t>(JInt(a, "quality", 1));
         const int32_t rc = nc_set_clip_chroma_key(
             ed, ti, cid, keyStr.empty() ? nullptr : keyStr.c_str(),
-            inner, outer, spill,
-            static_cast<int32_t>(JInt(a, "quality", 1)),
+            inner, outer, spill, quality,
             static_cast<int32_t>(JInt(a, "enabled", 1)));
-        *out = rc == NC_OK ? Ok("") : Err("设置抠像失败，错误码 " + std::to_string(rc));
+        if (rc == NC_ERROR_UNSUPPORTED) {
+            int32_t effectiveQuality = 0;
+            char* reason = nullptr;
+            (void)nc_matting_access(ed, quality, &effectiveQuality, &reason);
+            const std::string message = reason != nullptr ? reason : "色度抠像为 Pro 功能，请开通 Pro 后使用";
+            if (reason != nullptr) nc_free_string(reason);
+            *out = Err(message);
+        } else {
+            *out = rc == NC_OK ? Ok("") : Err("设置抠像失败，错误码 " + std::to_string(rc));
+        }
         return true;
     }
     if (op == "nc_get_clip_denoise") {
