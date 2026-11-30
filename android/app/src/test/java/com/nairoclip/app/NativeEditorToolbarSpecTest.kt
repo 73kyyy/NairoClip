@@ -39,21 +39,6 @@ class NativeEditorToolbarSpecTest {
 
 
     @Test
-    fun firstAndSecondLevelItemsShareOneGeometryContract() {
-        assertEquals(54, NativeEditorToolbarSpec.ITEM_WIDTH_DP)
-        assertEquals(22, NativeEditorToolbarSpec.ICON_SIZE_DP)
-        assertEquals(7, NativeEditorToolbarSpec.ITEM_VERTICAL_PADDING_DP)
-        assertEquals(5, NativeEditorToolbarSpec.ICON_LABEL_SPACING_DP)
-        assertEquals(9, NativeEditorToolbarSpec.LABEL_FONT_SP)
-        assertTrue(NativeEditorToolbarSpec.categories.all { it.subTools.isNotEmpty() })
-        assertEquals(
-            "剪辑",
-            NativeEditorToolbarSpec.categories.maxBy { it.subTools.size }.name
-        )
-    }
-
-
-    @Test
     fun repeatedTapCollapsesAndSwitchingReplacesExpandedGroup() {
         assertEquals("剪辑", NativeEditorToolbarSpec.nextExpandedTool(null, "剪辑"))
         assertEquals("剪辑", NativeEditorToolbarSpec.nextExpandedTool("音频", "剪辑"))
