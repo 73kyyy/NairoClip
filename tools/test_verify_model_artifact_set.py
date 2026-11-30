@@ -334,7 +334,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         data = {
             "schema_version": 2,
             "manifest_version": "test",
-            "max_models_bytes": 1,
+            "max_models_bytes": 1024,
             "artifacts": [{
                 **self.license_metadata(),
                 "model_id": "tiny",
