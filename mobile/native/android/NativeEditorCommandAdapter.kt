@@ -1929,6 +1929,9 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         if (trackIndex < 0 || fromClipId <= 0L || toClipId <= 0L ||
             fromClipId == toClipId || type < 0 || durationUs <= 0L
         ) return Result(false, error = "转场参数无效")
+        if (durationUs !in MIN_TRANSITION_DURATION_US..MAX_TRANSITION_DURATION_US) {
+            return Result(false, error = "转场时长必须在 0.1～2.0 秒范围内")
+        }
         return bridge.withEditorStateLock {
             val snapshot = readEditorStateSnapshotLocked()
             if (!snapshot.ok) return@withEditorStateLock Result(false, error = snapshot.error)
@@ -2182,6 +2185,9 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
 
     companion object {
         private const val MAX_KEYFRAMES_PER_CHANNEL = 4096
+        // Mirrors core transitionDurationValid(): 0.1s..2.0s inclusive.
+        private const val MIN_TRANSITION_DURATION_US = 100_000L
+        private const val MAX_TRANSITION_DURATION_US = 2_000_000L
     }
 
     private fun targetArgs(target: ClipTarget) =
