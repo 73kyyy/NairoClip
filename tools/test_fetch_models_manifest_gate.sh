@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP/bin"
+
+cat > "$TMP/bin/curl" <<'CURL'
+#!/usr/bin/env bash
+touch "$CURL_MARKER"
+exit 97
+CURL
+chmod +x "$TMP/bin/curl"
+
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$TMP/private.pem" >/dev/null 2>&1
+openssl pkey -in "$TMP/private.pem" -pubout -out "$TMP/public.pem" >/dev/null 2>&1
+
+make_manifest() {
+  local commercial="$1" derived="$2"
+  jq -n --argjson commercial "$commercial" --argjson derived "$derived" '{
+    schema_version: 2,
+    manifest_version: "rights-gate-test",
+    max_models_bytes: 1024,
+    artifacts: [{
+      model_id: "fixture_model",
+      version: "1.0",
+      upstream_revision: "0123456789abcdef0123456789abcdef01234567",
+      path: "model.onnx",
+      url: "https://example.invalid/model.onnx",
+      size_bytes: 1,
+      sha256: "0000000000000000000000000000000000000000000000000000000000000000",
+      precision: "fp16",
+      storage_precision: "fp16",
+      license: "MIT",
+      license_url: "https://opensource.org/license/mit/",
+      runtime_version: "onnxruntime-test",
+      opset: 17,
+      input_signature: [{"name":"input","dtype":"float32","shape":[1,3,64,64]}],
+      output_signature: [{"name":"output","dtype":"float32","shape":[1,2,64,64]}],
+      platforms: ["android-arm64","ios-arm64"],
+      delivery: "download",
+      commercial_use_approved: $commercial,
+      weight_redistribution_approved: true,
+      training_data_rights: {
+        status: "approved",
+        commercial_training_approved: true,
+        derived_weights_distribution_approved: true,
+        datasets: [{
+          name: "Fixture dataset",
+          version: "1.0",
+          license: "CC-BY-4.0",
+          license_url: "https://creativecommons.org/licenses/by/4.0/",
+          commercial_use: true,
+          derived_weights_allowed: $derived
+        }],
+        evidence_urls: ["https://example.invalid/rights"]
+      }
+    }]
+  }' > "$TMP/manifest.json"
+  openssl dgst -sha256 -sign "$TMP/private.pem" -out "$TMP/manifest.json.sig" "$TMP/manifest.json" >/dev/null 2>&1
+}
+
+assert_blocked_before_download() {
+  local commercial="$1" derived="$2"
+  make_manifest "$commercial" "$derived"
+  rm -f "$TMP/curl-called"
+  if PATH="$TMP/bin:$PATH" CURL_MARKER="$TMP/curl-called" \
+    NC_MODEL_DELIVERY=download \
+    NC_MODEL_MANIFEST="$TMP/manifest.json" \
+    NC_MODEL_SIGNATURE="$TMP/manifest.json.sig" \
+    NC_MODEL_PUBLIC_KEY="$TMP/public.pem" \
+    NC_MODELS_DIR="$TMP/models" \
+    "$ROOT/tools/fetch_models.sh" > "$TMP/run.log" 2>&1; then
+    echo "Expected the downloader to reject unapproved commercial rights." >&2
+    exit 1
+  fi
+  if ! grep -q "签名清单含有未通过商业使用/训练数据/权重再分发审核的模型" "$TMP/run.log"; then
+    cat "$TMP/run.log" >&2
+    echo "Downloader failed for an unexpected reason." >&2
+    exit 1
+  fi
+  [[ ! -e "$TMP/curl-called" ]] || { echo "curl was invoked before rights approval." >&2; exit 1; }
+  [[ ! -e "$TMP/models" ]] || { echo "model output directory was created before rights approval." >&2; exit 1; }
+}
+
+# Case 1: model weights have no explicit commercial-use approval.
+assert_blocked_before_download false true
+# Case 2: the model is approved, but its training dataset does not clear derivative-weight distribution.
+assert_blocked_before_download true false
+
+echo "Signed-manifest commercial rights preflight: OK (no download attempted)"
