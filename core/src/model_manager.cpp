@@ -146,9 +146,9 @@ std::vector<ModelInfo> makeCatalog() {
                ModelCapability::PointTracking, true);
     addPending("rf_detr_nano_fp16", "RF-DETR Nano", "Roboflow 实时 DETR 通用目标检测；384x384 输入、约 30.5M 参数；输出类别/边界框/置信度",
                ModelCapability::ObjectDetection, false);
-    addPending("deeplpf_fp16", "DeepLPF", "AI 智能调色；Pro 专属；checkpoint 与训练数据许可、FP16 ONNX 导出及端侧运行时待验收",
+    addPending("deeplpf_fp16", "DeepLPF", "AI 智能调色；Pro 专属；官方 Adobe-DPE checkpoint 基于 Adobe FiveK 研究用途数据，不得直接分发；仅允许经商业授权数据重训的 NairoClip 权重；FP16 ONNX 与端侧验收待完成",
                ModelCapability::ColorGrading, true);
-    addPending("neuflow_v2_fp16", "NeuFlow v2", "AI 运动补偿与增强型果冻效应/rolling-shutter 光流校正；Pro 专属；checkpoint 与训练数据许可、FP16 ONNX 导出及端侧运行时待验收",
+    addPending("neuflow_v2_fp16", "NeuFlow v2", "AI 运动补偿与增强型果冻效应/rolling-shutter 光流校正；Pro 专属；官方 neuflow_mixed checkpoint 涉及非商业训练数据，不得直接分发；仅允许经商业授权光流数据自训的 NairoClip 权重；TartanAir V2/Spring 数据适配、训练、FP16 ONNX 与端侧验收待完成",
                ModelCapability::OpticalFlow, true);
 
     return catalog;
