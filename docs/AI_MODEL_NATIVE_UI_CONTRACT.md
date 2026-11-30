@@ -2,7 +2,7 @@
 
 - 状态：迁移实施基线；不是模型文件已下载或端侧推理验收声明
 - 分支：`work/ai-model-runtime-lock`
-- 容量硬约束（2026-11-30 更新）：APK 不再单独限制 500 MB；安装后下载模型分区仍≤1.3 GiB；最终安装应用 + APK 内置模型 + 下载模型的合计占用≤1.8 GiB。最终验收以实际制品/安装占用测量为准。
+- 容量硬约束（2026-11-30 更新）：APK 和下载模型均不设独立容量上限；唯一硬上限为最终安装应用 + APK 内置模型 + 下载模型的合计占用≤1.8 GiB。最终验收以实际制品/安装占用测量为准。
 - 精度硬约束：所有正式交付模型均为 FP16；禁止设备档位自动降为 INT8/FP8/INT4 或桌面自动改为 FP32
 - 平台：Android / iOS / Windows / macOS / Linux；Android 与 iOS 必须使用相同模型文件、版本、opset 和 SHA-256
 - UI 约束：本次只建立模型能力与交互契约，不迁移 Compose 页面、不更换正式 Activity、不移除 WebView fallback
@@ -37,7 +37,7 @@
 
 1. Git 仓库只保存模型元数据、转换脚本、测试样例索引、许可证/NOTICE 和签名 manifest；大体积权重不直接提交 Git。
 2. APK 内置模型仅限表中标记为 APK 的模型；APK 不设独立 500 MB 上限，但 APK、native libs、ORT、资源、内置模型和安装后下载模型必须共同满足 1.8 GiB 总占用上限。
-3. 下载模型与 APK 合并计算；应用、模型、tokenizer、字典、配置和运行资源总占用≤1.8 GB。下载预算是总上限减去 APK 实际大小，不允许将 APK 内置模型重复计入或将下载模型排除。
+3. 下载模型与 APK 合并计算；应用、模型、tokenizer、字典、配置和运行资源总占用≤1.8 GB。所有模型交付位置共用同一个 1.8 GiB 总上限；最终可用模型空间由应用实际占用决定，不允许将 APK 内置模型重复计入或将下载模型排除。
 4. 共享模型只分发一份，例如 Depth Anything 3 Small 同时供深度估计和 3D 摄像机跟踪使用。
 5. 生产 manifest 每个 artifact 必须包含 model_id、version、upstream_revision、file/path、exact size_bytes、SHA-256、license、license_url、runtime_version、opset、input/output signature、precision=fp16、platforms 和依赖关系。
 6. 未知体积、未知哈希、未知权重许可、未验证 FP16 输出的模型不得写入生产 manifest；估算体积只能用于预算草案。
