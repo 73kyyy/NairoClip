@@ -14,16 +14,6 @@ internal object NativeEditorToolbarSpec {
     )
 
 
-    // Level-1 and level-2 tools share one geometry contract. Keep visual
-    // dimensions identical so inline expansion does not change button rhythm.
-    const val ITEM_WIDTH_DP = 54
-    const val ICON_SIZE_DP = 22
-    const val ITEM_VERTICAL_PADDING_DP = 7
-    const val ICON_LABEL_SPACING_DP = 5
-    const val ROW_ITEM_SPACING_DP = 7
-    const val ROW_HORIZONTAL_PADDING_DP = 8
-    const val LABEL_FONT_SP = 9
-
     val categories: List<Category> = listOf(
         Category("clip", "剪辑", "i-clip", listOf("分割", "变速", "补帧", "音量", "删除", "复制", "倒放", "定格", "降噪", "不透明度", "波纹删除", "启用/停用", "场景检测")),
         Category("tmpl", "模板", "i-auto", listOf("模板库", "一键套用", "AI 剪辑")),
