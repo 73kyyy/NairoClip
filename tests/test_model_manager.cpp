@@ -68,6 +68,23 @@ NC_TEST(ModelManager, CatalogEntriesAreGatedUntilVerifiedManifest) {
     }
 }
 
+NC_TEST(ModelManager, RestrictedUpstreamCheckpointsAreExplicitlyBlocked) {
+    const auto* deepLpf = findBuiltinModel("deeplpf_fp16");
+    const auto* neuFlow = findBuiltinModel("neuflow_v2_fp16");
+    NC_CHECK(deepLpf != nullptr);
+    NC_CHECK(neuFlow != nullptr);
+    if (deepLpf != nullptr) {
+        NC_CHECK(deepLpf->description.find("不得直接分发") != std::string::npos);
+        NC_CHECK(deepLpf->description.find("商业授权数据重训") != std::string::npos);
+        NC_CHECK(deepLpf->requiresPro);
+    }
+    if (neuFlow != nullptr) {
+        NC_CHECK(neuFlow->description.find("不得直接分发") != std::string::npos);
+        NC_CHECK(neuFlow->description.find("商业授权光流数据自训") != std::string::npos);
+        NC_CHECK(neuFlow->requiresPro);
+    }
+}
+
 NC_TEST(ModelManager, CatalogHasNoEstimatedProductionSizes) {
     for (const auto& info : builtinModelCatalog()) {
         NC_CHECK_EQ(info.sizeBytes, std::int64_t(0));
