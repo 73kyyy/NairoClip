@@ -227,6 +227,8 @@ fun NativeEditorHost(
     var transitionTypesReadError by remember { mutableStateOf<String?>(null) }
     var subtitleCues by remember { mutableStateOf<List<NativeEditorCommandAdapter.SubtitleCueState>>(emptyList()) }
     var subtitleCuesReadError by remember { mutableStateOf<String?>(null) }
+    var textCommandError by remember(projectName) { mutableStateOf<String?>(null) }
+    var subtitleCommandError by remember(projectName) { mutableStateOf<String?>(null) }
     var keyframeRevision by remember { mutableStateOf(0) }
 
     fun publishPanelCommand(
@@ -625,6 +627,8 @@ fun NativeEditorHost(
         transitionTypesReadError = transitionTypesReadError,
         subtitleCues = subtitleCues,
         subtitleCuesReadError = subtitleCuesReadError,
+        textCommandError = textCommandError,
+        subtitleCommandError = subtitleCommandError,
         onTransformChanged = { track, clipId, value ->
             val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
             val nextAnchor = pendingAnchor ?: anchor
@@ -862,7 +866,8 @@ fun NativeEditorHost(
         onCreateTextClip = { text, startUs, durationUs ->
             val job = controller.addTextClip(text, startUs, durationUs)
             scope.launch {
-                job.join()
+                val operation = controller.awaitOperationResult(job)
+                textCommandError = operation.error.takeUnless { operation.ok }
                 keyframeRevision += 1
             }
         },
@@ -872,21 +877,24 @@ fun NativeEditorHost(
                 update
             )
             scope.launch {
-                job.join()
+                val operation = controller.awaitOperationResult(job)
+                textCommandError = operation.error.takeUnless { operation.ok }
                 keyframeRevision += 1
             }
         },
         onCreateSubtitle = { text, startUs, durationUs ->
             val job = controller.addSubtitle(text, startUs, durationUs)
             scope.launch {
-                job.join()
+                val operation = controller.awaitOperationResult(job)
+                subtitleCommandError = operation.error.takeUnless { operation.ok }
                 keyframeRevision += 1
             }
         },
         onRemoveSubtitle = { subtitleId ->
             val job = controller.removeSubtitle(subtitleId)
             scope.launch {
-                job.join()
+                val operation = controller.awaitOperationResult(job)
+                subtitleCommandError = operation.error.takeUnless { operation.ok }
                 keyframeRevision += 1
             }
         },
