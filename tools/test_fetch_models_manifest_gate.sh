@@ -66,7 +66,7 @@ make_manifest() {
 }
 
 assert_blocked_before_download() {
-  local commercial="$1" derived="$2"
+  local commercial="$1" derived="$2" third_party="$3"
   make_manifest "$commercial" "$derived" "$third_party"
   rm -f "$TMP/curl-called"
   if PATH="$TMP/bin:$PATH" CURL_MARKER="$TMP/curl-called" \
