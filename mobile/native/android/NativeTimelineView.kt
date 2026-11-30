@@ -637,6 +637,7 @@ class NativeTimelineView(context: Context) : View(context) {
         if (!track.visible) return
         track.clips.forEach clipLoop@{ clip ->
             if (clip.startUs < 0L || clip.durationUs <= 0L ||
+                clip.startUs > Long.MAX_VALUE - clip.durationUs ||
                 clip.startUs >= durationUs
             ) return@clipLoop
             val gesture = activeClipGesture?.takeIf {
@@ -874,6 +875,7 @@ class NativeTimelineView(context: Context) : View(context) {
                         // Lock the gesture to its dominant axis on the first
                         // threshold-crossing move; do not switch axes mid-drag.
                         draggingTimelineVertically = true
+                        pendingClipGesture = null
                         moved = true
                         verticalScrollOffset = (verticalScrollOffset - dy)
                             .coerceIn(0f, maxVerticalScrollOffset())
@@ -1028,8 +1030,8 @@ class NativeTimelineView(context: Context) : View(context) {
                 scrollOffset.toDouble()
             ).toFloat()
             val right = left + max(
-                clip.durationUs.toDouble() / 1_000_000.0 * pixelsPerSecond.toDouble()
-                    .toFloat(),
+                (clip.durationUs.toDouble() / 1_000_000.0 *
+                    pixelsPerSecond.toDouble()).toFloat(),
                 5f * density
             )
             if (x < left || x > right) continue
