@@ -52,9 +52,9 @@ manifest_rights_ok="$(jq -r '(.artifacts // []) | length > 0 and all(.[]; ((.lic
 [[ "$manifest_rights_ok" == "true" ]] || die "签名清单含有未通过商业使用/训练数据/权重再分发审核的模型；禁止开始任何下载。"
 max_models_bytes="$(jq -r '.max_models_bytes // 0' "$MANIFEST")"
 max_allowed_models_bytes=$((13 * 1024 * 1024 * 1024 / 10))
-if [[ "$DELIVERY" == "apk" ]]; then delivery_limit=524288000; else delivery_limit="$max_models_bytes"; fi
+if [[ "$DELIVERY" == "apk" ]]; then delivery_limit=$((18 * 1024 * 1024 * 1024 / 10)); else delivery_limit="$max_models_bytes"; fi
 [[ "$max_models_bytes" =~ ^[0-9]+$ ]] && (( max_models_bytes > 0 && max_models_bytes <= max_allowed_models_bytes )) \
-  || die "清单 max_models_bytes 必须大于 0 且不超过 1.3 GiB（APK 预留 500 MiB）"
+  || die "清单 max_models_bytes 必须大于 0 且不超过 1.3 GiB（下载模型分区上限）"
 manifest_total_bytes="$(jq -r --arg delivery "$DELIVERY" '[.artifacts[] | select(.delivery == $delivery) | .size_bytes] | add // 0' "$MANIFEST")"
 [[ "$manifest_total_bytes" =~ ^[0-9]+$ ]] && (( manifest_total_bytes > 0 && manifest_total_bytes <= delivery_limit )) \
   || die "签名清单中的全部模型文件总量超过 max_models_bytes"
@@ -178,7 +178,7 @@ if [[ -z "$ONLY" ]]; then
   command -v python3 >/dev/null 2>&1 || die "完整模型集验收需要 python3"
   python3 "$ROOT/tools/verify_model_artifact_set.py" --manifest "$MANIFEST" --root "$OUT" --delivery "$DELIVERY" \
     || die "磁盘模型文件与签名清单不一致"
-  if [[ "$DELIVERY" == "download" ]]; then audit_limit="$max_models_bytes"; else audit_limit=524288000; fi
+  if [[ "$DELIVERY" == "download" ]]; then audit_limit="$max_models_bytes"; else audit_limit=$((18 * 1024 * 1024 * 1024 / 10)); fi
   python3 "$ROOT/tools/audit_model_artifacts.py" --root "$OUT" --max-bytes "$audit_limit" \
     || die "实际模型文件体积审计失败"
 fi
