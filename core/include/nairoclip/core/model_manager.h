@@ -53,6 +53,8 @@ enum class ModelCapability {
     PointTracking = 14,        ///< 多点目标跟踪
     ObjectDetection = 15,      ///< 人体/通用目标检测
     CameraTracking3D = 16,     ///< 3D 摄像机跟踪（COLMAP 工具链）
+    ColorGrading = 17,         ///< AI 智能调色（DeepLPF）。
+    OpticalFlow = 18,          ///< AI 运动补偿/光流校正（NeuFlow v2）。
 };
 
 /// 能力名称（"matting_basic" / ...；序列化与 UI 用）。
