@@ -87,13 +87,14 @@ jobs:
           ls -lh "$DEST/libnairoclip_core.a"
       - name: Build Android debug APK (Kotlin + JNI + Core)
         run: gradle -p android :app:assembleDebug --no-daemon
-      - name: Enforce APK size ceiling
+      - name: Report APK package size (no standalone 500 MiB ceiling)
         run: |
+          set -euo pipefail
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           test -f "$APK"
           SIZE="$(stat -c%s "$APK")"
           echo "Debug APK bytes: $SIZE"
-          test "$SIZE" -le 524288000
+          echo "No independent APK size ceiling; release acceptance uses the combined 1.8 GiB installed-footprint budget."
 
   ios-swift-parse:
     name: ios-swift-parse
