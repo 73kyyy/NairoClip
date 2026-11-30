@@ -124,7 +124,7 @@ NC_TEST(ModelManager, ProFeatureModelsRequirePro) {
     }
 }
 
-NC_TEST(ModelManager, FreeCapabilitiesAllowedLocally) {
+NC_TEST(ModelManager, FreeTierModelsDoNotRequirePro) {
     const char* freeIds[] = {
         "video_super_resolution_candidate", "whisper_small_multilingual_fp16",
         "gtcrn_fp16", "pp_ocrv6_small_fp16", "edgetam_fp16",
