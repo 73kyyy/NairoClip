@@ -193,7 +193,8 @@ NC_TEST(AiTask, NetworkRequirementMatchesDocument) {
     NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::SubtitleTranslate));
     NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::Tts));
     NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::ReferenceEdit));
-    // Selected on-device models run offline once their artifacts are installed.
+    // These local models do not need a cloud AI inference backend; the independent
+    // application-wide online membership heartbeat is still mandatory.
     NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::FrameInterpolation));
     NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::SuperResolution));
     NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::StemSeparation));
@@ -361,6 +362,22 @@ NC_TEST(AiTask, CapiLoginGate) {
     // 非法功能
     NC_CHECK_EQ(nc_ai_feature_access(editor, 99, 1, nullptr, nullptr, nullptr), -1);
     nc_editor_destroy(editor);
+}
+
+NC_TEST(AiTask, CapiProFeatureTaskGate) {
+    const std::int32_t proFeatures[] = {1, 2, 3, 4, 8};
+    for (std::int32_t feature : proFeatures) {
+        NcEditor* editor = nc_editor_create();
+        NC_CHECK(editor != nullptr);
+        if (editor == nullptr) continue;
+        authorizeForTest(editor);
+        // A valid online Free heartbeat must not start a Pro-only AI task.
+        NC_CHECK_EQ(nc_ai_task_begin(editor, feature, 100, nullptr), NC_ERROR_LOCKED);
+        authorizeProForTest(editor);
+        NC_CHECK_EQ(nc_ai_task_begin(editor, feature, 100, nullptr), NC_OK);
+        NC_CHECK_EQ(nc_ai_task_reset(editor), NC_OK);
+        nc_editor_destroy(editor);
+    }
 }
 
 NC_TEST(AiTask, CapiTaskLifecycle) {
