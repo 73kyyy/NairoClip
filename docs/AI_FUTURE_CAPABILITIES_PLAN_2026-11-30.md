@@ -19,7 +19,7 @@
 |---|---|---|---|---|---|
 | 老照片修复 | 自动修复划痕、折痕、污点、褪色和画质损坏；人脸细节修复；可选黑白上色；最后复用现有图片超分 | Pro | Microsoft Bringing Old Photos Back to Life（BOPBTL）v1.0 的 Global Restoration + Face Enhancement；DDColor paper_tiny 负责黑白上色；复用现有 Real-ESRGAN x4plus，不重复下载超分模型 | DDColor 源 checkpoint 220 MB，FP16 权重粗估约 110 MB；BOPBTL global/face checkpoint 的准确字节数尚未从上游资产元数据核实，禁止填估算数 | 模型家族已选；移动端导出、依赖裁剪、许可和体积验收未完成 |
 | 图片 AI 去模糊 | 修复静态照片失焦/运动模糊；不与图片超分合并 | Pro | NAFNet GoPro width32 deblurring checkpoint；优先使用 OpenCV 发布的 MIT ONNX 参考导出，再按官方权重自行转换 FP16 | 上游公开 checkpoint 约 66 MB FP32，FP16 原始权重粗估约 33 MB；最终 ONNX 大小待实测 | 模型家族已选；训练域泛化、FP16 画质和手机内存待验收 |
-| AI 智能调色 | 自动分析照片并预测摄影师可理解的局部参数滤镜；输出可编辑参数/LUT，而非不可逆地重绘每个像素 | Pro | DeepLPF（Deep Local Parametric Filters）；预测 cubic/tone、graduated、elliptical 等局部参数滤镜 | 1.7M 参数；上游约 6.9 MB FP32，FP16 原始权重约 3.45 MB；ONNX 产物待实测 | 模型家族已选；需移动端导出及视频时序一致性验证 |
+| AI 智能调色 | 自动分析照片并预测摄影师可理解的局部参数滤镜；输出可编辑参数/LUT，而非不可逆地重绘每个像素 | Pro | DeepLPF（Deep Local Parametric Filters）；预测 cubic/tone、graduated、elliptical 等局部参数滤镜 | 1.7M 参数；上游约 6.9 MB FP32，FP16 原始权重约 3.45 MB；ONNX 产物待实测 | 模型家族已选；代码/权重声明 MIT，但当前公开 checkpoint 的训练数据来自 Adobe FiveK，必须先完成训练数据商业权利复核；若不能确认可商用，则用商业授权数据重训同一 DeepLPF 架构。FP16 导出和视频时序一致性仍待验证 |
 | 运动模糊特效 | 用户主动添加运动拖影；支持线性、径向、变焦、旋转和方向/速度驱动模糊 | Pro | 不下载 AI 模型；GPU shader + 运动矢量/方向场 + 可调快门角度/采样 | 0 MB 模型新增 | GPU 特效管线任务；必须同时接预览与导出 |
 | 运动补偿 | 估计连续帧运动，供防抖、时序重建、补帧前处理等使用 | Pro | NeuFlow v2 官方 mixed checkpoint（9M 参数级 edge 模型，固定上游 commit `204b5e3744461d90303b9ff82caa7a1bb56a2ca2`，Apache-2.0）；与陀螺仪/加速度计数据融合。光流模型只负责图像运动估计，不代替传感器同步 | 官方 `neuflow_mixed.pth` 约 34.5 MB FP32；FP16 原始权重约 17.25 MB；ONNX 导出与手机算子/时延验收仍待完成 | 模型家族、Apache-2.0 上游许可和 revision 已选；ONNX 导出、算子和低端机延迟待验收 |
 | 果冻效应校正 | 修正 CMOS rolling-shutter 逐行读出导致的斜切、弯曲和摇摆 | Pro | 不新增独立神经模型；优先使用可靠且同步的相机陀螺仪/逐行读出时间做几何校正；缺少陀螺仪时复用 NeuFlow v2 估计逐行运动场 | 0 MB 独立模型；共享 NeuFlow v2 | 自研算法任务；不得复制 Gyroflow GPL-3.0 代码 |
@@ -32,6 +32,9 @@
 4. 不把 GFPGAN、CodeFormer 再叠加为默认必需模型，避免多套人脸先验重复重绘、增加模型体积和身份漂移风险。若 BOPBTL Face Enhancement 在实测中无法达到质量门槛，再单独比较 GFPGAN v1.4；CodeFormer 不纳入，因其上游模型许可有非商业限制。
 5. BOPBTL 上游仓库已归档，README 说明主要用于学术研究，但仓库同时明确代码与预训练模型使用 MIT。商用分发前必须把 MIT LICENSE、README 用途声明、依赖与权重来源一并交法务复核；未完成复核不得发布模型制品。
 6. DDColor 使用 `ddcolor_paper_tiny.pth`，不使用 912 MB 的 full `ddcolor_paper.pth`。FP16 ONNX 的精确字节数仍须实际转换后测量。
+
+7. DeepLPF 上游代码/权重声明 MIT，但其公开预训练权重来自 Adobe FiveK 训练流程；在确认训练数据及模型权重可用于商业分发前，不直接打包该 checkpoint。优先使用已获商业授权的数据重训同一 1.7M 参数架构，保留小体积和可解释 LUT 输出；训练数据许可未清楚前不发布权重。
+8. NeuFlow v2 官方仓库采用 Apache-2.0，模型 revision 已固定；训练数据源仍需逐项记录，不能把代码/权重许可证替代数据来源审计。
 
 ## 3. 模型/算法复用与避免重复
 
