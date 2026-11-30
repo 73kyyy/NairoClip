@@ -41,11 +41,16 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
 
 
     def test_manifest_version_is_required(self):
-        data = json.loads(self.manifest.read_text(encoding="utf-8"))
-        del data["manifest_version"]
-        self.manifest.write_text(json.dumps(data), encoding="utf-8")
-        with self.assertRaises(ValueError):
-            verify(self.manifest, self.root)
+        for invalid in (None, "", "   "):
+            with self.subTest(manifest_version=invalid):
+                data = json.loads(self.manifest.read_text(encoding="utf-8"))
+                if invalid is None:
+                    del data["manifest_version"]
+                else:
+                    data["manifest_version"] = invalid
+                self.manifest.write_text(json.dumps(data), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    verify(self.manifest, self.root)
 
     def test_apk_partition_budget_overflow_fails(self):
         payload = b"apk-model"
