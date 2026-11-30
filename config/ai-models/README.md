@@ -54,3 +54,20 @@ NC_MODEL_DELIVERY=apk tools/fetch_models.sh
 ```
 
 Both commands require a production signed manifest, signature, and trusted public key. The APK staging mode is a build-time operation; it is not part of the post-install model downloader.
+
+
+## Initial upstream license review (not final release approval)
+
+This is a source-level screening record. A permissive repository license is not, by itself, proof that every linked checkpoint, training dataset, or third-party component is cleared for redistribution. Production manifest entries remain blocked until the exact checkpoint and immutable source revision are recorded and the weight/data rights are reviewed.
+
+| Selected model | Public upstream evidence | Current decision |
+|---|---|---|
+| EdgeTAM | Official README explicitly says both model checkpoints and code are Apache-2.0: https://github.com/facebookresearch/EdgeTAM | **License evidence strongest in this group.** Pin the exact checkpoint/revision and complete ONNX/mobile validation before release. |
+| NanoVSR-644k | Official repository is MIT-licensed and publishes the 644k checkpoint in its v1.0 releases: https://github.com/filippawlicki/nanovsr | **Provisional.** Record the exact release asset hash and confirm checkpoint coverage and training-data provenance before production. |
+| DDColor Tiny | Official repository contains an Apache-2.0 LICENSE, publishes the Tiny checkpoint, and documents ONNX export: https://github.com/piddnad/DDColor | **Provisional.** Confirm the Tiny checkpoint is covered by the repository grant and review its training-data provenance. |
+| NAFNet GoPro width32 | Official repository LICENSE is MIT; its README links the GoPro width32 pretrained checkpoint through external file hosts: https://github.com/megvii-research/NAFNet | **Blocked pending weight terms.** The code license alone does not establish the external checkpoint's redistribution rights. |
+| NeuFlow v2 | Official repository is marked Apache-2.0 and includes pretrained .pth files; README identifies FlyingChairs, FlyingThings3D, Sintel, KITTI and HD1K training/evaluation datasets: https://github.com/neufieldrobotics/NeuFlow_v2 | **Provisional.** Review checkpoint coverage and each relevant dataset's terms; pin the exact neuflow_mixed.pth bytes/revision. |
+| DeepLPF | Official implementation source identifies BSD 0-Clause terms: https://github.com/parisots/DeepLPF | **Blocked pending checkpoint and data rights.** A source-code header does not grant rights to an unverified pretrained checkpoint or its training data. |
+| BOPBTL + DDColor Tiny restoration chain | No unique, verifiable official BOPBTL upstream/checkpoint was established in this review. | **BOPBTL blocked.** Do not include or download an artifact until the exact upstream project, checkpoint, revision, and commercial redistribution terms are identified. |
+
+The only model in this pass with an explicit upstream statement covering both code and checkpoints is EdgeTAM. None of these entries is yet a production artifact: exact checkpoint bytes, SHA-256, fixed revisions, converted FP16 ONNX files, tensor signatures, mobile runtime tests, and the signed manifest are still required.
