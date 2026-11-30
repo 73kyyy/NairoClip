@@ -355,7 +355,6 @@ NC_TEST(AiTask, CapiLoginGate) {
         NC_CHECK_EQ(requiresNetwork, 0);  // no cloud inference backend
         NC_CHECK_EQ(requiresPro, 0);
     }
-    const std::int32_t proLocalFeatures[] = {2, 3, 4, 8};
     for (std::int32_t localFeature : proLocalFeatures) {
         requiresNetwork = -1;
         requiresPro = -1;
