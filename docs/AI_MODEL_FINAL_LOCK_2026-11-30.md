@@ -62,7 +62,7 @@ Do not mark any model production-ready until its exact artifact set passes all e
 
 ## 5. Development sequence now fixed
 
-1. Freeze the existing C++ model IDs and JNI/C ABI/Swift contracts; do not rename or remap public IDs without a migration plan.
+1. Freeze the existing C++ model IDs and JNI/C ABI/Swift contracts. The machine-readable lock records legacy IDs as blocked compatibility aliases; do not delete or silently remap them. Migrate callers and tests explicitly before switching to the new NairoClip-owned artifact IDs.
 2. Add one versioned training/artifact specification per model family and deterministic dataset manifests.
 3. Implement reproducible data preparation and training pipelines, starting with OCR and bilingual ASR (clear dataset manifests and measurable held-out evaluation), then denoise, matting, depth, point tracking and SR.
 4. Implement/complete ONNX export and the shared inference adapters against existing interfaces; keep unavailable artifacts fail-closed.
