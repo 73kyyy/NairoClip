@@ -835,10 +835,8 @@ int32_t nc_ai_task_status(const NcEditor* editor, int32_t* out_feature, int32_t*
                           char** out_failure_reason, int32_t* out_retryable,
                           char** out_result_payload);
 
-/// 开始 AI 任务簿记（要求应用在线授权有效且当前无运行中任务；返回 NC_OK 或错误码）。
-/// 重要：此函数先强制检查全软件在线授权；除此之外不验证模型制品、不检查推理后端、不创建 Session，也不执行推理。
-/// 平台调用方必须先完成 feature→model 映射、版本/SHA-256/模型组校验、后端检查
-/// 和真实 Session 创建；只有执行器开始实际推理后才可调用本函数。
+/// 请求开始 AI 任务。当前实现先检查应用级在线授权与 Pro 权益，然后因真实推理运行时尚未接通而固定返回 NC_ERROR_UNSUPPORTED。
+/// 不允许 UI/WebView 直接创建仅用于显示进度的假任务。只有后续 Core 接入 feature→model 映射、模型版本/SHA-256/模型组校验、执行提供程序和真实 Session 后，才可开放任务开始。
 /// - feature：功能类型；target_id：关联对象 ID（片段/素材；可 0）。
 /// - out_error：出参（可 NULL）失败原因（**需 nc_free_string**）。
 int32_t nc_ai_task_begin(NcEditor* editor, int32_t feature, uint64_t target_id,
@@ -905,9 +903,7 @@ char* nc_task_query(const NcEditor* editor, const char* task_id);
 /// 看门狗：推进时钟，返回本次被判超时的任务数。
 int32_t nc_task_tick(NcEditor* editor, int64_t now_ms);
 
-/// AI 任务带超时配置的开始（T2.2）。
-/// 平台层按功能传入：快速任务 15s、常规 60s、长耗时分阶段配置。
-/// 返回 task_id（需 nc_free_string）。
+/// AI 任务带超时配置的开始（T2.2）。当前与 nc_ai_task_begin 使用相同的在线授权/Pro 门控，并在推理运行时未就绪时返回 NC_ERROR_UNSUPPORTED；不会创建 task_id。
 int32_t nc_ai_task_begin_ex(NcEditor* editor, int32_t feature, uint64_t target_id,
                             int32_t heartbeat_timeout_ms, int64_t total_timeout_ms,
                             int64_t now_ms, char** out_task_id, char** out_error);
