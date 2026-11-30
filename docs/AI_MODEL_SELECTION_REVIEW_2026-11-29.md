@@ -101,7 +101,7 @@ This matrix distinguishes a catalog candidate from an executable feature binding
 | Object detection / `ObjectDetection` (15) | `rf_detr_nano_fp16` | Detection adapter only; do not treat detections as point tracks or segmentation masks. | Free-tier policy; blocked: artifact pending. |
 | Depth map / `DepthMap` (8) — Pro | `depth_anything_3_small_fp16` | Monocular depth estimation only. | Pro required; blocked: pending artifact and mobile memory gate. |
 | 3D camera tracking / `CameraTracking` (7) | No neural artifact; COLMAP/SfM pipeline is a separate candidate | Requires a separate native pipeline and dependency-license audit. Depth Anything output cannot replace camera pose/SfM. | Unavailable pending pipeline integration and mobile feasibility. |
-| Smart matting / `Matting` (1) | None approved | Do not bind to EdgeTAM or an unapproved PP-Matting/RVM weight. | Unavailable. |
+| Smart matting / `Matting` (1) — Pro | None approved | Do not bind to EdgeTAM or an unapproved PP-Matting/RVM weight. | Pro required; unavailable until a licensed alpha-matting model is approved. |
 | Subtitle translation / `SubtitleTranslate` (5) | No local model selected | Existing remote-service integration, if any, must be verified separately; no local-model binding is implied. | Not covered by this local catalog. |
 | TTS / `Tts` (6) | No local model selected | Existing remote-service integration, if any, must be verified separately; no local-model binding is implied. | Not covered by this local catalog. |
 | Reference edit / `ReferenceEdit` (9) | No local model selected | Workflow/service contract is separate from the local model catalog. | Not covered by this local catalog. |
