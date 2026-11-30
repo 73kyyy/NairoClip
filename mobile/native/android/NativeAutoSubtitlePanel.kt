@@ -3,6 +3,8 @@ package com.nairoclip.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +35,13 @@ data class NativeAutoSubtitleUiState(
     val errorMessage: String? = null,
     val canCancel: Boolean = false
 )
+
+@Composable
+internal object NativeAutoSubtitlePanelLayoutSpec {
+    /** Stack actions when a constrained panel cannot safely fit side-by-side controls. */
+    fun useStackedActions(maxWidthDp: Float): Boolean =
+        !maxWidthDp.isFinite() || maxWidthDp < 280f
+}
 
 @Composable
 fun NativeAutoSubtitlePanel(
@@ -90,16 +99,39 @@ fun NativeAutoSubtitlePanel(
                 )
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = { onStart?.invoke() },
-                enabled = state.available && !state.running && onStart != null
-            ) {
-                Text(if (state.running) "识别中…" else "开始识别")
-            }
-            if (state.running && state.canCancel && onCancel != null) {
-                Button(onClick = onCancel) {
-                    Text("取消")
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val stacked = NativeAutoSubtitlePanelLayoutSpec.useStackedActions(maxWidth.value)
+            val actionModifier = if (stacked) Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                else Modifier.heightIn(min = 48.dp)
+            if (stacked) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { onStart?.invoke() },
+                        enabled = state.available && !state.running && onStart != null,
+                        modifier = actionModifier
+                    ) {
+                        Text(if (state.running) "识别中…" else "开始识别")
+                    }
+                    if (state.running && state.canCancel && onCancel != null) {
+                        Button(onClick = onCancel, modifier = actionModifier) {
+                            Text("取消")
+                        }
+                    }
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { onStart?.invoke() },
+                        enabled = state.available && !state.running && onStart != null,
+                        modifier = actionModifier
+                    ) {
+                        Text(if (state.running) "识别中…" else "开始识别")
+                    }
+                    if (state.running && state.canCancel && onCancel != null) {
+                        Button(onClick = onCancel, modifier = actionModifier) {
+                            Text("取消")
+                        }
+                    }
                 }
             }
         }
