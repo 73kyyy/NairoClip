@@ -1523,3 +1523,10 @@ The previously identified silent partial-read gap has been addressed in the isol
 - The screen remains intentionally empty, so these are host-to-screen status contracts for the rebuilt UI, not visible error rendering or proof of a finished parameter panel. The future UI must distinguish loading, field error, unavailable, and successfully read values, and must never treat a null field as a saved default.
 - Changes are limited to `NativeEditorCommandAdapter.kt`, `NativeEditorHost.kt` and `NativeEditorScreen.kt`. No timeline implementation, formal Activity entry, WebView fallback, other UI page, AI model task or separate timeline-window task was changed.
 - No Gradle build, unit test, Compose render, screenshot comparison or real-device verification was run. This remains source-level implementation only.
+
+
+#### 2026-11-30 follow-up: do not synthesize an effect default
+
+- The Host previously substituted `0.0` when an effect's engine-provided `EffectSpec` had not loaded. That value is not a valid universal default and could be outside a particular effect's range.
+- The Host now blocks the add operation and reports that the effect specification is still unavailable. When the specification exists, it passes only the engine-provided `defaultValue`; the adapter independently reloads and validates the effect range before dispatch.
+- This prevents a missing metadata read from being silently converted into a fabricated parameter value. The UI reset shell still does not render the message; the callback path is ready for the rebuilt screen to expose a proper inline unavailable/error state.
