@@ -226,6 +226,27 @@ fun NativeEditorHost(
     var subtitleCues by remember { mutableStateOf<List<NativeEditorCommandAdapter.SubtitleCueState>>(emptyList()) }
     var keyframeRevision by remember { mutableStateOf(0) }
 
+    fun publishPanelCommand(
+        field: String,
+        target: NativeEditorCommandAdapter.ClipTarget,
+        job: Job
+    ) {
+        val revision = (panelMutationRevisions[field] ?: 0L) + 1L
+        panelMutationRevisions = panelMutationRevisions + (field to revision)
+        scope.launch {
+            job.join()
+            currentCoroutineContext().ensureActive()
+            if (latestSelectedClip != target || panelMutationRevisions[field] != revision) return@launch
+            val error = controller.state.value.errorMessage
+            clipPanelReadErrors = if (error == null) {
+                clipPanelReadErrors - field
+            } else {
+                clipPanelReadErrors + (field to error)
+            }
+            keyframeRevision += 1
+        }
+    }
+
     fun <T : Any> publishPanelMutation(
         field: String,
         target: NativeEditorCommandAdapter.ClipTarget,
@@ -778,72 +799,51 @@ fun NativeEditorHost(
                     Toast.LENGTH_LONG
                 ).show()
             } else {
-                val job = controller.addEffect(
-                    NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                    effectType,
-                    spec.defaultValue
-                )
-                scope.launch {
-                    job.join()
-                    keyframeRevision += 1
-                }
+                val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+                val job = controller.addEffect(target, effectType, spec.defaultValue)
+                publishPanelCommand("effects", target, job)
             }
         },
         onUpdateClipEffect = { track, clipId, effect, value ->
-            val job = controller.updateEffect(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                effect,
-                value
-            )
-            scope.launch {
-                job.join()
-                keyframeRevision += 1
-            }
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val job = controller.updateEffect(target, effect, value)
+            publishPanelCommand("effects", target, job)
         },
         onSetClipEffectEnabled = { track, clipId, effectId, enabled ->
-            val job = controller.setEffectEnabled(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                effectId,
-                enabled
-            )
-            scope.launch {
-                job.join()
-                keyframeRevision += 1
-            }
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val job = controller.setEffectEnabled(target, effectId, enabled)
+            publishPanelCommand("effects", target, job)
         },
         onMoveClipEffect = { track, clipId, effectId, direction ->
-            val job = controller.moveEffect(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                effectId,
-                direction
-            )
-            scope.launch {
-                job.join()
-                keyframeRevision += 1
-            }
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val job = controller.moveEffect(target, effectId, direction)
+            publishPanelCommand("effects", target, job)
         },
         onRemoveClipEffect = { track, clipId, effectId ->
-            val job = controller.removeEffect(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                effectId
-            )
-            scope.launch {
-                job.join()
-                keyframeRevision += 1
-            }
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val job = controller.removeEffect(target, effectId)
+            publishPanelCommand("effects", target, job)
         },
         onAddTransition = { track, fromClipId, toClipId, type, durationUs ->
             val job = controller.addTransition(track, fromClipId, toClipId, type, durationUs)
             scope.launch {
                 job.join()
-                keyframeRevision += 1
+                currentCoroutineContext().ensureActive()
+                if (latestSelectedClip?.trackIndex == track) {
+                    clipTransitionReadError = controller.state.value.errorMessage
+                    keyframeRevision += 1
+                }
             }
         },
         onRemoveTransition = { track, transitionId ->
             val job = controller.removeTransition(track, transitionId)
             scope.launch {
                 job.join()
-                keyframeRevision += 1
+                currentCoroutineContext().ensureActive()
+                if (latestSelectedClip?.trackIndex == track) {
+                    clipTransitionReadError = controller.state.value.errorMessage
+                    keyframeRevision += 1
+                }
             }
         },
         onCreateTextClip = { text, startUs, durationUs ->
