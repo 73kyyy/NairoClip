@@ -234,3 +234,12 @@ RVM remains excluded because its official repository is GPL-3.0. AllTracker is n
 DeepFilterNet3 is recorded as a conditional speech-enhancement candidate, not a production selection. Its upstream README explicitly licenses code and model weights under MIT or Apache-2.0, both permitted by the NairoClip allowlist. However, the inspected upstream training guide describes an HDF5 pipeline without a complete pinned inventory of the data actually used for the released checkpoint. Checkpoint-specific scope should also be confirmed against the exact pinned release; an open upstream issue asks for clarification despite the README's broad code-and-weights statement.
 
 Do not download, convert, package or add DeepFilterNet3 to the signed manifest yet. Required gates: exact checkpoint/sidecar hashes, full notices, complete speech/noise/RIR dataset manifest and commercial derived-weight rights, checkpoint-specific redistribution confirmation where needed, true FP16 ONNX validation, and Android/iOS quality/performance parity. It is a speech enhancement model, not a substitute for music-source separation. The existing deterministic spectral denoiser remains the working baseline. No model binary was added.
+
+
+## Image/video denoise follow-up — clean-source direction (2026-11-30)
+
+VRT is excluded from NairoClip's commercial candidate pool because its official repository declares CC-BY-NC for the project. Do not use its code, pretrained weights or checkpoints as teacher assets. SCUNet's Apache-2.0 architecture may be reviewed, but its exact pretrained checkpoint/data provenance has not been cleared. NAFNet's released checkpoint remains conditional pending explicit checkpoint-specific license and redistribution clarification.
+
+The official SIDD dataset page declares the dataset and associated code repositories MIT. It may be evaluated as a clean training source for a NairoClip-owned image-denoising model after pinning the exact dataset release, source files, notices and any third-party asset dependencies. A public checkpoint is not automatically approved merely because its architecture is permissively licensed.
+
+No image/video denoising weights were downloaded or added. Video denoising remains without an approved commercial checkpoint; use a clean retraining path only after the dataset manifest and derived-weight commercial rights are established.
