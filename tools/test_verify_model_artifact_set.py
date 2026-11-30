@@ -133,5 +133,28 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
                 self.assertFalse(report["complete"])
                 self.assertTrue(any("unsafe artifact path" in item for item in report["blockers"]))
 
+
+    def test_apk_partition_is_not_charged_to_download_budget(self):
+        apk_dir = self.root / "tiny"
+        apk_dir.mkdir()
+        apk_payload = b"bundled-model"
+        (apk_dir / "encoder.bin").write_bytes(apk_payload)
+        data = {
+            "schema_version": 1,
+            "manifest_version": "test",
+            "max_models_bytes": 1,
+            "artifacts": [{
+                "model_id": "tiny",
+                "path": "encoder.bin",
+                "size_bytes": len(apk_payload),
+                "sha256": hashlib.sha256(apk_payload).hexdigest(),
+                "delivery": "apk",
+            }],
+        }
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        report = verify(self.manifest, self.root, delivery="apk")
+        self.assertTrue(report["complete"])
+        self.assertEqual(report["download_payload_bytes"], 0)
+
 if __name__ == "__main__":
     unittest.main()
