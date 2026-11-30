@@ -44,6 +44,56 @@ class NativeTimelineCrossTrackSpecTest {
 
 
     @Test
+    fun crossTrackDropRejectsIncompatibleImageButAllowsVideoAudioExtraction() {
+        val sourceImage = NativeTimelineTrack(
+            id = 1L,
+            name = "V1",
+            clips = listOf(
+                NativeTimelineClip(
+                    id = 99L,
+                    startUs = 0L,
+                    durationUs = 100L,
+                    label = "still.png",
+                    mediaType = 2
+                )
+            ),
+            trackType = 0,
+            engineIndex = 0
+        )
+        val targetVideo = tracks[1]
+        val targetAudio = tracks[2]
+        val imageTracks = listOf(sourceImage, targetVideo, targetAudio)
+        assertNull(
+            NativeTimelineCrossTrackSpec.targetTrackIndexAt(
+                y = 109f,
+                rulerHeight = 20f,
+                verticalScrollOffset = 0f,
+                rowHeight = 40f,
+                rowGap = 4f,
+                tracks = imageTracks,
+                sourceTrackIndex = 0,
+                sourceClipId = 99L
+            )
+        )
+        val sourceVideo = sourceImage.copy(
+            clips = listOf(sourceImage.clips.single().copy(mediaType = 0))
+        )
+        assertEquals(
+            2,
+            NativeTimelineCrossTrackSpec.targetTrackIndexAt(
+                y = 109f,
+                rulerHeight = 20f,
+                verticalScrollOffset = 0f,
+                rowHeight = 40f,
+                rowGap = 4f,
+                tracks = listOf(sourceVideo, targetVideo, targetAudio),
+                sourceTrackIndex = 0,
+                sourceClipId = 99L
+            )
+        )
+    }
+
+    @Test
     fun rejectsIncompatibleMediaTrackPairs() {
         assertEquals(false, NativeTimelineCrossTrackSpec.acceptsClip(1, 0, 2)) // image -> audio
         assertEquals(false, NativeTimelineCrossTrackSpec.acceptsClip(0, 1, 1)) // audio -> video
