@@ -125,6 +125,22 @@ NC_TEST(CrossTrack, RejectsLockedTarget) {
     NC_CHECK(!r.isOk());
     NC_CHECK(r.code == ErrorCode::Locked);
 }
+NC_TEST(CrossTrack, AllowsVideoOnAudioTrackForAudioExtraction) {
+    Fixture f;
+    TimelineEditor editor(f.project);
+    ClipId id;
+    NC_CHECK(editor.insertClip(f.seqId, f.videoTrack1,
+                               makeClip(f.assetId, Rational::make(0), Rational::make(5)), &id)
+                 .isOk());
+    NC_CHECK(editor.moveClipToTrack(f.seqId, f.videoTrack1, f.audioTrack, id,
+                                    Rational::make(2))
+                 .isOk());
+    NC_CHECK_EQ(f.track(f.videoTrack1)->clips.size(), std::size_t(0));
+    NC_CHECK_EQ(f.track(f.audioTrack)->clips.size(), std::size_t(1));
+    NC_CHECK(f.track(f.audioTrack)->clips[0].id == id);
+    NC_CHECK(f.track(f.audioTrack)->clips[0].start == Rational::make(2));
+}
+
 NC_TEST(CrossTrack, RejectsImageOnAudioTrackWithoutMutation) {
     Fixture f;
     TimelineEditor editor(f.project);
