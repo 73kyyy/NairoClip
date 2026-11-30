@@ -1339,3 +1339,47 @@ The file integration inventory must cover:
 | Release fallback | WebView remains available until full parity, regression and explicit exit approval |
 
 The task DAG and approval gates are unchanged: S1-3 + S3-1 precede S5-0B; S1-8D is serialized with S5-1; S5-6 depends on S5-3 + S1-2; S5-8/S5-9 remain last. The latest acceptance register still lists S1-3, S1-8D and S3-1 acceptance as pending; no gate is inferred as complete from source presence.
+
+
+## 2026-11-30 follow-up: editor presentation reset and host-contract preservation
+
+审计分支：`work/editor-ui-reset`；本节核对基准：`0fa2d5f6bdba1537b917cf1854df4887e45775fd`。本节仅记录剪辑页面原生 UI 重建前的隔离清理，不改变 S5 依赖/审批状态。
+
+### 当前状态
+
+- `NativeEditorScreen.kt` 的旧 Compose 展示实现已从该文件移除；Composable 名称、参数列表和回调签名保留。当前函数体有意不绘制任何内容，因此该隔离分支是“UI reset 中间态”，不是可交付或可运行验收的编辑器页面。
+- `NativeEditorHost.kt` 仍创建引擎适配器、HostController、预览 Surface 控制器，收集状态并向 `NativeEditorScreen` 传递现有数据与回调。宿主仍通过显式 Legacy 路由处理尚未迁移的操作。
+- `NativeEditorHostState.kt` / `NativeEditorHostController.kt` 仍负责工程快照、选择状态、播放头、撤销/重做、命令执行、失败状态和引擎回读；它们不是旧 UI 展示层，不得随屏幕清理删除。
+- `NativeEditorContracts.kt` 保存展示无关的 `NativeQuickAction`、`NativeTransform`、`NativeParameter` 与预览缓存统计契约。
+- `NativeEditorToolbarSpec.kt` 保留 13 个一级分类、二级工具目录及展开/折叠规则；已移除的是旧固定工具栏几何常量，不是功能目录。
+- `NativeEditorLayoutSpec.kt`、`NativeEditorResponsiveSpec.kt` 保留参考图几何与高度适配契约。它们是后续重建的约束输入，不是应随旧 Composable 删除的展示实现。
+- `NativeTimelineView.kt`、`NativeTimelineSnapshot.kt`、`NativeTrackControlFeatherSpec.kt`、`NativeTrackToggleIntents.kt`、`NativeTimelineRulerSpec.kt`、`NativeTimelineSnapSpec.kt`、`NativeTimelineCrossTrackSpec.kt` 及时间轴测试保持原样；本窗口不接管独立时间轴开发任务。
+
+### 宿主—屏幕接口映射核对
+
+| 接口域 | 当前宿主连接 | 真实执行所有者 | 重建时要求 |
+|---|---|---|---|
+| 工程/时间轴数据 | tracks、markers、duration、assets、background、playhead | `NativeEditorHostState`、`NativeTimelineSnapshot` | 仅展示快照；不可在 Composable 内伪造工程数据 |
+| 轨道/片段编辑 | 选择、移动、跨轨移动、起止裁剪、启停、删除、复制、倒放、定格、波纹删除 | `NativeEditorHostController` → `NativeEditorCommandAdapter` | 每个手势必须映射现有命令并处理回读/失败 |
+| 轨道控制 | 可见、静音、锁定 | HostController 与 `NativeTrackToggleIntents` | 保留当前状态确认与防重复切换逻辑 |
+| 变换/关键帧 | X/Y/缩放/旋转、锚点、插入/删除关键帧、缓动 | HostController / CommandAdapter | 参数范围、单位、片段本地时间必须沿用核心契约 |
+| 速度/音频/降噪 | 速度、速度曲线、音量/淡化、降噪 | HostController / CommandAdapter | 不在 UI 层另造范围或默认值 |
+| 效果/滤镜/LUT/调色/蒙版 | 效果增删改启停排序、滤镜、LUT 校验、色彩分级、蒙版 | HostController / CommandAdapter | 面板值以引擎读取状态为准；羽化沿用预设契约 |
+| 转场/文字/字幕 | 转场增删、文本创建/样式、字幕创建/删除、自动字幕状态/启动/取消 | HostController、AutoSubtitle Coordinator/Worker | 显示运行、错误、取消与提交后的真实状态 |
+| 图片/画布 | 图片选择/删除、背景颜色、导入状态与错误文案 | Host 内图片导入器及 CommandAdapter | 保留 SAF/私有目录清理和引擎资产引用保护 |
+| 标记/撤销重做 | 标记增删、Undo/Redo | HostController | 只在引擎成功回读后更新已提交状态 |
+| 预览 | Surface 生命周期、单帧请求、预热、缓存统计 | `NativePreviewSurfaceController` / CommandAdapter | 不把单帧预览称作连续播放 |
+| 兼容操作 | 未迁移快捷操作、分享、导出、展开预览 | WebView Legacy 回退 | 保留回退，不得伪造原生完成状态 |
+
+### 当前可确认的功能覆盖边界
+
+- Host 已传入上述主要编辑操作回调；当前屏幕清空后这些回调仍留在 Host/Screen 接口之间，但因为 Screen 不绘制控件，用户当前无法通过该空屏触发它们。
+- `onShareProject`、`onExportProject`、`onExpandPreview` 当前均明确指向 `onOpenLegacy`。快捷操作中导入媒体、添加标记、预览单帧、跳转上一个边界/起点由 Host 直接处理；其余操作走 `onOpenLegacyAction` 或 `onOpenLegacy`。
+- 当前 Host 未提供连续播放所需的 `onPausePlayback`、`onTogglePlayback`、`onPlayFromStart` 回调；这与源码注释记录的“单帧预览，不是完整 A/V 播放”一致，重建 UI 时不得把播放按钮做成假可用状态。
+- 工具栏目录包含模板、音乐/音效、人声分离、镜头追踪、翻译、TTS、画中画、AI、场景检测、补帧、比例等条目；不能仅凭目录存在就认定这些能力已有原生执行链。需逐项标记为“已有原生回调”“明确 Legacy 回退”或“缺少宿主接线”，再决定可用态和入口。
+- `NativeAutoSubtitlePanel.kt`、`NativeLegacyQuickActionRoute.kt`、`NativeQuickActionGestureContract.kt` 仍保留。它们分别承载自动字幕状态/交互、Legacy data-act 映射、快捷操作手势语义；在完成全仓引用审计前不删除。
+- 资源清理暂不扩大：时间轴仍使用眼睛开关、扬声器开关、锁/解锁及上一项图标资源；其他 drawable 需在后续按全仓引用和新 UI 复用情况逐项确认，不以“旧屏幕已清空”为删除依据。
+
+### 本轮未执行的验证
+
+本节是 GitHub 分支源码静态核对。未执行 Android Gradle 编译、Kotlin/JVM 测试、Compose 运行、截图比对或真机验证；不得据此标记 UI 重建、功能闭环或 S5 验收通过。正式 Activity 入口、WebView fallback、PR #32 Draft 状态及 S5 前置审批保持不变。
