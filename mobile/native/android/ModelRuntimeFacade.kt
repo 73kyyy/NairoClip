@@ -200,9 +200,12 @@ class ModelRuntimeFacade(
      * have succeeded. Never use task progress as a substitute for measured inference.
      */
     fun aiTaskBegin(feature: Int, targetId: Long = 0L): ModelOperationResult =
-        call("nc_ai_task_begin", JSONObject()
-            .put("feature", feature)
-            .put("target_id", targetId))
+        ModelOperationResult(
+            ok = false,
+            code = -1,
+            message = "AI 推理运行时尚未就绪：当前没有已验收的模型解析器、执行适配器和推理 Session",
+            result = JSONObject()
+        )
 
     fun aiTaskProgress(progress: Double, stageNote: String): ModelOperationResult =
         call("nc_ai_task_progress", JSONObject()
