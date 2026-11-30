@@ -76,6 +76,29 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         self.assertFalse(report["complete"])
         self.assertTrue(any("unsafe artifact path" in item for item in report["blockers"]))
 
+    def test_same_size_hash_mismatch_fails(self):
+        tampered = b"X" * len(self.payload)
+        (self.root / "whisper" / "model.onnx").write_bytes(tampered)
+        report = verify(self.manifest, self.root)
+        self.assertFalse(report["complete"])
+        self.assertTrue(any("SHA-256 mismatch" in item for item in report["blockers"]))
+
+    def test_external_data_sidecar_is_verified_as_separate_payload(self):
+        sidecar = b"external-weight-shard"
+        (self.root / "whisper" / "model.onnx.data").write_bytes(sidecar)
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        data["artifacts"].append({
+            "model_id": "whisper",
+            "path": "model.onnx.data",
+            "size_bytes": len(sidecar),
+            "sha256": hashlib.sha256(sidecar).hexdigest(),
+        })
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        report = verify(self.manifest, self.root)
+        self.assertTrue(report["complete"])
+        self.assertEqual(report["manifest_artifact_count"], 2)
+        self.assertEqual(report["verified_total_bytes"], len(self.payload) + len(sidecar))
+
 
 if __name__ == "__main__":
     unittest.main()
