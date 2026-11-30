@@ -6,9 +6,9 @@ Scope: `work/ai-model-runtime-lock` / PR #33 only. Do not mix this record with t
 
 ## Product capacity contract
 
-- APK package ceiling: 500 MiB.
-- Post-install model payload ceiling: 1.3 GiB.
-- Combined installed application plus all model files: 1.8 GiB.
+- APK has no independent 500 MiB ceiling; APK-resident model payloads may exceed 500 MiB.
+- Post-install downloaded model payload ceiling remains 1.3 GiB.
+- The release-wide hard ceiling is 1.8 GiB for the installed application plus every APK-resident and downloaded model. APK staging's 1.8 GiB guard is not a claim that the complete app fits; release acceptance must measure the combined footprint.
 - Android and iOS must consume identical converted model bytes and SHA-256.
 - Runtime delivery precision `fp16` means FP16 graph computation, not merely FP16 initializer storage.
 - The source ONNX files below are not yet proven FP16-compute deliverables.
