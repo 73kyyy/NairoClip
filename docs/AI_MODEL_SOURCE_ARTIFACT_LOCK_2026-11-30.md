@@ -392,3 +392,10 @@ Primary evidence:
 - MapAnything Apache checkpoint size and license: https://huggingface.co/facebook/map-anything-apache/tree/main
 - MapAnything dataset composition and model variants: https://map-anything.github.io/assets/MapAnything.pdf
 - COLMAP BSD license description: https://github.com/colmap/colmap
+
+
+### TAPIR artifact-level note
+
+The official Hugging Face file page for tapir_checkpoint_panning.pt reports a 124 MB PyTorch checkpoint and publishes SHA-256 `628611c656b3bd65d4a70fbf5526b62afe82d1b085ce6044685287fb78509daa`. The official README identifies this as the offline TAPIR checkpoint at 256×256, with upstream DAVIS First AJ 58.5%. This is a more capacity-plausible point-tracking candidate than TAPNext++ 512, whose official file page lists 2.53 GB and therefore exceeds the entire NairoClip model budget by itself. The 124 MB figure is the hosting page's rounded display, not a locally measured byte count; NairoClip has not downloaded or independently hashed the file. Preserve the published SHA as a source-side expected hash only until a future controlled artifact acquisition verifies exact bytes, immutable revision, signatures/notices and the full Kubric asset-rights chain.
+
+Evidence: https://huggingface.co/google/tapnet/blob/main/tapir_checkpoint_panning.pt and https://huggingface.co/google/tapnet/blob/main/README.md
