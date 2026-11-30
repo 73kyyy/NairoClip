@@ -59,6 +59,7 @@ fun NativeEditorHost(
         NativeEditorHostController(adapter, scope)
     }
     val state by controller.state.collectAsState()
+    val latestSelectedClip by rememberUpdatedState(state.selectedClip)
     var isImportingImages by remember(projectName) { mutableStateOf(false) }
     var imagePanelMessage by remember(projectName) { mutableStateOf<String?>(null) }
     var isImportingMedia by remember(projectName) { mutableStateOf(false) }
@@ -666,12 +667,27 @@ fun NativeEditorHost(
             }
         },
         onClipMaskChanged = { track, clipId, mask ->
-            val job = controller.setClipMask(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                mask
-            )
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val job = controller.setClipMask(target, mask)
             scope.launch {
                 job.join()
+                val mutationError = controller.state.value.errorMessage
+                val readback = withContext(Dispatchers.IO) { adapter.readClipMask(target) }
+                currentCoroutineContext().ensureActive()
+                if (latestSelectedClip != target) return@launch
+                val confirmed = readback.value
+                if (readback.ok && confirmed != null) {
+                    clipMask = confirmed
+                    clipPanelReadErrors = if (mutationError == null) {
+                        clipPanelReadErrors - "mask"
+                    } else {
+                        clipPanelReadErrors + ("mask" to mutationError)
+                    }
+                } else {
+                    clipPanelReadErrors = clipPanelReadErrors + (
+                        "mask" to (readback.error ?: mutationError ?: "写入后读取蒙版状态失败")
+                    )
+                }
                 keyframeRevision += 1
             }
         },
