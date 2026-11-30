@@ -6,12 +6,25 @@
 #include "nairoclip/core/contract/task.h"
 #include "nairoclip/core/json.h"
 
+#include <ctime>
 #include <string>
 
 using namespace nairoclip::core;
 using namespace nairoclip::core::contract;
 
 namespace {
+
+NcEditor* createAuthorizedEditorForTest() {
+    NcEditor* editor = nc_editor_create();
+    if (editor == nullptr) return nullptr;
+    const auto now = static_cast<std::int64_t>(std::time(nullptr));
+    if (nc_heartbeat_handle(editor, now, 0, 0, 0, 1, 3, 1, 0,
+                            "Task registry test heartbeat", nullptr, nullptr) != NC_OK) {
+        nc_editor_destroy(editor);
+        return nullptr;
+    }
+    return editor;
+}
 
 TaskConfig fastConfig() {
     TaskConfig c;
@@ -350,35 +363,39 @@ NC_TEST(TaskCapi, CancelAndUnknownId) {
     nc_editor_destroy(ed);
 }
 
-NC_TEST(TaskCapi, AiBeginExReturnsTaskId) {
-    NcEditor* ed = nc_editor_create();
+NC_TEST(TaskCapi, AiBeginExFailsClosedUntilRuntimeReady) {
+    NcEditor* ed = createAuthorizedEditorForTest();
     NC_CHECK(ed != nullptr);
+    if (ed == nullptr) return;
     char* outId = nullptr;
     char* outErr = nullptr;
-    // 快速任务：15s 心跳超时
+    // 有效 Free 心跳通过后，真实模型/执行器/Session 尚未接通时不得创建假任务。
     const int32_t rc = nc_ai_task_begin_ex(ed, 6 /* Tts */, 0, 15000, 0, 1000, &outId, &outErr);
-    NC_CHECK_EQ(rc, NC_OK);
-    const std::string id = takeString(outId);
-    NC_CHECK(!id.empty());
-    if (outErr) nc_free_string(outErr);
-    // 同一个 TaskRegistry：通用查询能看到它
-    char* q = nc_task_query(ed, id.c_str());
-    NC_CHECK(q != nullptr);
-    JsonValue j;
-    JsonParseError pe;
-    NC_CHECK(parseJson(takeString(q), j, pe));
-    NC_CHECK_EQ(j.get("type").asString(), std::string("ai.tts"));
-    NC_CHECK_EQ(j.get("heartbeatTimeoutMs").asInteger(0), std::int64_t(15000));
+    NC_CHECK_EQ(rc, NC_ERROR_UNSUPPORTED);
+    NC_CHECK(outId == nullptr);
+    NC_CHECK(outErr != nullptr);
+    if (outErr != nullptr) {
+        const std::string reason(outErr);
+        NC_CHECK(reason.find("尚未就绪") != std::string::npos);
+        nc_free_string(outErr);
+    }
     nc_editor_destroy(ed);
 }
 
-NC_TEST(TaskCapi, FailureTextDelivered) {
-    NcEditor* ed = nc_editor_create();
+NC_TEST(TaskCapi, AiBeginFailsClosedWithoutCreatingFailureState) {
+    NcEditor* ed = createAuthorizedEditorForTest();
     NC_CHECK(ed != nullptr);
-    NC_CHECK_EQ(nc_ai_task_begin(ed, 3 /* SuperResolution */, 0, nullptr), NC_OK);
-    NC_CHECK_EQ(nc_ai_task_fail(ed, "模型未下载", 1), NC_OK);
-    const std::string text = takeString(nc_ai_task_failure_text(ed));
-    NC_CHECK(text.find("超分辨率") != std::string::npos);
-    NC_CHECK(text.find("模型未下载") != std::string::npos);
+    if (ed == nullptr) return;
+    char* outErr = nullptr;
+    NC_CHECK_EQ(nc_ai_task_begin(ed, 3 /* SuperResolution */, 0, &outErr), NC_ERROR_UNSUPPORTED);
+    NC_CHECK(outErr != nullptr);
+    if (outErr != nullptr) {
+        const std::string reason(outErr);
+        NC_CHECK(reason.find("尚未就绪") != std::string::npos);
+        nc_free_string(outErr);
+    }
+    // 没有真实运行任务时，不能伪造进度/失败状态。
+    NC_CHECK_EQ(nc_ai_task_fail(ed, "模型未下载", 1), NC_ERROR_UNSUPPORTED);
+    NC_CHECK(nc_ai_task_failure_text(ed) == nullptr);
     nc_editor_destroy(ed);
 }
