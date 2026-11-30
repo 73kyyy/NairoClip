@@ -77,7 +77,7 @@ A row cannot move from Candidate to Locked until all of the following are attach
 - Android arm64 and iOS arm64 runtime smoke test using the identical file hash;
 - desktop compatibility evidence;
 - measured peak RAM, latency and thermal behavior on low/mid/high device tiers;
-- cumulative size-budget report for APK (<=500 MiB) and downloaded model set (<=1.3 GiB).
+- cumulative size-budget report for the complete installed app plus APK-resident and downloaded model payloads (<=1.8 GiB); retain the 1.3 GiB ceiling for the post-install download partition.
 
 No model binary or production manifest is created by this review. The downloader remains fail-closed until those gates pass.
 
