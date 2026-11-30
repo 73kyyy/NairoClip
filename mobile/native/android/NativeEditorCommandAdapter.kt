@@ -21,7 +21,13 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         }
     }
 
-    data class Result<T>(val ok: Boolean, val value: T? = null, val error: String? = null)
+    data class Result<T>(
+        val ok: Boolean,
+        val value: T? = null,
+        val error: String? = null,
+        /** True when a native mutation may have committed but rollback/readback was not confirmed. */
+        val stateMayHaveChanged: Boolean = false
+    )
 
     data class SpeedCurvePoint(
         val sourceSeconds: Double,
@@ -1239,12 +1245,14 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                     "跨轨移动已执行，但工程快照刷新失败；本次移动已自动撤销，请重新检查后再试"
                 } else {
                     "跨轨移动后的快照刷新失败；已请求撤销，但工程状态仍无法确认，请先刷新工程状态，不要重复操作"
-                }
+                },
+                stateMayHaveChanged = !restored.ok
             )
         }
         Result(
             false,
-            error = "跨轨移动可能已提交，但快照刷新和自动撤销均未能确认；请先刷新工程状态，不要重复操作"
+            error = "跨轨移动可能已提交，但快照刷新和自动撤销均未能确认；请先刷新工程状态，不要重复操作",
+            stateMayHaveChanged = true
         )
     }
 
