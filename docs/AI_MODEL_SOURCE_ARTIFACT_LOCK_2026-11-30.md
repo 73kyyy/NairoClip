@@ -90,6 +90,32 @@ The decisive issue is the disclosed training dataset: CLAPv2/MUSDB18-HQ. The off
 Decision: do not download, package, or release these weights for NairoClip unless written permissions from all applicable rights holders expressly cover commercial training and redistribution of derivative weights. Preserve the four-stem separation capability in the product plan; replace this checkpoint with a model retrained on commercially cleared data or obtain a separately cleared checkpoint. No source revision, exact byte count, or SHA-256 is locked here because the commercial-rights gate fails first.
 
 
+
+## Sixth source candidate: Real-ESRGAN ×4 checkpoints (training-data rights hold)
+
+Official repository: https://github.com/xinntao/Real-ESRGAN (project license: BSD-3-Clause). Official training guide says the general Real-ESRGAN training pipeline uses DF2K (DIV2K + Flickr2K) plus OST; the model paper/README describes synthetic degradation, but synthetic degradation does not make the source HR images rights-free.
+
+| Candidate | Official release tag / pinned commit | Official asset | Exact release bytes | SHA-256 checksum lead |
+|---|---|---|---:|---|
+| General ×4 | `v0.1.0` / `4c05b20cb30aded73ed3731848a9fbbf70c7c0ac` | `RealESRGAN_x4plus.pth` | 67,040,989 | `4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1` |
+| Anime ×4 6B | `v0.2.2.4` / `f83472d0113b8af82b5c5dcaa6e5a9dc88e466a7` | `RealESRGAN_x4plus_anime_6B.pth` | 17,938,799 | `f872d837d3c90ed2e05227bed711af5671a6fd1c9f7d7e91c911a61f155e99da` |
+
+Official GitHub release metadata supplies the exact byte sizes. The SHA-256 values are corroborated by public Hugging Face Xet/LFS mirrors that identify the corresponding upstream filenames and sizes; they are checksum leads only and must be independently recomputed from the official GitHub release downloads before acceptance. Do not download from the mirrors for production.
+
+The official training guide states that DF2K (DIV2K + Flickr2K) and OST are used for training. The inspected sources do not provide a single clear grant proving commercial training and redistribution of derived weights for the complete training image corpus. The BSD-3-Clause repository license clearly covers project code, but does not by itself clear all source image rights or the trained checkpoint's commercial redistribution. Therefore both official checkpoints remain **rights hold** until the exact dataset subsets, licenses, third-party images and derivative-weight distribution rights are documented. If rights cannot be established, retain image/video super-resolution as a product capability and retrain using a fully documented commercially cleared dataset.
+
+The two raw source checkpoints total 84,979,788 bytes (about 81.02 MiB) before ONNX graph conversion and FP16 compute conversion. This is not the final runtime package size.
+
+Required gates:
+1. Fetch both weights only from the official pinned GitHub release URLs and independently recompute exact SHA-256.
+2. Pin exact source-code tag/commit, BSD-3-Clause license and notices.
+3. Obtain a file-level training-data provenance/license inventory for DF2K, OST and every included source; establish commercial training and derivative-weight distribution rights.
+4. Convert to ONNX with a reproducible export script, record tool versions/opset/signatures, and verify actual FP16 compute graph types (not just FP16 stored initializers).
+5. Run image-quality parity tests for photographic and anime inputs, tiled large-image inference, edge/texture preservation, and identical Android/iOS CPU outputs.
+
+No Real-ESRGAN binary has been downloaded into NairoClip or converted to a production FP16 ONNX artifact by this source-lock update.
+
+
 ## Next source groups
 
 Continue source-lock work independently for Whisper Small multilingual, GTCRN, Mini-BS-RoFormer V2.5, Practical-RIFE 4.26, Real-ESRGAN x4plus, NanoVSR-644k, and the remaining selected capabilities. Keep any checkpoint with unresolved commercial training-data, weight redistribution, or third-party asset rights blocked. DeepLPF and NeuFlow v2 require NairoClip-owned retraining on commercially cleared datasets; the official checkpoints remain excluded.
