@@ -812,7 +812,7 @@ uint64_t nc_detach_audio(NcEditor* editor, int32_t video_track_index, uint64_t v
 
 /// 查询 AI 功能自身的访问分类（不是全软件联网门禁，也不是会员权益权威校验）。
 /// 调用前必须已通过应用级在线授权门禁；服务端会员校验与 Pro 权益校验由授权会话单独完成。
-/// - feature：功能类型（0..16；见 core::AiFeatureType；0..10 原值保持兼容）；
+/// - feature：功能类型（0..18；见 core::AiFeatureType；0..10 原值保持兼容）；
 /// - logged_in：平台层传入的登录态（0/1）；不能代替网络连通性或服务端签名会员授权；
 /// - out_requires_network：出参（可空）该功能是否需联网/登录；
 /// - out_requires_pro：出参（可空）该功能是否需 Pro（未登录时仍返回网络要求）；
