@@ -146,6 +146,10 @@ std::vector<ModelInfo> makeCatalog() {
                ModelCapability::PointTracking, true);
     addPending("rf_detr_nano_fp16", "RF-DETR Nano", "Roboflow 实时 DETR 通用目标检测；384x384 输入、约 30.5M 参数；输出类别/边界框/置信度",
                ModelCapability::ObjectDetection, false);
+    addPending("deeplpf_fp16", "DeepLPF", "AI 智能调色；Pro 专属；checkpoint 与训练数据许可、FP16 ONNX 导出及端侧运行时待验收",
+               ModelCapability::ColorGrading, true);
+    addPending("neuflow_v2_fp16", "NeuFlow v2", "AI 运动补偿与增强型果冻效应/rolling-shutter 光流校正；Pro 专属；checkpoint 与训练数据许可、FP16 ONNX 导出及端侧运行时待验收",
+               ModelCapability::OpticalFlow, true);
 
     return catalog;
 }
@@ -185,6 +189,8 @@ const char* modelCapabilityName(ModelCapability capability) {
         case ModelCapability::PointTracking: return "point_tracking";
         case ModelCapability::ObjectDetection: return "object_detection";
         case ModelCapability::CameraTracking3D: return "camera_tracking_3d";
+        case ModelCapability::ColorGrading: return "color_grading";
+        case ModelCapability::OpticalFlow: return "optical_flow";
     }
     return "none";
 }
@@ -199,7 +205,8 @@ bool modelCapabilityFromString(const char* text, ModelCapability& out) {
         ModelCapability::Translation, ModelCapability::AudioDenoise, ModelCapability::Ocr,
         ModelCapability::VideoSuperResolution, ModelCapability::ObjectSegmentation,
         ModelCapability::PointTracking, ModelCapability::ObjectDetection,
-        ModelCapability::CameraTracking3D};
+        ModelCapability::CameraTracking3D, ModelCapability::ColorGrading,
+        ModelCapability::OpticalFlow};
     for (ModelCapability capability : all) {
         if (equalsIgnoreCase(text, modelCapabilityName(capability))) {
             out = capability;
