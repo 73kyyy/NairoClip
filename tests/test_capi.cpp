@@ -981,13 +981,14 @@ NC_TEST(Capi, ModelCatalogAndInfo) {
     const struct {
         const char* id;
         int32_t capability;
+        int32_t requiresPro;
     } catalogExpected[] = {
-        {"real_esrgan_x4plus_fp16", 5}, {"hat_s_x4_fp16", 5},
-        {"nanovsr_644k_fp16", 12}, {"practical_rife_426_fp16", 4},
-        {"whisper_small_multilingual_fp16", 3}, {"mini_bs_roformer_v2_5_fp16", 7},
-        {"gtcrn_fp16", 10}, {"pp_ocrv6_small_fp16", 11},
-        {"depth_anything_3_small_fp16", 9}, {"edgetam_fp16", 13},
-        {"tapnextpp_512_fp16", 14}, {"rf_detr_nano_fp16", 15},
+        {"real_esrgan_x4plus_fp16", 5, 1}, {"hat_s_x4_fp16", 5, 1},
+        {"nanovsr_644k_fp16", 12, 0}, {"practical_rife_426_fp16", 4, 1},
+        {"whisper_small_multilingual_fp16", 3, 0}, {"mini_bs_roformer_v2_5_fp16", 7, 1},
+        {"gtcrn_fp16", 10, 0}, {"pp_ocrv6_small_fp16", 11, 0},
+        {"depth_anything_3_small_fp16", 9, 1}, {"edgetam_fp16", 13, 0},
+        {"tapnextpp_512_fp16", 14, 1}, {"rf_detr_nano_fp16", 15, 0},
     };
     for (const auto& entry : catalogExpected) {
         char* entryName = nullptr;
@@ -1004,7 +1005,7 @@ NC_TEST(Capi, ModelCatalogAndInfo) {
         NC_CHECK(entryVersion != nullptr);
         NC_CHECK(entryVersion != nullptr &&
                  std::strcmp(entryVersion, "pending-artifact-validation") == 0);
-        NC_CHECK_EQ(entryPro, 0);
+        NC_CHECK_EQ(entryPro, entry.requiresPro);
         NC_CHECK_EQ(entryCapability, entry.capability);
         nc_free_string(entryName);
         nc_free_string(entryDescription);
@@ -1102,11 +1103,11 @@ NC_TEST(Capi, ModelAccessGating) {
     const char* proModelIds[] = {
         "real_esrgan_x4plus_fp16", "hat_s_x4_fp16",
         "practical_rife_426_fp16", "mini_bs_roformer_v2_5_fp16",
-        "depth_anything_3_small_fp16"};
+        "depth_anything_3_small_fp16", "tapnextpp_512_fp16"};
     const char* freeModelIds[] = {
         "nanovsr_644k_fp16", "whisper_small_multilingual_fp16",
         "gtcrn_fp16", "pp_ocrv6_small_fp16", "edgetam_fp16",
-        "tapnextpp_512_fp16", "rf_detr_nano_fp16"};
+        "rf_detr_nano_fp16"};
     // Free heartbeat: Pro model access is denied, free-tier models remain eligible.
     for (const char* id : proModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 0);
     for (const char* id : freeModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 1);
