@@ -37,7 +37,11 @@
       "training": "from_scratch",
       "inputOutput": "single image to 4x image",
       "artifactStatus": "NOT_PRODUCED",
-      "productionEnabled": false
+      "productionEnabled": false,
+      "legacyModelIds": [
+        "real_esrgan_x4plus_fp16",
+        "hat_s_x4_fp16"
+      ]
     },
     {
       "id": "nairoclip_video_temporal_sr",
@@ -46,7 +50,10 @@
       "training": "from_scratch",
       "inputOutput": "video frames to temporally consistent 2x/4x frames",
       "artifactStatus": "NOT_PRODUCED",
-      "productionEnabled": false
+      "productionEnabled": false,
+      "legacyModelIds": [
+        "nanovsr_644k_fp16"
+      ]
     },
     {
       "id": "nairoclip_image_denoise",
@@ -55,7 +62,8 @@
       "training": "from_scratch",
       "inputOutput": "noisy image to restored image",
       "artifactStatus": "NOT_PRODUCED",
-      "productionEnabled": false
+      "productionEnabled": false,
+      "legacyModelIds": []
     },
     {
       "id": "nairoclip_video_denoise",
@@ -64,7 +72,8 @@
       "training": "from_scratch",
       "inputOutput": "noisy video to temporally stable restored video",
       "artifactStatus": "NOT_PRODUCED",
-      "productionEnabled": false
+      "productionEnabled": false,
+      "legacyModelIds": []
     },
     {
       "id": "nairoclip_speech_enhance",
@@ -73,7 +82,10 @@
       "training": "from_scratch",
       "inputOutput": "streaming 48 kHz speech enhancement",
       "artifactStatus": "NOT_PRODUCED",
-      "productionEnabled": false
+      "productionEnabled": false,
+      "legacyModelIds": [
+        "gtcrn_fp16"
+      ]
     },
     {
       "id": "nairoclip_ocr_zh_en",
@@ -82,7 +94,10 @@
       "training": "from_scratch",
       "inputOutput": "Chinese/English text regions, transcription and confidence",
       "artifactStatus": "NOT_PRODUCED",
-      "productionEnabled": false
+      "productionEnabled": false,
+      "legacyModelIds": [
+        "pp_ocrv6_small_fp16"
+      ]
     },
     {
       "id": "nairoclip_alpha_matting",
@@ -91,7 +106,10 @@
       "training": "from_scratch",
       "inputOutput": "video frames to continuous soft alpha matte",
       "artifactStatus": "NOT_PRODUCED",
-      "productionEnabled": false
+      "productionEnabled": false,
+      "legacyModelIds": [
+        "edgetam_fp16"
+      ]
     },
     {
       "id": "nairoclip_mobile_depth",
@@ -100,7 +118,10 @@
       "training": "from_scratch",
       "inputOutput": "image/video frame to relative depth map",
       "artifactStatus": "NOT_PRODUCED",
-      "productionEnabled": false
+      "productionEnabled": false,
+      "legacyModelIds": [
+        "depth_anything_3_small_fp16"
+      ]
     },
     {
       "id": "nairoclip_point_tracker",
@@ -109,7 +130,10 @@
       "training": "from_scratch",
       "inputOutput": "user seed points to per-frame trajectories and occlusion visibility",
       "artifactStatus": "NOT_PRODUCED",
-      "productionEnabled": false
+      "productionEnabled": false,
+      "legacyModelIds": [
+        "tapnextpp_512_fp16"
+      ]
     },
     {
       "id": "nairoclip_bilingual_asr_zipformer2",
@@ -123,7 +147,10 @@
       "forcedAlignment": false,
       "translation": false,
       "artifactStatus": "NOT_PRODUCED",
-      "productionEnabled": false
+      "productionEnabled": false,
+      "legacyModelIds": [
+        "x_asr_zh_en_zipformer2"
+      ]
     }
   ],
   "nonModelPipeline": [
@@ -145,5 +172,6 @@
     "requiresLatencyMemoryThermalAndLongSessionTests": true,
     "requiresMeasuredCombinedInstalledFootprint": true,
     "releaseGate": "ONE_COORDINATED_FULL_MODEL_SUITE_BATCH"
-  }
+  },
+  "idPolicy": "Do not delete or silently remap existing C++ model IDs. Keep legacy IDs as blocked compatibility aliases until an explicit migration updates all callers and tests; final artifact IDs are the new NairoClip-owned IDs above."
 }
