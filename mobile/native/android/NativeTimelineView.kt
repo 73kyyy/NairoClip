@@ -307,7 +307,7 @@ class NativeTimelineView(context: Context) : View(context) {
             tracksChanged = true
             val selection = selectedClip
             if (selection != null &&
-                !hasEditableNativeTimelineClip(tracks, selection.first, selection.second)
+                !hasSelectableNativeTimelineClip(tracks, selection.first, selection.second)
             ) {
                 selectedClip = null
             }
