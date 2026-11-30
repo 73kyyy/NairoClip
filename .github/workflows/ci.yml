@@ -95,6 +95,11 @@ jobs:
           SIZE="$(stat -c%s "$APK")"
           echo "Debug APK bytes: $SIZE"
           echo "No independent APK size ceiling; release acceptance uses the combined 1.8 GiB installed-footprint budget."
+      - name: Enforce combined APK + downloaded-model 1.8 GiB budget
+        run: |
+          python3 tools/audit_release_footprint.py \
+            --apk android/app/build/outputs/apk/debug/app-debug.apk \
+            --models-root models
 
   ios-swift-parse:
     name: ios-swift-parse
@@ -171,6 +176,8 @@ jobs:
 
       - name: AI 模型实际文件体积审计器自检
         run: python3 tools/test_audit_model_artifacts.py
+      - name: AI 模型 APK + 下载模型总占用门禁自检
+        run: python3 tools/test_audit_release_footprint.py
       - name: AI 模型清单与磁盘制品一一核验自检
         run: python3 tools/test_verify_model_artifact_set.py
       - name: AI 模型下载器商用权利预检自检
