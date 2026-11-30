@@ -46,11 +46,14 @@ make_manifest() {
         status: "approved",
         commercial_training_approved: true,
         derived_weights_distribution_approved: true,
+        third_party_assets_reviewed: true,
         datasets: [{
           name: "Fixture dataset",
           version: "1.0",
           license: "CC-BY-4.0",
           license_url: "https://creativecommons.org/licenses/by/4.0/",
+          source_url: "https://example.com/dataset",
+          attribution_text: "Fixture dataset, CC BY 4.0",
           commercial_use: true,
           derived_weights_allowed: $derived
         }],

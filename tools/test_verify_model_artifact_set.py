@@ -32,11 +32,14 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
                 "status": "approved",
                 "commercial_training_approved": True,
                 "derived_weights_distribution_approved": True,
+                "third_party_assets_reviewed": True,
                 "datasets": [{
                     "name": "fixture dataset",
                     "version": "1.0",
                     "license": "CC-BY-4.0",
                     "license_url": "https://creativecommons.org/licenses/by/4.0/",
+                    "source_url": "https://example.com/dataset",
+                    "attribution_text": "Fixture dataset, CC BY 4.0",
                     "commercial_use": True,
                     "derived_weights_allowed": True,
                 }],
@@ -196,8 +199,10 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
             (lambda artifact: artifact["training_data_rights"].update(status="pending"), "training-data rights status"),
             (lambda artifact: artifact["training_data_rights"].update(commercial_training_approved=False), "commercial training rights"),
             (lambda artifact: artifact["training_data_rights"].update(derived_weights_distribution_approved=False), "derived-weight distribution rights"),
+            (lambda artifact: artifact["training_data_rights"].update(third_party_assets_reviewed=False), "third-party training-data assets are not rights-reviewed"),
             (lambda artifact: artifact["training_data_rights"]["datasets"][0].update(commercial_use=False), "not cleared for commercial use"),
             (lambda artifact: artifact["training_data_rights"]["datasets"][0].update(derived_weights_allowed=False), "does not clear derived-weight distribution"),
+            (lambda artifact: artifact["training_data_rights"]["datasets"][0].update(attribution_text=""), "has no attribution/copyright notice"),
             (lambda artifact: artifact["training_data_rights"].update(evidence_urls=[]), "evidence URLs are missing"),
         ]
         for mutate, expected in mutations:

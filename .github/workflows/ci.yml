@@ -189,7 +189,10 @@ jobs:
           assert artifact["properties"]["precision"]["const"] == "fp16"
           required = set(artifact["required"])
           assert {"commercial_use_approved", "weight_redistribution_approved", "training_data_rights"} <= required
-          assert artifact["properties"]["training_data_rights"]["properties"]["status"]["const"] == "approved"
+          rights = artifact["properties"]["training_data_rights"]
+          assert rights["properties"]["status"]["const"] == "approved"
+          assert rights["properties"]["third_party_assets_reviewed"]["const"] is True
+          assert {"source_url", "attribution_text"} <= set(rights["properties"]["datasets"]["items"]["required"])
           print("AI model manifest v2, commercial-rights gate and FP16 delivery contract: OK")
           PY
 
