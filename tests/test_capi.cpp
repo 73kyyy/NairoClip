@@ -963,7 +963,7 @@ NC_TEST(Capi, ModelCatalogAndInfo) {
     NC_CHECK(ids != nullptr);
     NC_CHECK_EQ(got, count);
     const char* expected[] = {
-        "real_esrgan_x4plus_fp16", "hat_s_x4_fp16", "video_super_resolution_candidate",
+        "real_esrgan_x4plus_fp16", "hat_s_x4_fp16", "fani_mobile_rrn_fp16",
         "practical_rife_426_fp16", "whisper_small_multilingual_fp16",
         "mini_bs_roformer_v2_5_fp16", "gtcrn_fp16", "pp_ocrv6_small_fp16",
         "depth_anything_3_small_fp16", "edgetam_fp16", "tapnextpp_512_fp16",
@@ -983,7 +983,7 @@ NC_TEST(Capi, ModelCatalogAndInfo) {
         int32_t capability;
     } catalogExpected[] = {
         {"real_esrgan_x4plus_fp16", 5}, {"hat_s_x4_fp16", 5},
-        {"video_super_resolution_candidate", 12}, {"practical_rife_426_fp16", 4},
+        {"fani_mobile_rrn_fp16", 12}, {"practical_rife_426_fp16", 4},
         {"whisper_small_multilingual_fp16", 3}, {"mini_bs_roformer_v2_5_fp16", 7},
         {"gtcrn_fp16", 10}, {"pp_ocrv6_small_fp16", 11},
         {"depth_anything_3_small_fp16", 9}, {"edgetam_fp16", 13},
@@ -1043,7 +1043,7 @@ NC_TEST(Capi, ModelDownloadRejectsUnverifiedArtifacts) {
     const std::int64_t now = 1700000000;
     const char* modelId = "whisper_small_multilingual_fp16";
     const char* pendingIds[] = {
-        "real_esrgan_x4plus_fp16", "hat_s_x4_fp16", "video_super_resolution_candidate",
+        "real_esrgan_x4plus_fp16", "hat_s_x4_fp16", "fani_mobile_rrn_fp16",
         "practical_rife_426_fp16", "whisper_small_multilingual_fp16",
         "mini_bs_roformer_v2_5_fp16", "gtcrn_fp16", "pp_ocrv6_small_fp16",
         "depth_anything_3_small_fp16", "edgetam_fp16", "tapnextpp_512_fp16",
@@ -1104,7 +1104,7 @@ NC_TEST(Capi, ModelAccessGating) {
         "practical_rife_426_fp16", "mini_bs_roformer_v2_5_fp16",
         "depth_anything_3_small_fp16"};
     const char* freeModelIds[] = {
-        "video_super_resolution_candidate", "whisper_small_multilingual_fp16",
+        "fani_mobile_rrn_fp16", "whisper_small_multilingual_fp16",
         "gtcrn_fp16", "pp_ocrv6_small_fp16", "edgetam_fp16",
         "tapnextpp_512_fp16", "rf_detr_nano_fp16"};
     // Free heartbeat: Pro model access is denied, free-tier models remain eligible.
