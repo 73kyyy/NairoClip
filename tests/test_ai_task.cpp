@@ -463,7 +463,8 @@ NC_TEST(AiTask, CapiCancelAndEngineInfo) {
     char* note = nullptr;
     NC_CHECK_EQ(nc_ai_engine_info(editor, &available, &version, &note), NC_OK);
     NC_CHECK(available == 0 || available == 1);
-    if (available == 1) NC_CHECK(!takeString(version).empty());
+    const std::string engineVersion = takeString(version);
+    if (available == 1) NC_CHECK(!engineVersion.empty());
     (void)takeString(note);
     nc_editor_destroy(editor);
 }
