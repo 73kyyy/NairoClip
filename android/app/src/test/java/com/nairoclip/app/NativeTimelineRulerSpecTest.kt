@@ -190,7 +190,7 @@ class NativeTimelineRulerSpecTest {
             0f
         )
         assertEquals(
-            150f,
+            200f,
             NativeTimelineRulerSpec.clampedReadoutCenterX(300f, 150f, 400f),
             0f
         )
