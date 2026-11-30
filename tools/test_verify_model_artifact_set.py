@@ -236,6 +236,16 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         self.assertEqual(report["manifest_artifact_count"], 1)
         self.assertEqual(report["delivery_filter"], "download")
 
+    def test_non_permissive_model_licenses_are_rejected(self):
+        for license_id in ("GPL-3.0-only", "AGPL-3.0-only", "LGPL-3.0-only", "SSPL-1.0", "CC-BY-NC-4.0", "LicenseRef-Research-Only"):
+            with self.subTest(license=license_id):
+                data = json.loads(self.manifest.read_text(encoding="utf-8"))
+                data["artifacts"][0]["license"] = license_id
+                self.manifest.write_text(json.dumps(data), encoding="utf-8")
+                report = verify(self.manifest, self.root)
+                self.assertFalse(report["complete"])
+                self.assertTrue(any("not on the closed-source commercial allowlist" in item for item in report["blockers"]))
+
     def test_manifest_requires_explicit_commercial_and_training_data_rights(self):
         mutations = [
             (lambda artifact: artifact.update(license_url="http://example.com/license"), "HTTPS weight license evidence URL"),
