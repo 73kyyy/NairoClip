@@ -1468,3 +1468,12 @@ The task DAG and approval gates are unchanged: S1-3 + S3-1 precede S5-0B; S1-8D 
 - Category 构造时校验标签数与 action ID 数一致，并拒绝分类内重复 ID；新增 JVM 单元测试锁定 13 组标签—ID 映射，并验证所有 68 个 ID 全局唯一。
 - 该清单解决“用显示文案作为业务标识”的设计缺口，但 **action ID 存在不代表命令已实现**。原生可用性仍必须按上一节 Native command / Partial / Legacy 覆盖矩阵判断。
 - 变更文件：`mobile/native/android/NativeEditorToolbarSpec.kt`、`android/app/src/test/java/com/nairoclip/app/NativeEditorToolbarSpecTest.kt`。测试已添加，未执行 Kotlin/JVM 编译或测试；不得声称通过。
+
+
+### 2026-11-30 follow-up: quick-action previous-boundary routing correction
+
+- 发现编辑器快捷操作 `STEP_PREVIOUS` 的 Host 实际分派只检查片段起点，而同一分支已有的 `NativeQuickActionGestureContract.previousTimelineAnchor()` 已定义并测试“前一个真实片段边界”（包括片段起点和终点），且不把时间轴零点伪造成单击边界。
+- 例如播放头位于 800ms 时，前一片段结束于 500ms：原 Host 只检查起点会退回 0ms；契约测试要求返回 500ms。该差异会使单击上一个边界行为不一致。
+- 已将 Host 的 `STEP_PREVIOUS` 分派改为调用该纯契约，并仅在存在前一真实边界时执行 seek；双击回到起点仍保持独立的 `STEP_PREVIOUS_TO_START` 命令。
+- 修改仅涉及编辑器 Host 快捷操作分派，没有修改 `NativeTimelineView`、时间轴绘制/布局/手势，也没有接管其他窗口的时间轴任务。
+- 现有 `NativeQuickActionGestureContractTest.previousTapMovesToNearestEarlierClipBoundary` 覆盖边界计算；本次 Host 接线改动尚未运行测试或编译，仍需 Kotlin/JVM 与宿主集成验证。
