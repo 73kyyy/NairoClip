@@ -276,3 +276,10 @@ SenseVoiceSmall is functionally relevant for Chinese/English recognition and has
 The training-data provenance ledger for the released checkpoint is also not complete in the inspected primary sources. The displayed ModelScope size (940.02 MB) is rounded metadata, not an exact acquired artifact size. No checkpoint was downloaded or converted. Keep Chinese/English ASR as a required capability; seek an alternative whose exact weight license and training-data rights satisfy the existing gate, or train from cleared corpora. Do not relax the allowlist to admit SenseVoiceSmall.
 
 See `docs/AI_MODEL_SOURCE_ARTIFACT_LOCK_2026-11-30.md`, section "Seventeenth source candidate".
+
+
+### Chinese/English ASR replacement candidate (2026-11-30)
+- SenseVoiceSmall is excluded under the current model-weight license gate: its code is MIT, but the official model card points to the custom FunASR Model Open Source License Agreement rather than an allowlisted SPDX license. The ModelScope Apache metadata conflicts with the publisher's explicit statement that weights are separately licensed. Do not bundle it.
+- X-ASR-zh-en is a stronger compact candidate: its official model card declares Apache-2.0, ~0.16B Zipformer2, and supplies matched ONNX encoder/decoder/joiner/token groups for streaming/offline recognition. A third-party OpenASR pack lists FP16 at 315 MB, q8 at 176 MB and q4 at 112 MB, but these are rounded repackaging figures, not verified upstream ONNX artifact sizes.
+- X-ASR remains conditional, not approved: the model card says approximately one million hours of open-source and collected speech data but does not disclose a complete pinned dataset/rightsholder inventory; the technical report is forthcoming; the card says research/evaluation/demo/deployment experiments. Obtain the training-data rights ledger and publisher clarification for production commercial use before download/admission.
+- No ASR candidate binaries were downloaded. Keep the existing ASR catalog entry blocked. Do not change runtime interfaces or license allowlist.
