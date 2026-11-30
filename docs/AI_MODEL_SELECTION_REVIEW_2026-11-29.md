@@ -166,3 +166,16 @@ This addendum supersedes earlier free/Pro statements in this review where they c
 - Basic rolling-shutter / jelly correction is Free when implemented using synchronized IMU data and sensor readout-time geometry only; no neural model is required.
 - NeuFlow v2 optical-flow motion compensation and optical-flow-assisted rolling-shutter correction are Pro because they require the NeuFlow model.
 - The combined model-size budget review is in `docs/AI_FUTURE_CAPABILITIES_PLAN_2026-11-30.md` section 9. The known estimated set is 1,076.24 MB (~1.05 GiB), but this is only an estimate of model payloads and does not establish remaining space under the 1.8 GiB combined installed-app budget; BOPBTL and conversion overhead remain unmeasured. This is not a final size guarantee.
+
+
+## 2026-11-30 clean-license replacement decision
+
+The clean-license replacement policy in `docs/AI_MODEL_LICENSE_CLEAN_REPLACEMENT_PLAN_2026-11-30.md` supersedes any earlier statement that a candidate is production-approved merely because its repository or model card says MIT/Apache/BSD.
+
+- RVM is excluded because GPL-3.0 is incompatible with the project's closed-source commercial distribution policy.
+- EdgeTAM, Mini-BS-RoFormer V2.5, GTCRN, TAPNext++ 512, Depth Anything 3 Small, NanoVSR-644k, Real-ESRGAN/HAT-S, Practical-RIFE 4.26, DeepLPF and NeuFlow v2 checkpoints are not admitted until their exact training-data and derived-weight commercial redistribution rights are established. Where rights cannot be established, replace the checkpoint by retraining on fully documented commercially cleared data.
+- PP-OCRv6 Small, Whisper Small and RF-DETR Nano remain conditional candidates only. Their permissive code/weight license declarations do not waive checkpoint-specific, dataset, dictionary, tokenizer, NOTICE or third-party asset review.
+- RF-DETR PML 1.0 variants and all CC-BY-NC / research-only variants remain excluded.
+- Preserve all product capabilities. A blocked checkpoint must not be represented as a ready model, and a substitute must pass the same task-quality contract before replacing its model ID.
+- There is one capacity ceiling only: installed application + APK-resident models + downloaded models <= 1.8 GiB. No separate 1.3 GiB download limit applies.
+- No replacement binary is claimed delivered by this decision. All affected catalog entries remain fail-closed until exact, rights-cleared FP16 artifacts and Android/iOS parity tests exist.
