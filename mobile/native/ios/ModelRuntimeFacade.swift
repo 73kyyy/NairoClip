@@ -14,8 +14,8 @@ struct NativeModelCatalogEntry: Decodable {
     let allowed: Int
 
     var entitlementAllowed: Bool { allowed == 1 }
-    /// Manifest metadata is verified and the current account may download this model.
-    var canDownload: Bool { entitlementAllowed && artifact_ready }
+    /// No in-app signed-manifest verifier/downloader is wired yet; catalog metadata alone cannot authorize download.
+    var canDownload: Bool { false }
     /// No feature-to-model resolver/provider/session readiness adapter is shipped yet.
     var runtimeReady: Bool { false }
 }
