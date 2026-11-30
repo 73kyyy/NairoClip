@@ -87,6 +87,20 @@ Core 负责能力 ID、模型版本、模型状态、设备能力、任务状态
 - 续传与安装：`nc_model_resume_plan`、`nc_model_install`、`nc_model_remove`、`nc_model_storage_stats`、`nc_model_decrypt`
 - AI 单活动任务状态：`nc_ai_task_begin`、`nc_ai_task_progress`、`nc_ai_task_succeed`、`nc_ai_task_fail`、`nc_ai_task_cancel`、`nc_ai_task_status`、`nc_ai_task_reset`
 
+### Pro 会员功能与模型门控矩阵
+
+Core 的 AI 功能级 Pro 策略（`aiFeatureRequiresPro`）为：功能 ID `1/2/3/4/8`，分别是智能抠像、光流补帧、图片超分、人声分离和深度图。模型目录必须同步标记 `requiresPro=true`，不能只在任务开始时拦截。
+
+| AI 功能 | Pro 模型 ID | Free 用户 | 有效 Pro 用户 |
+|---|---|---|---|
+| 光流补帧（2） | `practical_rife_426_fp16` | 禁止访问/下载/安装/启动 | 权益通过后允许（仍需模型产物验收） |
+| 图片超分（3） | `real_esrgan_x4plus_fp16`、`hat_s_x4_fp16` | 禁止访问/下载/安装/启动 | 权益通过后允许（仍需模型产物验收） |
+| 人声分离（4） | `mini_bs_roformer_v2_5_fp16` | 禁止访问/下载/安装/启动 | 权益通过后允许（仍需模型产物验收） |
+| 深度图（8） | `depth_anything_3_small_fp16` | 禁止访问/下载/安装/启动 | 权益通过后允许（仍需模型产物验收） |
+| 智能抠像（1） | 暂无获批本地模型 | 禁止 Pro 功能 | 仅服务端确认 Pro 后允许 |
+
+当前免费模型目录项：Whisper ASR、GTCRN、PP-OCRv6、EdgeTAM、TAPNext++、RF-DETR Nano；视频时序超分候选尚未选定生产模型，当前暂按非 Pro 功能策略登记。以上“允许”只表示会员门控通过，不代表模型已下载、产物已验收或推理 Session 可执行。所有模型仍受全软件在线心跳门禁约束。
+
 ### 统一任务语义
 
 所有 AI 能力必须走同一任务状态机，不允许 UI 自己维护第二份“假进度”：
