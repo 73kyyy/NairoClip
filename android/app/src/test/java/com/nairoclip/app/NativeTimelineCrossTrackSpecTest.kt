@@ -6,9 +6,9 @@ import org.junit.Test
 
 class NativeTimelineCrossTrackSpecTest {
     private val tracks = listOf(
-        NativeTimelineTrack(id = 1L, name = "V1", engineIndex = 0),
-        NativeTimelineTrack(id = 2L, name = "V2", engineIndex = 1),
-        NativeTimelineTrack(id = 3L, name = "A1", engineIndex = 2)
+        NativeTimelineTrack(id = 1L, name = "V1", trackType = 0, engineIndex = 0),
+        NativeTimelineTrack(id = 2L, name = "V2", trackType = 0, engineIndex = 1),
+        NativeTimelineTrack(id = 3L, name = "A1", trackType = 1, engineIndex = 2)
     )
 
     private fun targetAt(y: Float, source: Int = 0, lanes: List<NativeTimelineTrack> = tracks) =
@@ -40,6 +40,16 @@ class NativeTimelineCrossTrackSpecTest {
         assertNull(targetAt(65f, lanes = tracks.mapIndexed { index, track ->
             if (index == 1) track.copy(engineIndex = -1) else track
         }))
+    }
+
+
+    @Test
+    fun rejectsIncompatibleMediaTrackPairs() {
+        assertEquals(false, NativeTimelineCrossTrackSpec.acceptsClip(1, 0, 2)) // image -> audio
+        assertEquals(false, NativeTimelineCrossTrackSpec.acceptsClip(0, 1, 1)) // audio -> video
+        assertEquals(true, NativeTimelineCrossTrackSpec.acceptsClip(1, 0, 0)) // video -> audio
+        assertEquals(true, NativeTimelineCrossTrackSpec.acceptsClip(0, 0, 2)) // image -> video
+        assertEquals(true, NativeTimelineCrossTrackSpec.acceptsClip(1, 1, 1)) // audio -> audio
     }
 
     @Test
