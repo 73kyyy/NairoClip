@@ -416,7 +416,7 @@ NC_TEST(AiTask, CapiTaskLifecycle) {
                                   nullptr), NC_OK);
     NC_CHECK_EQ(state, 0);
     NC_CHECK_EQ(nc_ai_task_progress(editor, 0.45, "处理中 45%"), NC_ERROR_UNSUPPORTED);
-    NC_CHECK_EQ(nc_ai_task_succeed(editor, "{\\"outputPath\\":\\"/tmp/x.png\\"}"),
+    NC_CHECK_EQ(nc_ai_task_succeed(editor, "{\"outputPath\":\"/tmp/x.png\"}"),
                 NC_ERROR_UNSUPPORTED);
     NC_CHECK_EQ(nc_ai_task_fail(editor, "test", 1), NC_ERROR_UNSUPPORTED);
     NC_CHECK_EQ(nc_ai_task_cancel(editor), NC_ERROR_UNSUPPORTED);
