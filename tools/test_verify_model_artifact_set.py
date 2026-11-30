@@ -347,6 +347,8 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         self.manifest.write_text(json.dumps(data), encoding="utf-8")
         report = verify(self.manifest, self.root, delivery="apk")
         self.assertTrue(report["complete"])
-        self.assertEqual(report["download_payload_bytes"], 0)\n        self.assertEqual(report["apk_payload_bytes"], len(apk_payload))\n
+        self.assertEqual(report["download_payload_bytes"], 0)
+        self.assertEqual(report["apk_payload_bytes"], len(apk_payload))
+
 if __name__ == "__main__":
     unittest.main()
