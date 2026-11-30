@@ -86,6 +86,22 @@ internal object NativeTimelineRulerSpec {
         return majorStepsSeconds.firstOrNull { it * pixelsPerSecond >= 56.0 } ?: 600.0
     }
 
+    /** Center used by the readout after clamping it to the viewport edges. */
+    fun clampedReadoutCenterX(
+        viewportWidth: Float,
+        desiredCenterX: Float,
+        readoutWidth: Float
+    ): Float {
+        if (!viewportWidth.isFinite() || !desiredCenterX.isFinite() || !readoutWidth.isFinite()) {
+            return 0f
+        }
+        val safeViewport = viewportWidth.coerceAtLeast(0f)
+        val safeReadout = readoutWidth.coerceAtLeast(0f)
+        val left = (desiredCenterX - safeReadout / 2f)
+            .coerceIn(0f, (safeViewport - safeReadout).coerceAtLeast(0f))
+        return left + safeReadout / 2f
+    }
+
     /**
      * Suppress ruler labels whose text bounds would collide with the fixed
      * playhead time chip. The chip is drawn last and remains unobstructed.
