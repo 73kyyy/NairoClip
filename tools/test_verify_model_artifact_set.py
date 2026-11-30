@@ -135,6 +135,8 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
 
 
     def test_apk_partition_is_not_charged_to_download_budget(self):
+        (self.root / "whisper" / "model.onnx").unlink()
+        (self.root / "whisper").rmdir()
         apk_dir = self.root / "tiny"
         apk_dir.mkdir()
         apk_payload = b"bundled-model"
