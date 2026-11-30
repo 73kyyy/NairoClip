@@ -768,27 +768,11 @@ fun NativeEditorHost(
         onClipMaskChanged = { track, clipId, mask ->
             val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
             val job = controller.setClipMask(target, mask)
-            scope.launch {
-                job.join()
-                val mutationError = controller.state.value.errorMessage
-                val readback = withContext(Dispatchers.IO) { adapter.readClipMask(target) }
-                currentCoroutineContext().ensureActive()
-                if (latestSelectedClip != target) return@launch
-                val confirmed = readback.value
-                if (readback.ok && confirmed != null) {
-                    clipMask = confirmed
-                    clipPanelReadErrors = if (mutationError == null) {
-                        clipPanelReadErrors - "mask"
-                    } else {
-                        clipPanelReadErrors + ("mask" to mutationError)
-                    }
-                } else {
-                    clipPanelReadErrors = clipPanelReadErrors + (
-                        "mask" to (readback.error ?: mutationError ?: "写入后读取蒙版状态失败")
-                    )
-                }
-                keyframeRevision += 1
-            }
+            publishPanelMutation(
+                "mask", target, job,
+                readback = { adapter.readClipMask(target) },
+                publish = { clipMask = it }
+            )
         },
         onAddClipEffect = { track, clipId, effectType ->
             val spec = clipEffectSpecs[effectType]
@@ -825,22 +809,30 @@ fun NativeEditorHost(
             publishPanelCommand("effects", target, job)
         },
         onAddTransition = { track, fromClipId, toClipId, type, durationUs ->
+            val revision = (panelMutationRevisions["transitions"] ?: 0L) + 1L
+            panelMutationRevisions = panelMutationRevisions + ("transitions" to revision)
             val job = controller.addTransition(track, fromClipId, toClipId, type, durationUs)
             scope.launch {
                 job.join()
                 currentCoroutineContext().ensureActive()
-                if (latestSelectedClip?.trackIndex == track) {
+                if (latestSelectedClip?.trackIndex == track &&
+                    panelMutationRevisions["transitions"] == revision
+                ) {
                     clipTransitionReadError = controller.state.value.errorMessage
                     keyframeRevision += 1
                 }
             }
         },
         onRemoveTransition = { track, transitionId ->
+            val revision = (panelMutationRevisions["transitions"] ?: 0L) + 1L
+            panelMutationRevisions = panelMutationRevisions + ("transitions" to revision)
             val job = controller.removeTransition(track, transitionId)
             scope.launch {
                 job.join()
                 currentCoroutineContext().ensureActive()
-                if (latestSelectedClip?.trackIndex == track) {
+                if (latestSelectedClip?.trackIndex == track &&
+                    panelMutationRevisions["transitions"] == revision
+                ) {
                     clipTransitionReadError = controller.state.value.errorMessage
                     keyframeRevision += 1
                 }
