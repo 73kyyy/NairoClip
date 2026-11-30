@@ -81,6 +81,14 @@ NC_TEST(AiTask, FeatureNamesMatchDocument) {
                 std::string("object_detection"));
     NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::VideoSuperResolution)),
                 std::string("video_super_resolution"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::AiColorGrading)),
+                std::string("ai_color_grading"));
+    NC_CHECK_EQ(std::string(aiFeatureDisplayName(AiFeatureType::AiColorGrading)),
+                std::string("AI 智能调色"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::MotionCompensation)),
+                std::string("motion_compensation"));
+    NC_CHECK_EQ(std::string(aiFeatureDisplayName(AiFeatureType::MotionCompensation)),
+                std::string("AI 运动补偿"));
 }
 
 NC_TEST(AiTask, FeatureParse) {
@@ -93,7 +101,9 @@ NC_TEST(AiTask, FeatureParse) {
     NC_CHECK(aiFeatureFromInt(1, feature) && feature == AiFeatureType::Matting);
     NC_CHECK(aiFeatureFromInt(10, feature) && feature == AiFeatureType::SpeechToSubtitle);
     NC_CHECK(aiFeatureFromInt(16, feature) && feature == AiFeatureType::VideoSuperResolution);
-    NC_CHECK(!aiFeatureFromInt(17, feature));
+    NC_CHECK(aiFeatureFromInt(17, feature) && feature == AiFeatureType::AiColorGrading);
+    NC_CHECK(aiFeatureFromInt(18, feature) && feature == AiFeatureType::MotionCompensation);
+    NC_CHECK(!aiFeatureFromInt(19, feature));
     NC_CHECK(!aiFeatureFromInt(-1, feature));
     NC_CHECK(aiFeatureFromString("audio_denoise", feature) && feature == AiFeatureType::AudioDenoise);
     NC_CHECK(aiFeatureFromString("ocr", feature) && feature == AiFeatureType::Ocr);
@@ -103,6 +113,10 @@ NC_TEST(AiTask, FeatureParse) {
     NC_CHECK(aiFeatureFromString("object_detection", feature) && feature == AiFeatureType::ObjectDetection);
     NC_CHECK(aiFeatureFromString("video_super_resolution", feature) &&
              feature == AiFeatureType::VideoSuperResolution);
+    NC_CHECK(aiFeatureFromString("ai_color_grading", feature) &&
+             feature == AiFeatureType::AiColorGrading);
+    NC_CHECK(aiFeatureFromString("motion_compensation", feature) &&
+             feature == AiFeatureType::MotionCompensation);
 }
 
 NC_TEST(AiTask, CandidateModelMappingIsExplicitAndFailClosed) {
@@ -137,6 +151,10 @@ NC_TEST(AiTask, CandidateModelMappingIsExplicitAndFailClosed) {
     NC_CHECK_EQ(modelIds[0], std::string("rf_detr_nano_fp16"));
     NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::VideoSuperResolution, modelIds));
     NC_CHECK_EQ(modelIds[0], std::string("nanovsr_644k_fp16"));
+    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::AiColorGrading, modelIds));
+    NC_CHECK_EQ(modelIds[0], std::string("deeplpf_fp16"));
+    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::MotionCompensation, modelIds));
+    NC_CHECK_EQ(modelIds[0], std::string("neuflow_v2_fp16"));
 
     // No approved local candidate: clear any previous result and fail closed.
     const AiFeatureType unsupported[] = {
@@ -166,6 +184,8 @@ NC_TEST(AiTask, CandidateMappingsResolveToPendingCatalogEntries) {
         {AiFeatureType::PointTracking, ModelCapability::PointTracking},
         {AiFeatureType::ObjectDetection, ModelCapability::ObjectDetection},
         {AiFeatureType::VideoSuperResolution, ModelCapability::VideoSuperResolution},
+        {AiFeatureType::AiColorGrading, ModelCapability::ColorGrading},
+        {AiFeatureType::MotionCompensation, ModelCapability::OpticalFlow},
     };
 
     for (const Mapping& mapping : mappings) {
@@ -206,6 +226,8 @@ NC_TEST(AiTask, NetworkRequirementMatchesDocument) {
     NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::PointTracking));
     NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::ObjectDetection));
     NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::VideoSuperResolution));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::AiColorGrading));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::MotionCompensation));
 }
 
 NC_TEST(AiTask, UndoScopeMatchesDocument) {
@@ -335,7 +357,7 @@ NC_TEST(AiTask, CapiLoginGate) {
     NC_CHECK_EQ(nc_ai_feature_access(editor, 1, 1, &requiresNetwork, &requiresPro, &reason), 0);
     NC_CHECK_EQ(requiresPro, 1);
     NC_CHECK(!takeString(reason).empty());
-    const std::int32_t proLocalFeatures[] = {2, 3, 4, 8, 14};
+    const std::int32_t proLocalFeatures[] = {2, 3, 4, 8, 14, 17, 18};
     for (std::int32_t localFeature : proLocalFeatures) {
         requiresPro = -1;
         NC_CHECK_EQ(nc_ai_feature_access(editor, localFeature, 0, nullptr, &requiresPro, &reason), 0);
@@ -368,7 +390,7 @@ NC_TEST(AiTask, CapiLoginGate) {
 }
 
 NC_TEST(AiTask, CapiProFeatureTaskGate) {
-    const std::int32_t proFeatures[] = {1, 2, 3, 4, 8, 14};
+    const std::int32_t proFeatures[] = {1, 2, 3, 4, 8, 14, 17, 18};
     for (std::int32_t feature : proFeatures) {
         NcEditor* editor = nc_editor_create();
         NC_CHECK(editor != nullptr);
