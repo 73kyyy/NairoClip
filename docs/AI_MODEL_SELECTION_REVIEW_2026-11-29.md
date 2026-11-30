@@ -305,3 +305,42 @@ See `docs/AI_MODEL_SOURCE_ARTIFACT_LOCK_2026-11-30.md`, section "Seventeenth sou
 
 
 - Mainland Mandarin Common Voice 27.0 source record: `cmu5lcunh00qimh078sdd5so8`; CC0-1.0; 21.40 GB; 852,410 clips / 1,074.96 recorded hours / 240.11 validated hours. Raw dataset re-hosting and speaker re-identification are prohibited. No data downloaded and no training started. See the source-artifact lock for the full split/quality analysis.
+
+
+## 2026-11-30 consolidated selection gate — batch decision, not per-model release
+
+The user requirement is to finish selecting the complete model set first, then run one coordinated end-to-end validation matrix. Per-model smoke tests may be used privately to diagnose export/runtime problems, but they do not constitute acceptance and must not be reported as a finished model selection. No model is production-approved until the complete set, rights evidence, final artifact hashes and aggregate footprint are locked.
+
+### Current model-family decisions
+
+| Capability | Current disposition | Selection rule / next accepted path |
+|---|---|---|
+| Image super-resolution | No production checkpoint approved | Exclude Real-ESRGAN/HAT published weights while training-data rights are unresolved. Select one compact architecture only after cleared-data retraining and comparative quality/size evaluation. |
+| Video super-resolution | No production checkpoint approved | Exclude NanoVSR-644k until Vimeo-90K rights are cleared. Preserve temporal SR; retrain a compact temporal model on cleared video sources if rights cannot be proven. |
+| Audio speech denoise | Conditional architecture candidate only | DeepFilterNet3 code/weight declaration is permissive, but its released checkpoint's complete dataset ledger is missing. Keep deterministic DSP fallback; do not admit the checkpoint until rights and true-FP16 runtime gates clear. |
+| Video/image denoise | No production checkpoint approved | Exclude VRT (CC-BY-NC). SIDD is a potential clean image-denoise source subject to pinned files/third-party audit; select a compact NairoClip-owned checkpoint after clean retraining. Video denoise requires its own temporal data and quality gate. |
+| OCR | PP-OCRv6 Small is conditional | Official detector/recognizer Apache-2.0 declarations are evidenced, but training-data/derived-weight rights, dictionary sidecars and true-FP16/mobile parity are not. Keep blocked until all are cleared. |
+| Human video matting | Longpipe is conditional; no approved weights | Preserve true soft-alpha output and temporal stabilization. AISegment source image rights remain unresolved; if not cleared, train NairoClip-owned weights on an itemized, cleared matting corpus. Binary segmentation masks are not acceptable. |
+| Depth map | ZipDepth architecture reference only | Exclude its published weights because the teacher/data chain includes unresolved/restricted sources. Retrain a compact NairoClip depth model with cleared labels/teacher; do not substitute a binary mask or camera pose for depth. |
+| User-selected multi-point tracking | TAPIR is conditional | Semantically preferred for point trajectories and occlusion visibility, but Kubric training asset rights are not fully pinned. Require complete asset ledger or train a clean checkpoint; TAPNext++ 512 is excluded by size. |
+| 3D camera tracking | No neural checkpoint approved | Exclude VGGSfM non-commercial weights and MapAnything 4.91 GB checkpoint (over the entire budget). Evaluate a compact clean model against a classical COLMAP/SfM fallback; keep this distinct from 2D point tracking. |
+| Chinese/English ASR | X-ASR checkpoint blocked; clean-room Zipformer2 is the preferred build path | X-ASR's upstream in-house corpus rights are unresolved. Use pinned CC0 Common Voice Mandarin/English seed sources, add separately cleared conversational/noisy-domain recordings, and train NairoClip-owned compact Zipformer2. No forced-alignment model. |
+
+### Bilingual ASR source set correction
+
+- Common Voice Scripted Speech 27.0 English is publisher-listed CC0-1.0, 88.43 GB; Common Voice Spontaneous Speech 5.0 English is CC0-1.0, 519.05 MB. The surfaced catalogue does not provide English-specific validated-hour/speaker/split statistics; do not infer them from the all-language 27.0 totals.
+- Mainland Mandarin Scripted Speech 27.0 is CC0-1.0, 21.40 GB, but only 240.11 hours of the 1,074.96 recorded hours are validated. Use as a filtered seed, not as a claim of 1,075 hours of clean speech.
+- Corpus acquisition remains a separate authorized training task: pin release manifests, record per-file hashes and source/consent metadata, preserve speaker-disjoint train/dev/test partitions, comply with Common Voice no-rehosting/no-speaker-identification terms, and do not mix evaluation data into training. Add licensed conversational/noisy/mobile audio rather than overfitting to read speech.
+
+### One-shot release validation matrix
+
+After all selections and final artifacts are locked, run the complete matrix as a coordinated batch:
+1. Legal/provenance: SPDX license allowlist, exact weight license, complete dataset and third-party asset inventory, commercial training and derived-weight redistribution grants, notices and model card provenance.
+2. Artifact integrity: immutable source revisions, exact byte counts, SHA-256 for every model and sidecar, reproducible export/conversion recipe, ONNX checker, graph signatures and FP16 compute-graph audit.
+3. Platform identity: Android/iOS consume byte-identical model files; compare all SHA-256 values and runtime/operator support on both platforms.
+4. Task quality: fixed held-out datasets and agreed metrics for SR, denoise, OCR, soft-alpha matting, depth, multi-point tracking, 3D camera tracking and zh/en ASR; compare against current deterministic/reference baselines and reject regressions.
+5. Runtime: correctness, latency, peak RSS, cold-start, sustained thermal behavior, long-video/chunk-boundary stability, cancellation/resume and concurrent task handling on representative low/mid/high Android devices and supported iOS devices.
+6. Product integration: signed-manifest verification, download/resume/hash failure, model missing/unsupported handling, mandatory online entitlement check, Pro gating, export warning when a required model is unavailable, and no manual per-model download flow.
+7. Capacity: measure actual installed app + APK-resident models + every downloaded model on clean install and fully provisioned install; enforce the single 1.8 GiB ceiling. Do not substitute estimates or sum rounded hosting display sizes.
+
+**Current result:** selection is not complete and no batch model test has been run. The existing CI covers code/build/guard regressions only; it cannot establish model quality, data rights, final FP16 artifact identity or installed footprint. Keep all candidate entries fail-closed until this entire matrix can be executed against the locked artifact set.
