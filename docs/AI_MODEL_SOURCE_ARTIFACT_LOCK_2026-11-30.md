@@ -483,7 +483,7 @@ Potential lower-risk seed corpora identified from publisher/maintainer pages:
 - LibriSpeech: CC-BY-4.0 and approximately 960 hours in the Hugging Face Audio Course dataset summary. It can be considered for commercial training with attribution, but its audiobook/narrated domain does not represent spontaneous video-editing voice input.
 
 Important limitations:
-- The currently surfaced Common Voice Chinese (China) Spontaneous Speech 5.0 record is only 121.91 KB, so it is not a meaningful large-scale Mainland Mandarin training corpus on its own.
+- Correction after expanded Mozilla Data Collective search: Common Voice Scripted Speech 27.0 Chinese (China) exists and is a meaningful Mainland Mandarin candidate. Its official page lists CC0-1.0, 21.40 GB, 852,410 clips and 1,074.96 recorded hours, but only 240.11 hours are validated. It reports 190,406 validated clips, 59,382 invalidated and 602,622 unresolved; the published train/dev/test splits cover 51,172 clips (26.9% of validated clips), with only 29,814 in the train split. The dataset card says 92.3% of validated text sentences are sourced from wiki. Therefore use only after pinned download, clip-level validation, source/consent and no-rehosting restrictions review, speaker-disjoint re-splitting, and a real-world domain coverage assessment. The separate Chinese (China) Spontaneous Speech 5.0 record is only 121.91 KB; it is not representative of the much larger scripted 27.0 release.
 - WenetSpeech explicitly says it is available for non-commercial purposes and that copyright in the source audio remains with original YouTube/podcast owners; exclude it from commercial retraining unless separate rights are obtained.
 - MAGICDATA Mandarin Read Speech Corpus is explicitly non-commercial/academic-use only; MAGICDATA-RAMC is CC-BY-NC-ND 4.0; exclude both from commercial training.
 - A public dataset's CC0/CC-BY metadata is only an initial gate. Pin the exact release, download terms, source-level restrictions, consent/rights provenance, dataset card and content hashes. Do not re-host restricted raw corpora; model training/weight distribution still needs separate legal review for any dataset whose terms or underlying source rights are ambiguous.
@@ -499,3 +499,12 @@ Primary evidence:
 - WenetSpeech non-commercial limitation and source-owner copyright statement: https://wenet-e2e.github.io/WenetSpeech/
 - MAGICDATA 755h Mandarin corpus non-commercial/academic-only terms: https://www.openslr.org/68/
 - MAGICDATA-RAMC CC-BY-NC-ND 4.0: https://www.openslr.org/123/
+
+
+### Mainland Mandarin Common Voice 27.0 dataset re-check (2026-11-30)
+
+The official Mozilla Data Collective page for Common Voice Scripted Speech 27.0 Chinese (China), dataset ID `cmu5lcunh00qimh078sdd5so8`, declares CC0-1.0 and reports a 21.40 GB archive, 852,410 clips and 1,074.96 recorded hours. Only 240.11 hours are validated; 190,406 clips are validated, 59,382 invalidated and 602,622 unresolved. The current published train/dev/test splits comprise 29,814 / 10,679 / 10,679 clips, respectively, and cover 26.9% of validated clips. The sentence-source breakdown is 92.3% wiki. Raw dataset redistribution is prohibited and speaker re-identification is forbidden. This corrects the earlier incomplete search result that only surfaced the tiny 121.91 KB Chinese (China) Spontaneous Speech 5.0 package.
+
+This 27.0 corpus is a real Mainland Mandarin seed dataset for a NairoClip-owned model, but not a turnkey 1,075-hour clean training set. The 240.11 validated hours and small published training split are the relevant initial quality gate; remaining validated clips can only be considered after clip-level review and a newly constructed speaker-disjoint split. The high wiki-text proportion also means spontaneous dialogue, noisy phone audio, overlapping speech, and creator/editor vocabulary need separate rights-cleared coverage. No dataset has been downloaded and no training has started.
+
+Official dataset record: https://mozilladatacollective.com/datasets/cmu5lcunh00qimh078sdd5so8
