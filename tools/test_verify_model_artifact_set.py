@@ -135,6 +135,17 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         self.assertFalse(report["complete"])
         self.assertTrue(any("size mismatch" in item for item in report["blockers"]))
 
+    def test_budget_between_1_3_and_1_8_gib_is_accepted(self):
+        self.write_manifest(max_models_bytes=1_500_000_000)
+        report = verify(self.manifest, self.root)
+        self.assertTrue(report["complete"])
+        self.assertEqual(report["max_models_bytes"], 1_500_000_000)
+
+    def test_budget_above_1_8_gib_is_rejected(self):
+        self.write_manifest(max_models_bytes=1_932_735_284)
+        with self.assertRaisesRegex(ValueError, "1932735283"):
+            verify(self.manifest, self.root)
+
     def test_budget_overflow_fails(self):
         self.write_manifest(max_models_bytes=1)
         report = verify(self.manifest, self.root)
