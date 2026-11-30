@@ -1219,7 +1219,33 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         if (!changed.ok) {
             return@withEditorStateLock Result(false, error = changed.error ?: "跨轨移动失败")
         }
-        readEditorStateSnapshotLocked()
+
+        // The engine has committed one undoable cross-track command. Keep the
+        // bridge lock while reading it back; if the read fails, undo only this
+        // just-committed command before allowing another editor operation.
+        val refreshed = readEditorStateSnapshotLocked()
+        if (refreshed.ok) return@withEditorStateLock refreshed
+
+        val rolledBack = try {
+            JSONObject(bridge.editorUndo()).optBoolean("ok", false)
+        } catch (_: Exception) {
+            false
+        }
+        if (rolledBack) {
+            val restored = readEditorStateSnapshotLocked()
+            return@withEditorStateLock Result(
+                false,
+                error = if (restored.ok) {
+                    "跨轨移动已执行，但工程快照刷新失败；本次移动已自动撤销，请重新检查后再试"
+                } else {
+                    "跨轨移动后的快照刷新失败；已请求撤销，但工程状态仍无法确认，请先刷新工程状态，不要重复操作"
+                }
+            )
+        }
+        Result(
+            false,
+            error = "跨轨移动可能已提交，但快照刷新和自动撤销均未能确认；请先刷新工程状态，不要重复操作"
+        )
     }
 
     /** Trim the source/timeline in-point while preserving the clip's end. */
