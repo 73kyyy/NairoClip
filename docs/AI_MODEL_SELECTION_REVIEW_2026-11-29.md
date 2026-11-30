@@ -77,7 +77,7 @@ A row cannot move from Candidate to Locked until all of the following are attach
 - Android arm64 and iOS arm64 runtime smoke test using the identical file hash;
 - desktop compatibility evidence;
 - measured peak RAM, latency and thermal behavior on low/mid/high device tiers;
-- cumulative size-budget report for the complete installed app plus APK-resident and downloaded model payloads (<=1.8 GiB); retain the 1.3 GiB ceiling for the post-install download partition.
+- cumulative size-budget report for the complete installed app plus APK-resident and downloaded model payloads (<=1.8 GiB); do not impose a separate APK or download-partition ceiling.
 
 No model binary or production manifest is created by this review. The downloader remains fail-closed until those gates pass.
 
@@ -151,7 +151,7 @@ This addendum supersedes earlier free/Pro statements in this review where they c
 - The future Pro feature/model roadmap is maintained in `docs/AI_FUTURE_CAPABILITIES_PLAN_2026-11-30.md`. It selects BOPBTL + DDColor (reusing Real-ESRGAN) for old-photo restoration, NAFNet GoPro width32 for image deblur, DeepLPF for smart color grading, NeuFlow v2 for optical-flow motion compensation, GPU shaders (no model) for user-applied motion blur, and IMU/rolling-shutter geometry with NeuFlow fallback for jelly/rolling-shutter correction.
 - Background generation and intelligent expansion are deliberately grouped as one later Pro capability; no model is selected in this phase.
 - Model-backed new capabilities remain unavailable until exact revision, checkpoint and training-data rights, FP16 ONNX bytes/hash, numerical/visual parity and Android/iOS device tests pass. Model-free GPU motion blur and IMU-only basic rolling-shutter correction remain Free.
-- All new model artifacts must fit inside the 1.3 GiB post-install download partition where assigned; APK-resident model payloads have no separate 500 MiB cap. The combined installed app plus all models must not exceed 1.8 GiB. No estimated byte count may be written as an exact manifest size.
+- All model artifacts, whether APK-resident or downloaded after installation, share the single 1.8 GiB installed-app-plus-model ceiling; no separate APK or download-partition cap applies. The combined installed app plus all models must not exceed 1.8 GiB. No estimated byte count may be written as an exact manifest size.
 
 ## 2026-11-30 Core feature ID 17/18 integration and release gates
 
@@ -166,4 +166,4 @@ This addendum supersedes earlier free/Pro statements in this review where they c
 - GPU motion-blur effect is Free: it is a user-applied visual effect implemented with shader/time sampling and has no model artifact.
 - Basic rolling-shutter / jelly correction is Free when implemented using synchronized IMU data and sensor readout-time geometry only; no neural model is required.
 - NeuFlow v2 optical-flow motion compensation and optical-flow-assisted rolling-shutter correction are Pro because they require the NeuFlow model.
-- The combined model-size budget review is in `docs/AI_FUTURE_CAPABILITIES_PLAN_2026-11-30.md` section 9. The known estimated set is 1,076.24 MB (~1.05 GiB), leaving about 255 MB under the 1.3 GiB model budget before BOPBTL global/face checkpoints and unmeasured conversion overhead. This is not a final size guarantee.
+- The combined model-size budget review is in `docs/AI_FUTURE_CAPABILITIES_PLAN_2026-11-30.md` section 9. The known estimated set is 1,076.24 MB (~1.05 GiB), but this is only an estimate of model payloads and does not establish remaining space under the 1.8 GiB combined installed-app budget; BOPBTL and conversion overhead remain unmeasured. This is not a final size guarantee.
