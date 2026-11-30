@@ -1477,3 +1477,37 @@ The task DAG and approval gates are unchanged: S1-3 + S3-1 precede S5-0B; S1-8D 
 - 已将 Host 的 `STEP_PREVIOUS` 分派改为调用该纯契约，并仅在存在前一真实边界时执行 seek；双击回到起点仍保持独立的 `STEP_PREVIOUS_TO_START` 命令。
 - 修改仅涉及编辑器 Host 快捷操作分派，没有修改 `NativeTimelineView`、时间轴绘制/布局/手势，也没有接管其他窗口的时间轴任务。
 - 现有 `NativeQuickActionGestureContractTest.previousTapMovesToNearestEarlierClipBoundary` 覆盖边界计算；本次 Host 接线改动尚未运行测试或编译，仍需 Kotlin/JVM 与宿主集成验证。
+
+
+### 2026-11-30 follow-up: editor parameter domains and panel-state reliability audit
+
+This section records parameter domains that are explicitly enforced by the current Android adapter/native contracts. These are engineering constraints, not a decision to expose every endpoint as a slider. The eventual panel must choose control resolution/step from product interaction requirements while keeping numeric entry and slider domains identical.
+
+| Parameter group | Verified engine/adapter domain | Readback / implementation notes |
+|---|---|---|
+| Transform X/Y | -10..10 | Values are finite and checked before conversion to Float. |
+| Transform scale | 5%..1000% | Engine transform getter returns a ratio; adapter multiplies by 100 for the UI-facing percentage. Keyframe storage uses ratio 0.05..10.0. |
+| Transform rotation | -3600°..3600° | Finite values checked; do not narrow or widen without a matching core contract change. |
+| Anchor | Integer enum within NativeTransformRange.ANCHOR_MIN..ANCHOR_MAX; default is ANCHOR_CENTER | Exact enum mapping must be taken from NativeTransformRange and its tests before rendering choices. |
+| Playback speed | Rational numerator/denominator, positive; quotient 0.1x..100x | Keep rational precision for writes. Do not round-trip through a float-only slider value. |
+| Speed curve | 2..256 points on write; sourceSeconds >= 0 and strictly increasing; speed 0.1x..10x; easing 0..4 | The static playback-speed range and speed-curve point range are different contracts. Do not conflate them. |
+| Clip audio | Gain -60..+12 dB; fade-in/out nonnegative; their sum cannot exceed clip duration | A fade panel must derive its maximum from the selected clip duration and preserve the combined-duration constraint. |
+| Denoise | Integer 0..3 (0=off, 1..3=weak/medium/strong) | Preset/segmented control, not an arbitrary continuous slider. |
+| Opacity | 0.0..1.0 | UI percentage is a presentation conversion only; command remains normalized. |
+| Filter | Style 0..13; intensity 0..100; enabled is boolean | Style list and intensity range come from the adapter contract. |
+| LUT | Strength 0.0..1.0; validated .cube LUT edge length 2..64 | Preserve path validation and explicit empty-path/clear semantics. |
+| Color curves | Master/R/G/B; each curve has 2..32 points, endpoints fixed at (0,0)/(1,1), x/y each 0..1, x strictly increasing | This is a curve editor, not a generic scalar slider. Four channels are committed atomically. |
+| Mask | Shape enum 0..6; feather and corner radius 0..0.5; center, rotation, width and height must be finite | Core contract explicitly does not cap width/height at 1. No user-facing Feather slider/input/numeric field is permitted; feather must follow the approved preset interaction. |
+| Effects | Per-effect min/max/default/name/unit/hint are loaded from nc_effect_spec | Never hardcode a universal effect range or default. The UI must handle missing/invalid specs as unavailable/error. |
+| Transitions | Positive duration; only adjacent clips that touch exactly on the same track; type must exist in the engine type catalogue | Current add operation validates adjacency and type. Product duration limits and transition-specific keyframe support are not established by this audit. |
+
+#### Confirmed panel-state reliability gap
+
+- `readClipEditorPanelSnapshot()` reads transform/keyframes, audio, denoise, speed curve, filter, LUT, color grade, mask and opacity while holding the bridge state lock. However, it currently constructs `Result(ok=true)` even when one or more individual field reads fail; failed fields are converted to null with `takeIf { result.ok }`. A null therefore cannot distinguish “field not available/not configured” from “read failed”.
+- `NativeEditorHost` clears all selected-clip panel values before loading a new target. If the aggregate snapshot fails, the host leaves those cleared values in place but does not publish the snapshot error into a field-specific panel error state. If only one field read fails, the aggregate reports success and the failure is silently hidden.
+- This is unsafe for a production parameter UI: a read failure could be mistaken for a default or absent setting, and a subsequent user edit could overwrite an existing engine value. The next implementation pass must add explicit per-field read status/error data (or fail the aggregate snapshot with a structured list of field failures), retain the selected `ClipTarget` identity with the snapshot, and render loading/error/unavailable states distinctly. It must not synthesize default values for failed reads.
+- Host mutations are serialized and generally refresh authoritative editor state/history after success. The new panel must continue to treat adapter readback as authoritative; local slider movement is draft state only. A failed write must restore or re-read the committed value before presenting the control as saved.
+- Effect metadata is already engine-driven, but the base host preloads effect types 0..13 and lazily fetches unknown selected types. A missing spec must remain unavailable rather than receiving the current fallback value of 0.0 as if it were a valid engine default.
+- Mask feather is stored as a normalized core value, but this does not authorize a free numeric editor. Preserve the separate preset-only UX constraint.
+
+This is a static source audit of `NativeEditorCommandAdapter.kt`, `NativeEditorHost.kt`, `NativeEditorHostController.kt`, `NativeKeyframeValueRules.kt` and `NativeEditorContracts.kt`. No Gradle build, Kotlin/JVM tests, Compose run, screenshot comparison or device test was executed. The native editor screen remains intentionally empty during the UI reset; this audit does not mark the editor UI or parameter panels complete.
