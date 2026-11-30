@@ -498,12 +498,20 @@ class NativeTimelineView(context: Context) : View(context) {
                 width.toFloat(), seconds, pixelsPerSecond.toDouble(), scrollOffset.toDouble()
             ).toFloat()
             if (x < 12f * density || x > width.toFloat() - 12f * density) continue
-            canvas.drawText(
-                NativeTimelineRulerSpec.formatLabel(seconds, majorStep),
-                x,
-                18f * density,
-                rulerTextPaint
-            )
+            val label = NativeTimelineRulerSpec.formatLabel(seconds, majorStep)
+            val labelWidth = rulerTextPaint.measureText(label)
+            val readoutWidth = readoutPaint.measureText(formatTime(playheadUs / 1_000_000L)) +
+                8f * density
+            if (!NativeTimelineRulerSpec.overlapsPlayheadReadout(
+                    labelCenterX = x,
+                    labelWidth = labelWidth,
+                    readoutCenterX = playheadXPosition(),
+                    readoutWidth = readoutWidth,
+                    gapPx = 2f * density
+                )
+            ) {
+                canvas.drawText(label, x, 18f * density, rulerTextPaint)
+            }
         }
         drawStartBadge(canvas)
     }
