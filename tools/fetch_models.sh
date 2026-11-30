@@ -4,7 +4,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="${NC_MODELS_DIR:-$ROOT/models}"
+DELIVERY="${NC_MODEL_DELIVERY:-download}"
+if [[ "$DELIVERY" == "apk" ]]; then DEFAULT_OUT="$ROOT/android/app/src/main/assets/models"; else DEFAULT_OUT="$ROOT/models"; fi
+OUT="${NC_MODELS_DIR:-$DEFAULT_OUT}"
 MANIFEST="${NC_MODEL_MANIFEST:-$ROOT/config/ai-models/manifest.json}"
 SIGNATURE="${NC_MODEL_SIGNATURE:-$ROOT/config/ai-models/manifest.json.sig}"
 PUBLIC_KEY="${NC_MODEL_PUBLIC_KEY:-$ROOT/keys/model-manifest-public.pem}"
@@ -34,7 +36,7 @@ max_models_bytes="$(jq -r '.max_models_bytes // 0' "$MANIFEST")"
 max_allowed_models_bytes=$((13 * 1024 * 1024 * 1024 / 10))
 [[ "$max_models_bytes" =~ ^[0-9]+$ ]] && (( max_models_bytes > 0 && max_models_bytes <= max_allowed_models_bytes )) \
   || die "清单 max_models_bytes 必须大于 0 且不超过 1.3 GiB（APK 预留 500 MiB）"
-manifest_total_bytes="$(jq -r '[.artifacts[] | select(.delivery == "download") | .size_bytes] | add // 0' "$MANIFEST")"
+manifest_total_bytes="$(jq -r --arg delivery "$DELIVERY" '[.artifacts[] | select(.delivery == $delivery) | .size_bytes] | add // 0' "$MANIFEST")"
 [[ "$manifest_total_bytes" =~ ^[0-9]+$ ]] && (( manifest_total_bytes > 0 && manifest_total_bytes <= max_models_bytes )) \
   || die "签名清单中的全部模型文件总量超过 max_models_bytes"
 
@@ -73,9 +75,7 @@ while IFS= read -r item; do
   [[ "$mobile_platforms_ok" == "true" ]] || die "同一模型必须同时声明 Android arm64 和 iOS arm64：$model_id"
   [[ "$delivery" == "apk" || "$delivery" == "download" ]] || die "模型 delivery 字段无效：$model_id/$rel"
 
-  # APK-delivered artifacts are staged and packaged by the Android build; this
-  # downloader handles only post-install download payloads.
-  [[ "$delivery" == "download" ]] || continue
+  [[ "$delivery" == "$DELIVERY" ]] || continue
 
   dest="$OUT/$model_id/$rel"
   parent="$OUT/$model_id"
@@ -144,9 +144,10 @@ done < <(jq -c '.artifacts[]' "$MANIFEST")
 # A model_id-scoped run intentionally verifies only the selected entries above.
 if [[ -z "$ONLY" ]]; then
   command -v python3 >/dev/null 2>&1 || die "完整模型集验收需要 python3"
-  python3 "$ROOT/tools/verify_model_artifact_set.py" --manifest "$MANIFEST" --root "$OUT" --delivery download \
+  python3 "$ROOT/tools/verify_model_artifact_set.py" --manifest "$MANIFEST" --root "$OUT" --delivery "$DELIVERY" \
     || die "磁盘模型文件与签名清单不一致"
-  python3 "$ROOT/tools/audit_model_artifacts.py" --root "$OUT" --max-bytes "$max_models_bytes" \
+  if [[ "$DELIVERY" == "download" ]]; then audit_limit="$max_models_bytes"; else audit_limit=524288000; fi
+  python3 "$ROOT/tools/audit_model_artifacts.py" --root "$OUT" --max-bytes "$audit_limit" \
     || die "实际模型文件体积审计失败"
 fi
 printf 'Verified model artifacts: %s; downloaded/verified bytes: %s\n' "$count" "$total"
