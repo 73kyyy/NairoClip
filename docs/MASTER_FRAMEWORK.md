@@ -356,3 +356,10 @@ grep -rn -iE 'bgfx|vulkan|opengl|metal' core/src/*.cpp | wc -l
 - 新增模块 → 更新 §2.3 或 §2.4；
 - 修复缺口 → 从 §3 移除并在 §5 记录完成情况；
 - 本文不重复 `COMPLIANCE.md` 的合规结论，只引用。
+
+## 2026-11-30 后续 AI 能力规划增量
+
+后续新增 AI 功能和模型选择的单一规划文档为 `docs/AI_FUTURE_CAPABILITIES_PLAN_2026-11-30.md`。本次锁定：老照片修复（BOPBTL + DDColor，复用 Real-ESRGAN）、图片去模糊（NAFNet GoPro width32）、AI 智能调色（DeepLPF）、主动运动模糊特效（GPU shader，无模型）、运动补偿（NeuFlow v2）、果冻/滚动快门校正（IMU 几何校正 + NeuFlow 视觉后备）。上述新增能力全部为 Pro；背景生成与智能扩图后期合并成一个 Pro 功能组，本轮不选模型。
+
+本轮权益调整：TAPNext++ 512 点跟踪从 Free 调整为 Pro；免费模型目录收敛为 Whisper、GTCRN、PP-OCRv6、EdgeTAM、RF-DETR Nano、NanoVSR-644k 六项。模型制品尚未完成 FP16 ONNX/哈希/设备验收前不得开放推理。所有模型仍受 1.3 GiB 下载预算、500 MiB APK 和 1.8 GB 总占用硬限制。
+
