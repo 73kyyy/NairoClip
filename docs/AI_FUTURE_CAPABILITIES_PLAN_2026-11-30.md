@@ -36,6 +36,9 @@
 7. DeepLPF 存在不同上游仓库：原始 `parisots/DeepLPF` 文件声明 BSD-0-Clause；作者维护的 `sjmoran/deeplpf-image-enhancement` 仓库声明 MIT，并提供 Adobe-DPE checkpoint。MIT-Adobe FiveK 官方 `LicenseAdobeMIT.txt` 明确限定研究用途，禁止以商业优势或金钱报酬为目的使用（https://data.csail.mit.edu/graphics/fivek/legal/LicenseAdobeMIT.txt；Adobe 对应许可 https://data.csail.mit.edu/graphics/fivek/legal/LicenseAdobe.txt）。必须锁定唯一代码/权重来源并分别审查权重再分发和训练数据衍生权利；不能将两个仓库的许可混为一谈。未取得明确商用权利前不得使用公开 checkpoint，优先以商业授权数据重训同一架构。
 8. NeuFlow v2 官方代码架构仓库声明 Apache-2.0，但官方 `neuflow_mixed.pth` 不能用于 NairoClip 商业发布：上游训练/评测列表涉及 FlyingChairs、FlyingThings3D、KITTI、Sintel 等数据，其中 FlyingChairs / SceneFlow 明确禁止商业使用、KITTI 为 CC BY-NC-SA 3.0、Sintel 限非商业科学研究。**不下载、不镜像、不转换该官方 checkpoint。**保留 NeuFlow v2 架构作为候选，改为从零训练 NairoClip 自有权重：优先使用 TartanAir V2（含光流模态，CC BY 4.0，https://tartanair.org/）和 Spring（含光流真值，CC BY 4.0，https://darus.uni-stuttgart.de/dataset.xhtml?persistentId=doi%3A10.18419%2FDARUS-3376）。训练前还需固定数据版本、逐项核验数据包内资产/第三方依赖、保存 attribution、拆分独立验证集并确认数据可用于商业训练及衍生权重分发；未训练、未验收前继续保持 Pending。
 
+
+**NeuFlow 自训数据接入技术核验（固定上游 commit `204b5e3744461d90303b9ff82caa7a1bb56a2ca2`）**：上游 `data_utils/datasets.py`（blob `16217f70242ac6eb76f74b75fe516051f88a6ad6`）现有 loader 包含 FlyingChairs、FlyingThings3D、Sintel、KITTI、HD1K、VIPER、NeuSim，但没有 TartanAir V2 / Spring；`build_train_dataset()` 也把训练 stage 硬编码到旧数据集。自训不能直接复用原 mixed checkpoint 或原 stage，需要新增独立的 TartanAir/Spring loader 与训练 stage。实施要求：统一 RGB/flow 坐标约定和有效像素/遮挡 mask；处理 TartanAir 与 Spring 的分辨率、帧对、相机运动/flow 格式；按场景序列拆分训练/验证，避免相邻帧泄漏；记录数据版本、文件清单、SHA-256 与 CC BY 4.0 attribution；从随机初始化训练，导出 FP16 ONNX，再做 PyTorch/ONNX 数值对齐和 Android/iOS 设备验收。以上 loader、训练和权重均尚未实现。
+
 ## 3. 模型/算法复用与避免重复
 
 - 图片超分与老照片修复共用现有 Real-ESRGAN x4plus；不再建一个重复的 AI 人像增强模型。人脸增强作为图片超分/老照片修复的处理选项。
