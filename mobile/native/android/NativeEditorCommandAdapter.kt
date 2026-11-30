@@ -2006,7 +2006,9 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         val keyColorRgb: Int,
         val innerThreshold: Double,
         val outerThreshold: Double,
-        val spillSuppression: Double
+        val spillSuppression: Double,
+        /** False means the C ABI reported no active key and returned display-only defaults. */
+        val parametersPersisted: Boolean
     )
 
     fun readClipChromaKey(target: ClipTarget): Result<ClipChromaKeyState> =
@@ -2025,7 +2027,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                 require(outer.isFinite() && outer in 0.0..1.0)
                 require(spill.isFinite() && spill in 0.0..1.0)
                 require(enabled == 0 || outer > inner)
-                ClipChromaKeyState(enabled == 1, rgb, inner, outer, spill)
+                ClipChromaKeyState(enabled == 1, rgb, inner, outer, spill, enabled == 1)
             }
         }
 
