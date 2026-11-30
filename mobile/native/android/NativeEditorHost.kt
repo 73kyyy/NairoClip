@@ -207,6 +207,8 @@ fun NativeEditorHost(
     var clipLut by remember { mutableStateOf<NativeEditorCommandAdapter.ClipLutState?>(null) }
     var clipColorGrade by remember { mutableStateOf<NativeEditorCommandAdapter.ClipColorGradeState?>(null) }
     var clipMask by remember { mutableStateOf<NativeEditorCommandAdapter.ClipMaskState?>(null) }
+    var clipPanelLoading by remember { mutableStateOf(false) }
+    var clipPanelReadErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var clipEffectSpecs by remember { mutableStateOf<Map<Int, NativeEditorCommandAdapter.EffectSpec>>(emptyMap()) }
     var clipTransitions by remember { mutableStateOf<List<NativeEditorCommandAdapter.TransitionState>>(emptyList()) }
     var transitionTypes by remember { mutableStateOf<List<Pair<Int, String>>>(emptyList()) }
@@ -309,6 +311,8 @@ fun NativeEditorHost(
     LaunchedEffect(state.selectedClip, state.timeline, state.history, keyframeRevision, clipEffectSpecs) {
         val target = state.selectedClip
         if (target == null) {
+            clipPanelLoading = false
+            clipPanelReadErrors = emptyMap()
             transform = NativeTransform()
             anchor = NativeTransformRange.ANCHOR_CENTER
             keyframes = emptyMap()
@@ -322,6 +326,8 @@ fun NativeEditorHost(
             clipMask = null
             clipTransitions = emptyList()
         } else {
+            clipPanelLoading = true
+            clipPanelReadErrors = emptyMap()
             transform = NativeTransform()
             anchor = NativeTransformRange.ANCHOR_CENTER
             keyframes = emptyMap()
@@ -358,6 +364,7 @@ fun NativeEditorHost(
             }
             val snapshot = clipSnapshot.value
             if (clipSnapshot.ok && snapshot != null) {
+                clipPanelReadErrors = snapshot.readErrors
                 snapshot.transform?.let {
                     transform = it.transform
                     anchor = it.anchor
@@ -374,7 +381,12 @@ fun NativeEditorHost(
                 clipLut = snapshot.lut
                 clipColorGrade = snapshot.colorGrade
                 clipMask = snapshot.mask
+            } else {
+                clipPanelReadErrors = mapOf(
+                    "panel" to (clipSnapshot.error ?: "读取所选片段参数失败")
+                )
             }
+            clipPanelLoading = false
         }
     }
 
@@ -463,6 +475,8 @@ fun NativeEditorHost(
         clipLut = clipLut,
         clipColorGrade = clipColorGrade,
         clipMask = clipMask,
+        clipPanelLoading = clipPanelLoading,
+        clipPanelReadErrors = clipPanelReadErrors,
         clipEffectSpecs = clipEffectSpecs,
         clipTransitions = clipTransitions,
         transitionTypes = transitionTypes,
