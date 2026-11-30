@@ -142,8 +142,8 @@ std::vector<ModelInfo> makeCatalog() {
                ModelCapability::Depth, true);
     addPending("edgetam_fp16", "EdgeTAM", "SAM 2 轻量化端侧视频对象分割；encoder + memory encoder + video decoder；输出对象 mask，不是人像 alpha matting",
                ModelCapability::ObjectSegmentation, false);
-    addPending("tapnextpp_512_fp16", "TAPNext++ 512", "Google TAPNext++ 512x512 点轨迹预测；跟踪可选点并估计遮挡/可见性；不是目标检测",
-               ModelCapability::PointTracking, false);
+    addPending("tapnextpp_512_fp16", "TAPNext++ 512", "Google TAPNext++ 512x512 点轨迹预测；Pro 专属；跟踪可选点并估计遮挡/可见性；不是目标检测",
+               ModelCapability::PointTracking, true);
     addPending("rf_detr_nano_fp16", "RF-DETR Nano", "Roboflow 实时 DETR 通用目标检测；384x384 输入、约 30.5M 参数；输出类别/边界框/置信度",
                ModelCapability::ObjectDetection, false);
 
