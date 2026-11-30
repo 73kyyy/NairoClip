@@ -135,11 +135,11 @@ IDs 0–10 retain their existing numeric values for C ABI and serialized-project
 
 ### Local feature authentication boundary
 
-The feature-specific cloud-inference predicate returns `false` for local-model features: IDs 2–4, 8, and 10–16. This only means those inference paths do not require a cloud AI inference backend. **It does not permit offline app use**: NairoClip has a separate mandatory application-wide online heartbeat that checks account and membership status before any screen, model, or feature can be used. If the network is unavailable or the heartbeat expires, the entire app remains locked, including APK-bundled models and already-installed downloads. Features without an approved local binding (IDs 1, 5–7, and 9) retain their feature-specific remote-service requirement in addition to the global app gate.
+The feature-specific cloud-inference predicate returns `false` for local-model features: IDs 2–4, 8, and 10–18. This only means those inference paths do not require a cloud AI inference backend. **It does not permit offline app use**: NairoClip has a separate mandatory application-wide online heartbeat that checks account and membership status before any screen, model, or feature can be used. If the network is unavailable or the heartbeat expires, the entire app remains locked, including APK-bundled models and already-installed downloads. Features without an approved local binding (IDs 1, 5–7, and 9) retain their feature-specific remote-service requirement in addition to the global app gate.
 
-Pro entitlement is a separate policy. AI feature IDs 1, 2, 3, 4, and 8 require a valid server-confirmed Pro entitlement. The model catalog mirrors this for the local model artifacts: `practical_rife_426_fp16`, `real_esrgan_x4plus_fp16`, `hat_s_x4_fp16`, `mini_bs_roformer_v2_5_fp16`, and `depth_anything_3_small_fp16` are marked `requiresPro=true`. Free-tier model entries include Whisper ASR, GTCRN, PP-OCRv6, EdgeTAM, TAPNext++, and RF-DETR Nano. All model operations that can expose, download, report progress for, resume, complete, or install a production artifact must re-check app authorization and model entitlement. This does not mean any candidate is ready: artifact verification, provider availability, and successful inference-session creation remain independent mandatory gates.
+Pro entitlement is a separate policy. AI feature IDs 1, 2, 3, 4, 8, 14, 17, and 18 require a valid server-confirmed Pro entitlement. The model catalog mirrors this for local artifacts: `practical_rife_426_fp16`, `real_esrgan_x4plus_fp16`, `hat_s_x4_fp16`, `mini_bs_roformer_v2_5_fp16`, `depth_anything_3_small_fp16`, `tapnextpp_512_fp16`, `deeplpf_fp16`, and `neuflow_v2_fp16` are marked `requiresPro=true`. Free-tier model entries include Whisper ASR, GTCRN, PP-OCRv6, EdgeTAM, RF-DETR Nano, and NanoVSR-644k.
 
-The accepted integer range is now 0–16. Appending these IDs does not imply that every UI entry point, inference adapter, model artifact, or production entitlement integration is complete. IDs 11–15 are now represented in the common task enum; ID 16 remains deliberately mapped to a placeholder catalog entry and must remain unavailable until a real temporal video-SR model is selected and validated.
+The accepted integer range is now 0–18. Existing IDs 0–16 retain their numeric values; IDs 17 (`ai_color_grading`) and 18 (`motion_compensation`) are additive Core enum values with candidate-model and Pro-gate wiring. This does not imply that every UI entry point, inference adapter, model artifact, or production entitlement integration is complete.
 
 ## 2026-11-30 Pro policy and future capability addendum
 
@@ -147,11 +147,17 @@ This addendum supersedes earlier free/Pro statements in this review where they c
 
 - TAPNext++ 512 point tracking (feature ID 14; `tapnextpp_512_fp16`) is now **Pro**, not Free. Core `aiFeatureRequiresPro`, the model catalog `requiresPro`, C API access checks and regression tests are aligned.
 - The Free model set is now six model entries: Whisper Small multilingual ASR, GTCRN, PP-OCRv6 Small, EdgeTAM, RF-DETR Nano and NanoVSR-644k.
-- Existing Pro model entries include RIFE 4.26, Real-ESRGAN x4plus, HAT-S x4, Mini-BS-RoFormer V2.5, Depth Anything 3 Small and TAPNext++ 512. Smart matting remains Pro but unavailable until a commercially redistributable alpha-matting model is approved.
+- Existing Pro model entries include RIFE 4.26, Real-ESRGAN x4plus, HAT-S x4, Mini-BS-RoFormer V2.5, Depth Anything 3 Small and TAPNext++ 512. Core now also registers DeepLPF (`deeplpf_fp16`, Feature ID 17) and NeuFlow v2 (`neuflow_v2_fp16`, Feature ID 18) as Pro candidates. Both new catalog entries remain `pending-artifact-validation`; smart matting remains unavailable until a commercially redistributable alpha-matting model is approved.
 - The future Pro feature/model roadmap is maintained in `docs/AI_FUTURE_CAPABILITIES_PLAN_2026-11-30.md`. It selects BOPBTL + DDColor (reusing Real-ESRGAN) for old-photo restoration, NAFNet GoPro width32 for image deblur, DeepLPF for smart color grading, NeuFlow v2 for optical-flow motion compensation, GPU shaders (no model) for user-applied motion blur, and IMU/rolling-shutter geometry with NeuFlow fallback for jelly/rolling-shutter correction.
 - Background generation and intelligent expansion are deliberately grouped as one later Pro capability; no model is selected in this phase.
-- None of the newly planned capabilities is Free. The model choices remain unavailable until exact revision, weight license, FP16 ONNX bytes/hash, numerical/visual parity and Android/iOS device tests pass.
+- Model-backed new capabilities remain unavailable until exact revision, checkpoint and training-data rights, FP16 ONNX bytes/hash, numerical/visual parity and Android/iOS device tests pass. Model-free GPU motion blur and IMU-only basic rolling-shutter correction remain Free.
 - All new model artifacts must fit inside the existing 1.3 GiB post-install model budget; APK <=500 MiB and combined app+models <=1.8 GB. No estimated byte count may be written as an exact manifest size.
+
+## 2026-11-30 Core feature ID 17/18 integration and release gates
+
+- Feature ID 17 maps to DeepLPF (`deeplpf_fp16`), Pro; ID 18 maps to NeuFlow v2 (`neuflow_v2_fp16`), Pro. Both are local inference capabilities but remain subject to the mandatory application-wide online heartbeat and server-confirmed Pro entitlement.
+- Core enum/string/integer parsing, candidate model mapping, model capability catalog, C ABI Pro gate, and regression tests now cover both IDs. ID 19 remains invalid.
+- Both catalog entries remain `pending-artifact-validation`, `sizeBytes=0`, and unavailable for download/install/inference. DeepLPF checkpoint/data rights and NeuFlow checkpoint/training-data rights are not cleared. No production weights, ONNX, hashes, or final byte sizes are claimed.
 
 ## 2026-11-30 correction: point tracking entitlement and model-free features
 

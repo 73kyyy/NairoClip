@@ -26,6 +26,8 @@
 | `video_object_segmentation` | 视频目标分割/对象遮罩 | EdgeTAM FP16 | 下载区 | Android/iOS CPU 基线与硬件 EP 回退测试 |
 | `point_tracking` | 可选择点的物体/人物跟踪 | TAPNext++ 512 FP16 | 下载区 | FP16 转换、遮挡/长序列跟踪测试 |
 | `object_detection` | 人体/目标检测 | RF-DETR Nano FP16 | 下载区 | Nano 权重的精确版本、体积与端侧性能尚待验收 |
+| `ai_color_grading`（Feature ID 17） | AI 智能调色，输出可编辑局部参数/LUT | DeepLPF FP16 | 下载区 | Pro；代码来源许可不一致、Adobe FiveK checkpoint/数据权利未核清；FP16 ONNX 和端侧验收未完成，保持 Pending |
+| `motion_compensation`（Feature ID 18） | AI 运动补偿、光流增强型果冻/滚动快门校正 | NeuFlow v2 FP16 | 下载区 | Pro；checkpoint 与训练数据商业权利未核清；FP16 ONNX 和端侧验收未完成，保持 Pending |
 | `human_matting` | 视频人像 alpha 抠图 | PP-MattingV2 仅作待审候选；RVM 因 GPL-3.0 源码许可证排除 | 暂不打包 | PP-MattingV2 权重再分发许可未获上游明确答复前禁止自动下载/商用；不得用 EdgeTAM 对象遮罩冒充 alpha matting |
 | `camera_tracking_3d` | 3D 摄像机跟踪 | COLMAP 几何重建（可选复用 Depth Anything 3 Small 深度输出） | 桌面工具链优先 | COLMAP 是传统 SfM/MVS 软件，不新增神经模型权重；依赖许可证需逐项审查 |
 
@@ -54,7 +56,7 @@
 - 原生 UI、WebView fallback、Android JNI、iOS Swift Facade、C ABI 和模型/任务执行入口必须共享同一授权会话，不能只在 UI 层拦截。
 - 网络/授权失效时任务安全取消或收尾；恢复连接并重新授权后才允许新任务。
 
-当前实现状态（2026-11-30）：Core 已增加 fail-closed `nc_app_access_status` / `nc_app_access_set_network_state`，新 Editor 默认拒绝；断网会撤销心跳授权，重新联网必须再次通过服务端心跳；会员/心跳锁定只能由新的有效服务端响应解除。`nc_ai_task_begin` / `nc_ai_task_begin_ex`、模型访问/下载开始/进度/续传/完成/安装、命令入口和导出入口已增加 Core 门禁；在真实模型解析器、已验收制品、执行提供程序和 Session 未就绪前，两个 AI task begin API 在通过在线/Pro 检查后仍固定返回 `NC_ERROR_UNSUPPORTED`，不允许 WebView 绕过 Facade 创建假任务。AI Pro 功能 ID 1/2/3/4/8 与模型目录已对齐：RIFE 补帧、Real-ESRGAN/HAT-S 超分、Mini-BS-RoFormer 人声分离、Depth Anything 深度模型均标记 `requiresPro=true`；Whisper Small ASR、GTCRN、PP-OCRv6 Small、EdgeTAM、TAPNext++ 512、RF-DETR Nano 与 NanoVSR-644k 按免费功能策略登记。C API 的模型访问、下载、续传、完成和安装入口会再次检查当前有效 Pro 权益。Android 已增加 typed JNI（不向 WebView 暴露会员回填入口）、网络状态监听、全屏锁定遮罩，并在 WebView 引擎桥拦截命令、模型、预览、工程列表等操作；iOS Swift Facade 已增加 native-only 门禁方法，但尚无 iOS App Shell 接入。
+当前实现状态（2026-11-30）：Core 已增加 fail-closed `nc_app_access_status` / `nc_app_access_set_network_state`，新 Editor 默认拒绝；断网会撤销心跳授权，重新联网必须再次通过服务端心跳；会员/心跳锁定只能由新的有效服务端响应解除。`nc_ai_task_begin` / `nc_ai_task_begin_ex`、模型访问/下载开始/进度/续传/完成/安装、命令入口和导出入口已增加 Core 门禁；在真实模型解析器、已验收制品、执行提供程序和 Session 未就绪前，两个 AI task begin API 在通过在线/Pro 检查后仍固定返回 `NC_ERROR_UNSUPPORTED`，不允许 WebView 绕过 Facade 创建假任务。AI Pro 功能 ID 1/2/3/4/8/14/17/18 与模型目录已对齐：RIFE 补帧、Real-ESRGAN/HAT-S 超分、Mini-BS-RoFormer 人声分离、Depth Anything 深度模型、TAPNext++ 点跟踪、DeepLPF 智能调色和 NeuFlow v2 运动补偿均标记 `requiresPro=true`；Whisper Small ASR、GTCRN、PP-OCRv6 Small、EdgeTAM、RF-DETR Nano 与 NanoVSR-644k 按免费功能策略登记。C API 的模型访问、下载、续传、完成和安装入口会再次检查当前有效 Pro 权益。Android 已增加 typed JNI（不向 WebView 暴露会员回填入口）、网络状态监听、全屏锁定遮罩，并在 WebView 引擎桥拦截命令、模型、预览、工程列表等操作；iOS Swift Facade 已增加 native-only 门禁方法，但尚无 iOS App Shell 接入。
 
 **尚未完成、不可宣称已验收**：Android 客户端侧已实现原生 `MembershipVerifier`（HTTPS 心跳请求、RS256 JWS 验签、issuer/audience/nonce/iat/exp 校验、在线状态复核和 Core 心跳回填）、`AuthSessionStore`（Android Keystore AES-GCM 加密保存 session token），以及 WeChat `/auth/wechat`、QQ `/auth/qq` 会话交换客户端调用。Gradle 已提供 `AUTH_BACKEND` 与 `MEMBERSHIP_JWS_PUBLIC_KEY` 配置入口；未配置正式公钥时 fail-closed。**仓库仍没有可确认的后端 `/auth/wechat`、`/auth/qq`、`/v1/app/access/heartbeat` 服务端实现，也没有正式生产 RSA 公钥**，因此 Android 当前不能完成真实线上会员验证，网络在线但收不到有效签名授权时仍保持锁定。`auth.js` 的本地 UID 只能用于本地体验，不得当作服务端账号/会员凭证。iOS 尚未实现等价的 Keychain session store、OAuth 会话交换与 JWS 心跳验证器，且尚无 iOS App Shell 接入。
 
