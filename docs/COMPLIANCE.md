@@ -147,7 +147,7 @@ FAQ 原文：
 - `commercial_use_approved=true`：该精确权重制品已明确获准商业使用；
 - `weight_redistribution_approved=true`：该精确权重制品已明确获准随 NairoClip 分发；
 - `training_data_rights.status=approved`、`commercial_training_approved=true`、`derived_weights_distribution_approved=true`、`third_party_assets_reviewed=true`；
-- 每个训练数据集均记录固定版本、来源 URL、许可证标识、HTTPS 许可证证据、必须保留的 attribution/copyright 文本，并明确允许商业训练及衍生权重分发；
+- 每个训练数据集均记录固定版本、文件清单 SHA-256、来源 URL、许可证标识、HTTPS 许可证证据、必须保留的 attribution/copyright 文本，并明确允许商业训练及衍生权重分发；
 - 第三方素材/资产权利链必须单独核查；不得把数据集整体许可证自动套用到其内嵌第三方资产；
 - 独立的训练数据权利证据 URL。代码仓库的 MIT/Apache/BSD 许可证不得替代权重或训练数据权利证明。
 
