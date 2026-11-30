@@ -319,17 +319,19 @@ class NativeEngineBridge(
      * 不改变工程状态。返回 data:URL；失败返回空串。
      */
     @JavascriptInterface
-        fun presetFrame(kind: String, style: Int, timeUs: Long, width: Int): String {
+    fun presetFrame(kind: String, style: Int, timeUs: Long, width: Int): String =
         synchronized(stateLock) {
-        if (!appAccessAllowedLocked()) return@synchronized ""
-        val raw: ByteArray = try {
-            nativePresetFrame(ensure(), kind, style, timeUs, width.coerceIn(16, 1024))
-        } catch (e: Throwable) {
-            ByteArray(0)
+            if (!appAccessAllowedLocked()) {
+                ""
+            } else {
+                val raw = try {
+                    nativePresetFrame(ensure(), kind, style, timeUs, width.coerceIn(16, 1024))
+                } catch (_: Throwable) {
+                    ByteArray(0)
+                }
+                rgbaToDataUrl(raw)
+            }
         }
-        return rgbaToDataUrl(raw)
-    
-        }}
 
     /**
      * 草稿列表。C ABI 没有工程目录接口，草稿扫描是平台层职责：
@@ -588,6 +590,10 @@ class NativeEngineBridge(
     private external fun nativeThumb(handle: Long, assetId: Long, index: Int, width: Int): ByteArray
     private external fun nativeWaveform(handle: Long, assetId: Long): String
     private external fun nativeModels(handle: Long): String
+    private external fun nativeAppAccessSetNetworkState(handle: Long, connected: Boolean): Int
+    private external fun nativeAppAccessStatus(handle: Long, nowUnix: Long, maxHeartbeatAgeSeconds: Long): String
+    private external fun nativeHeartbeatHandle(handle: Long, responseJson: String): String
+    private external fun nativeHeartbeatNetworkError(handle: Long): Int
     /** 注册/注销文本栅格化器（§4.6）。传 null 注销。 */
     private external fun nativeRegisterTextRasterizer(rasterizer: Any?)
 
