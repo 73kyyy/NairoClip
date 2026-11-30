@@ -74,7 +74,7 @@ assert_blocked_before_download() {
     NC_MODEL_SIGNATURE="$TMP/manifest.json.sig" \
     NC_MODEL_PUBLIC_KEY="$TMP/public.pem" \
     NC_MODELS_DIR="$TMP/models" \
-    "$ROOT/tools/fetch_models.sh" > "$TMP/run.log" 2>&1; then
+    bash "$ROOT/tools/fetch_models.sh" > "$TMP/run.log" 2>&1; then
     echo "Expected the downloader to reject unapproved commercial rights." >&2
     exit 1
   fi
