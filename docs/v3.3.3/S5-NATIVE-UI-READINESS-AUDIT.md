@@ -1383,3 +1383,11 @@ The task DAG and approval gates are unchanged: S1-3 + S3-1 precede S5-0B; S1-8D 
 ### 本轮未执行的验证
 
 本节是 GitHub 分支源码静态核对。未执行 Android Gradle 编译、Kotlin/JVM 测试、Compose 运行、截图比对或真机验证；不得据此标记 UI 重建、功能闭环或 S5 验收通过。正式 Activity 入口、WebView fallback、PR #32 Draft 状态及 S5 前置审批保持不变。
+
+
+### 2026-11-30 static signature and responsive-scope check
+
+- 对当前分支 `NativeEditorScreen` 声明与 `NativeEditorHost` 调用点做了命名参数静态比对：Screen 共 95 个参数，Host 显式传入 90 个；90 个宿主参数均能在 Screen 签名中找到，所有无默认值的必需参数均已传入，没有发现参数名漂移或必需参数缺失。
+- 当前 5 个使用默认值的未传参数为 `onPausePlayback`、`previewFrameWidth`、`isPlaying`、`onTogglePlayback`、`onPlayFromStart`。其中 3 个播放相关回调未接入与当前“单帧预览、非连续 A/V 播放”的边界一致；后续只有在真实传输/音频链路完成后才可启用。
+- `NativeEditorResponsiveSpec` 当前只按可用高度分档；`NativeEditorLayoutSpec` 仍保存参考布局的 dp 基准。当前源码未在这两个 Spec 中表达窗口宽度类别、折叠态/铰链、横屏重排、字体缩放和系统安全区策略。因此“存在响应式高度表”不能作为手机/平板/折叠屏全场景自适应通过的证据。新 UI 需在保留参考图结构关系的前提下补齐这些窗口维度，并通过不同尺寸截图与交互验收。
+- 本次比对为源码文本级静态检查，不替代 Kotlin 编译器对 Compose 调用的验证；未运行测试或构建。
