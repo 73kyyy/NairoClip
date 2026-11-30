@@ -227,3 +227,10 @@ Longpipe is the strongest candidate found in this pass for the required soft-alp
 The candidate is recorded in the source lock as conditional only. Do not download or package its checkpoint, and do not switch the C++ MattingEstimator API. If the training-data chain cannot be cleared, retain architecture-level research only and train NairoClip-owned weights from a cleared corpus.
 
 RVM remains excluded because its official repository is GPL-3.0. AllTracker is not approved as a point-tracking replacement because the inspected project-level MIT declaration does not by itself establish a separate license for its distributed checkpoint or the complete training-data provenance. Do not ship either until its weight-specific rights are independently evidenced; under the current policy, the default is exclusion.
+
+
+## Audio denoise replacement follow-up — DeepFilterNet3 conditional only (2026-11-30)
+
+DeepFilterNet3 is recorded as a conditional speech-enhancement candidate, not a production selection. Its upstream README explicitly licenses code and model weights under MIT or Apache-2.0, both permitted by the NairoClip allowlist. However, the inspected upstream training guide describes an HDF5 pipeline without a complete pinned inventory of the data actually used for the released checkpoint. Checkpoint-specific scope should also be confirmed against the exact pinned release; an open upstream issue asks for clarification despite the README's broad code-and-weights statement.
+
+Do not download, convert, package or add DeepFilterNet3 to the signed manifest yet. Required gates: exact checkpoint/sidecar hashes, full notices, complete speech/noise/RIR dataset manifest and commercial derived-weight rights, checkpoint-specific redistribution confirmation where needed, true FP16 ONNX validation, and Android/iOS quality/performance parity. It is a speech enhancement model, not a substitute for music-source separation. The existing deterministic spectral denoiser remains the working baseline. No model binary was added.
