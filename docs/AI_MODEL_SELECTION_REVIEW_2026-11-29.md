@@ -250,3 +250,14 @@ No image/video denoising weights were downloaded or added. Video denoising remai
 **PP-OCRv6 Small:** The official Hugging Face cards for both PP-OCRv6_small_det and PP-OCRv6_small_rec explicitly declare Apache-2.0. The small family supports Chinese, English and Japanese among 50 languages and is designed for mobile/desktop. Upstream-reported small-tier benchmark values are 84.1 detection Hmean and 81.3 recognition accuracy. However, neither the inspected model cards nor the technical report provides a complete pinned training-data source/license inventory or a commercial derived-weight rights matrix. Therefore the weight-level license declaration is now evidenced, but the models remain CONDITIONAL/BLOCKED for production pending training-data rights evidence, immutable revision pins, exact hashes/notices, dictionary/sidecar audit, true-FP16 ONNX and Android/iOS parity. No binaries were downloaded.
 
 **Real-ESRGAN:** The source code is BSD-3-Clause, but the official training guide names DF2K (DIV2K + Flickr2K) and OST. An open upstream issue explicitly asks whether pretrained checkpoints and their training data are cleared for commercial use, citing DIV2K's academic-research-only terms and OST's ImageNet provenance. Exclude the published pretrained weights and all converted derivatives from commercial distribution until the checkpoint and dataset rights are authoritatively resolved. Architecture-level research may continue only without importing uncleared weights or using them as teachers. No binaries were downloaded.
+
+
+## Point tracking and 3D camera tracking follow-up (2026-11-30)
+
+**TAPIR:** Official Google DeepMind source and checkpoint model card explicitly grant Apache-2.0 to software and released checkpoints. TAPIR is a direct fit for user-selected point trajectories and visibility/occlusion estimates. Its training uses Kubric; although Kubric source code is Apache-2.0, the exact point-tracking training asset manifest and third-party rendered-source rights are not yet pinned. Keep TAPIR CONDITIONAL/BLOCKED until those rights are documented, then require immutable checkpoint hashes, ONNX true-FP16 conversion and mobile parity. No weights downloaded.
+
+**VGGSfM:** Official Hugging Face checkpoint is CC-BY-NC-4.0; exclude pretrained weights and converted derivatives from commercial use.
+
+**MapAnything:** Distinguish the Apache-2.0 commercial checkpoint from the CC-BY-NC research variant. The Apache checkpoint is listed at 4.91 GB, which alone exceeds NairoClip's complete 1.8 GiB app-plus-model budget; do not download/package it. It is architecture/reference only. The paper documents the Apache variant's separate training-data composition and dataset-owner permissions.
+
+**COLMAP:** BSD-licensed classical SfM/MVS pipeline is a possible non-neural camera-pose/bundle-adjustment reference, subject to dependency and notices audit. It is not a replacement AI checkpoint. No code/binary added.
