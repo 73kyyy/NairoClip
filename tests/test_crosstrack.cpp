@@ -76,6 +76,11 @@ NC_TEST(CrossTrack, UndoRestoresBothTracks) {
     NC_CHECK(editor.redo().isOk());
     NC_CHECK_EQ(f.track(f.videoTrack1)->clips.size(), std::size_t(0));
     NC_CHECK_EQ(f.track(f.videoTrack2)->clips.size(), std::size_t(2));
+    const Clip* movedAgain = f.track(f.videoTrack2)->findClip(a);
+    NC_CHECK(movedAgain != nullptr);
+    NC_CHECK(movedAgain != nullptr && movedAgain->start == Rational::make(12));
+    NC_CHECK(f.track(f.videoTrack2)->invariantsHold());
+    NC_CHECK(f.track(f.videoTrack1)->invariantsHold());
 }
 NC_TEST(CrossTrack, RejectsSameTrack) {
     Fixture f;
