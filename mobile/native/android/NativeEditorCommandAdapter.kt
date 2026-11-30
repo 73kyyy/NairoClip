@@ -1207,7 +1207,9 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             ?: return@withEditorStateLock Result(false, error = "源轨道已不存在")
         val targetTrack = tracks.firstOrNull { it.engineIndex == targetTrackIndex }
             ?: return@withEditorStateLock Result(false, error = "目标轨道已不存在")
-        if (sourceTrack.locked || targetTrack.locked || !targetTrack.visible) {
+        if (sourceTrack.locked || targetTrack.locked ||
+            !sourceTrack.visible || !targetTrack.visible
+        ) {
             return@withEditorStateLock Result(false, error = "源轨道或目标轨道已锁定/隐藏，不能跨轨移动")
         }
         if (sourceTrack.clips.none { it.id == source.clipId }) {
