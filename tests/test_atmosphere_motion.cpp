@@ -20,6 +20,7 @@
 #include "nairoclip/core/particle_engine.h"
 #include "nairoclip/core/render_engine.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <ctime>
@@ -464,7 +465,7 @@ bool exportWithEffect(int effectType, const char* outPath, std::vector<std::uint
     const std::int64_t frames =
         nc_export_run_ex(editor, outPath, 18, 0, 0, nullptr, "vp9", nullptr, &err);
     if (frames <= 0 && err != nullptr) {
-        std::fprintf(stderr, "[AtmosphereMotionTest] export failed: %s\\n", err);
+        std::fprintf(stderr, "[AtmosphereMotionTest] export failed: %s\n", err);
     }
     if (err != nullptr) nc_free_string(err);
     nc_editor_destroy(editor);
