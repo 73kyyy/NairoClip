@@ -1549,3 +1549,5 @@ The previously identified silent partial-read gap has been addressed in the isol
 - These fields are passed through `NativeEditorScreen` as state contracts. The screen remains an empty reset shell, so visible loading/error rendering is not yet implemented.
 - Changes are limited to `NativeEditorHost.kt`, `NativeEditorScreen.kt` and this audit document. No engine command, timeline drawing/gesture, other UI page, formal Activity entry, WebView fallback, or separate timeline-window task was changed.
 - No Gradle build, Kotlin/JVM test, Compose render, screenshot comparison or real-device validation was run.
+
+- Follow-up during review: when selection changes, the Host now clears the previous clip's transition list and transition-read error before beginning the new read. This prevents the old clip's transitions from remaining visible during the loading interval.
