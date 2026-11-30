@@ -6,6 +6,15 @@ package com.nairoclip.app
  * lanes, locked lanes and the source lane are deliberately not drop targets.
  */
 internal object NativeTimelineCrossTrackSpec {
+    /**
+     * A clip-body drag may be vertical when moving between tracks. Once a
+     * clip has been hit-tested, either axis can initiate the move; vertical
+     * gestures elsewhere remain available for lane scrolling.
+     */
+    internal fun shouldBeginClipDrag(deltaX: Float, deltaY: Float, touchSlop: Float): Boolean =
+        deltaX.isFinite() && deltaY.isFinite() && touchSlop.isFinite() && touchSlop >= 0f &&
+            (kotlin.math.abs(deltaX) > touchSlop || kotlin.math.abs(deltaY) > touchSlop)
+
     fun targetTrackIndexAt(
         y: Float,
         rulerHeight: Float,
