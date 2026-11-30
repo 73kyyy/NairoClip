@@ -14,7 +14,7 @@
 | EdgeTAM | https://github.com/facebookresearch/EdgeTAM | Apache-2.0 | 保留 Meta/上游版权与 Apache-2.0；权重及 ONNX 转换来源固定 |
 | TAPNext++ | https://huggingface.co/google/tapnet | Apache-2.0 | 固定 checkpoint revision，保留 Apache-2.0 |
 | Depth Anything 3 Small | https://github.com/ByteDance-Seed/Depth-Anything-3 | Small/Base 为 Apache-2.0 候选 | 只考虑 Small；Large/Giant 等 CC-BY-NC 变体不得用于商业版本 |
-| RF-DETR Nano | https://rfdetr.roboflow.com/ | Nano 检测权重为 Apache-2.0；Atto/Femto/Pico/XL/2XL 检测权重采用不同 Platform Model License，不纳入本选型 | 固定 Nano 权重 revision；保留 Apache-2.0 与上游 NOTICE |\n| FANI Mobile RRN | https://github.com/kyrie2to11/FANI | MIT | 固定上游 commit `4286315b446de995aacb3fd7463d3a5ed39d96fb`；保留 MIT；上游提供 SavedModel 与 TFLite 转换路径，NairoClip FP16 ONNX 转换产物需单独验收 |
+| RF-DETR Nano | https://rfdetr.roboflow.com/ | Nano 检测权重为 Apache-2.0；Atto/Femto/Pico/XL/2XL 检测权重采用不同 Platform Model License，不纳入本选型 | 固定 Nano 权重 revision；保留 Apache-2.0 与上游 NOTICE |\n| NanoVSR-644k | https://github.com/filippawlicki/nanovsr | MIT | 固定 v1.0 commit `6b9ec0159f533eb07d03bddaf3130136b932aae1`；checkpoint `nanovsr_644k.pth`（3,001,663 bytes）；保留 MIT；NairoClip FP16 ONNX 转换产物需单独验收 |
 | COLMAP（3D 相机跟踪工具链） | https://github.com/colmap/colmap | BSD-3-Clause | COLMAP 本体与第三方依赖分开审计、保留各自许可 |
 
 ## 明确排除 / 暂停
@@ -22,6 +22,6 @@
 - RVM：上游代码按 GPL-3.0 重新发布；当前商业闭源分发不采用。
 - PP-MattingV2：代码仓库许可证不能替代预训练权重许可证；上游权重商业再分发条款未明确，暂不自动下载或打包。
 - M2M100、OPUS-MT、VITS、MODNet、MiDaS、UVR-MDX、旧 Whisper tiny、旧超分/补帧 ID：已不属于当前候选生产目录，不得再由下载器或 APK 资产引入。
-- Whisper Small ASR、GTCRN、PP-OCRv6 Small（detector + recognizer + 字典）、EdgeTAM（encoder + memory encoder + video decoder）、TAPNext++ 512、RF-DETR Nano 和 FANI Mobile RRN 均为明确选定的模型，不是泛化占位名称。\n- FANI Mobile RRN 已取代视频超分占位条目；其模型身份和上游 revision 已确定，但 FP16 ONNX 转换、张量签名、时序质量、精确体积和 SHA-256 未验收前仍不得进入签名生产 manifest。\n- 所有选定权重在 FP16 导出、张量签名、数值/质量对照、精确体积和 SHA-256 完成前，均不得进入签名生产 manifest。
+- Whisper Small ASR、GTCRN、PP-OCRv6 Small（detector + recognizer + 字典）、EdgeTAM（encoder + memory encoder + video decoder）、TAPNext++ 512、RF-DETR Nano 和 NanoVSR-644k 均为明确选定的模型，不是泛化占位名称。\n- NanoVSR-644k 已取代视频超分占位条目；其模型身份、v1.0 revision 和源 checkpoint 精确字节数已确定，但 FP16 ONNX 转换、张量签名、时序质量、转换产物体积和 SHA-256 未验收前仍不得进入签名生产 manifest。\n- 所有选定权重在 FP16 导出、张量签名、数值/质量对照、精确体积和 SHA-256 完成前，均不得进入签名生产 manifest。
 
 本文件不构成法律意见。遇到权重许可、训练数据、再分发权或上游授权不明确的模型，按“不准入”处理。
