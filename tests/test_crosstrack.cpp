@@ -120,6 +120,38 @@ NC_TEST(CrossTrack, RejectsLockedTarget) {
     NC_CHECK(!r.isOk());
     NC_CHECK(r.code == ErrorCode::Locked);
 }
+NC_TEST(CrossTrack, RejectsIncompatibleTargetTrackWithoutMutation) {
+    Fixture f;
+    TimelineEditor editor(f.project);
+    ClipId id;
+    NC_CHECK(editor.insertClip(f.seqId, f.videoTrack1,
+                               makeClip(f.assetId, Rational::make(0), Rational::make(5)), &id)
+                 .isOk());
+    const Result r =
+        editor.moveClipToTrack(f.seqId, f.videoTrack1, f.audioTrack, id, Rational::make(1));
+    NC_CHECK(!r.isOk());
+    NC_CHECK(r.code == ErrorCode::InvalidArgument);
+    NC_CHECK_EQ(f.track(f.videoTrack1)->clips.size(), std::size_t(1));
+    NC_CHECK_EQ(f.track(f.audioTrack)->clips.size(), std::size_t(0));
+    NC_CHECK(f.track(f.videoTrack1)->clips[0].id == id);
+}
+
+NC_TEST(CrossTrack, RejectsLockedSourceWithoutMutation) {
+    Fixture f;
+    TimelineEditor editor(f.project);
+    ClipId id;
+    NC_CHECK(editor.insertClip(f.seqId, f.videoTrack1,
+                               makeClip(f.assetId, Rational::make(0), Rational::make(5)), &id)
+                 .isOk());
+    f.track(f.videoTrack1)->locked = true;
+    const Result r =
+        editor.moveClipToTrack(f.seqId, f.videoTrack1, f.videoTrack2, id, Rational::make(1));
+    NC_CHECK(!r.isOk());
+    NC_CHECK(r.code == ErrorCode::Locked);
+    NC_CHECK_EQ(f.track(f.videoTrack1)->clips.size(), std::size_t(1));
+    NC_CHECK_EQ(f.track(f.videoTrack2)->clips.size(), std::size_t(0));
+}
+
 NC_TEST(CrossTrack, HistoryName) {
     Fixture f;
     TimelineEditor editor(f.project);
