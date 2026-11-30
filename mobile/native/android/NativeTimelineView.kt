@@ -243,6 +243,7 @@ class NativeTimelineView(context: Context) : View(context) {
         val originalStartUs: Long,
         val originalEndUs: Long,
         val downX: Float,
+        val downY: Float,
         var previewStartUs: Long,
         var previewEndUs: Long
     )
@@ -863,8 +864,9 @@ class NativeTimelineView(context: Context) : View(context) {
                         invalidate()
                     } else if (
                         pendingClip != null &&
-                        kotlin.math.abs(dx) > touchSlop &&
-                        kotlin.math.abs(dx) > kotlin.math.abs(dy)
+                        kotlin.math.abs(event.x - pendingClip.downX) > touchSlop &&
+                        kotlin.math.abs(event.x - pendingClip.downX) >
+                            kotlin.math.abs(event.y - pendingClip.downY)
                     ) {
                         selectedClip = pendingClip.trackId to pendingClip.clipId
                         onClipSelected?.invoke(pendingClip.trackIndex, pendingClip.clipId)
@@ -1062,6 +1064,7 @@ class NativeTimelineView(context: Context) : View(context) {
                 originalStartUs = clip.startUs,
                 originalEndUs = endUs,
                 downX = x,
+                downY = y,
                 previewStartUs = clip.startUs,
                 previewEndUs = endUs
             )
