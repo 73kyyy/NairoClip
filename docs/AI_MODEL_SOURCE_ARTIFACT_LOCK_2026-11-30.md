@@ -399,3 +399,30 @@ Primary evidence:
 The official Hugging Face file page for tapir_checkpoint_panning.pt reports a 124 MB PyTorch checkpoint and publishes SHA-256 `628611c656b3bd65d4a70fbf5526b62afe82d1b085ce6044685287fb78509daa`. The official README identifies this as the offline TAPIR checkpoint at 256×256, with upstream DAVIS First AJ 58.5%. This is a more capacity-plausible point-tracking candidate than TAPNext++ 512, whose official file page lists 2.53 GB and therefore exceeds the entire NairoClip model budget by itself. The 124 MB figure is the hosting page's rounded display, not a locally measured byte count; NairoClip has not downloaded or independently hashed the file. Preserve the published SHA as a source-side expected hash only until a future controlled artifact acquisition verifies exact bytes, immutable revision, signatures/notices and the full Kubric asset-rights chain.
 
 Evidence: https://huggingface.co/google/tapnet/blob/main/tapir_checkpoint_panning.pt and https://huggingface.co/google/tapnet/blob/main/README.md
+
+
+
+## Seventeenth source candidate: SenseVoiceSmall ASR — excluded under NairoClip's license gate (2026-11-30)
+
+Official implementation: https://github.com/QwenAudio/SenseVoice
+Official upstream model family: https://huggingface.co/FunAudioLLM/SenseVoiceSmall
+Official FunASR model agreement: https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
+Official model-license clarification and scope discussion: https://github.com/modelscope/FunASR/issues/3715 and https://github.com/modelscope/FunASR/issues/3795
+
+SenseVoiceSmall is functionally relevant to NairoClip's Chinese/English ASR requirement: the official repository says the released Small checkpoint supports Mandarin, Cantonese, English, Japanese and Korean, uses a non-autoregressive architecture, and documents an ONNX export path. NairoClip only needs Chinese and English, so the additional language coverage is not itself a reason to include it. The ModelScope model page currently displays Apache License 2.0 and a rounded 940.02 MB model-size figure, while the official QwenAudio README explicitly says the source repository code is MIT but model weights are separately licensed according to their model card, which links to the FunASR Model Open Source License Agreement. The official FunASR README likewise says pretrained weights are separately licensed and that the model-card license governs.
+
+**Disposition: EXCLUDED from NairoClip's production candidate pool under the current permissive SPDX allowlist; do not download, convert, bundle, or add to the signed manifest.** The applicable upstream weight agreement is a custom FunASR Model Open Source License Agreement v1.1, not Apache-2.0/MIT/BSD/ISC/Zlib. It contains attribution and model-name retention requirements, conduct-based automatic license forfeiture, and an automatic future-revision clause. The text also says the weights are provided for reference and learning purposes, while the SenseVoice maintainers' README contains a clarification that commercial use of the official weights is permitted. This does not make the weight license an OSI-approved permissive license or resolve the exact immutable license text and distribution scope for converted ONNX/quantized artifacts. Public issues continue to ask for fixed-revision clarification of bundling, redistribution, conversion/quantization and training-data obligations. The conflicting ModelScope metadata is not sufficient to override the upstream model card and publisher's own separate-weight-license statement.
+
+The official README reports training at a scale exceeding 400,000 hours, but the inspected sources do not provide a complete version-pinned corpus inventory and per-source rights ledger. This is a second independent unresolved issue; it is not necessary to rely on it for the exclusion decision because the weight-license mismatch already fails NairoClip's gate.
+
+Capacity note: ModelScope's displayed 940.02 MB is a hosting-page rounded figure, not an exact byte count or a verified ONNX/FP16 package size. The official repository documents ONNX export, but that does not prove the resulting graph performs FP16 computation. No SenseVoice checkpoint, ONNX conversion, quantized file or model binary has been downloaded into NairoClip, hashed, tested or admitted.
+
+Keep Chinese/English ASR in scope. Continue searching for a genuinely permissive, immutable, commercially redistributable checkpoint with a clear training-data provenance ledger, or train a NairoClip-owned model from cleared corpora. Do not weaken the license allowlist merely to admit SenseVoiceSmall.
+
+Primary evidence:
+- Official SenseVoice README: checkpoint language scope, ONNX export, and explicit separation between MIT code and separately licensed weights: https://github.com/QwenAudio/SenseVoice
+- Official FunASR README: pretrained model weights are licensed separately from the MIT toolkit: https://github.com/modelscope/FunASR/blob/main/README.md
+- FunASR Model Open Source License Agreement v1.1: https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
+- Fixed-revision ONNX redistribution/license-scope questions: https://github.com/modelscope/FunASR/issues/3715
+- Commercial Android app use, bundling and conversion questions: https://github.com/modelscope/FunASR/issues/3795
+- ModelScope model page metadata (Apache label and rounded size, conflicting with upstream's weight-license statements): https://www.modelscope.cn/models/iic/SenseVoiceSmall
