@@ -369,3 +369,8 @@ The current code-level SPDX allowlist remains Apache-2.0, MIT, BSD-2-Clause, BSD
 All third-party checkpoints currently marked conditional remain **not selected / not shippable** until every requirement above is satisfied. If a checkpoint fails, select another permissively licensed artifact or train a NairoClip-owned model from cleared data. The final selected model set must contain zero unresolved license/data-rights exceptions. If any required capability cannot be supplied under these terms and within the size/performance limits, report it as a blocker rather than shipping a legally uncertain model.
 
 The batch acceptance matrix must include a legal gate that checks every model, sidecar, teacher, tokenizer, dataset, runtime dependency and converted artifact as one set before the single coordinated technical validation run. No model-level success may override a failed legal gate.
+
+
+### Training-data license machine gate (2026-11-30)
+
+The artifact verifier and schema-v2 manifest now require every training dataset license identifier to match this explicit allowlist: CC0-1.0, CC-BY-2.0, CC-BY-3.0, CC-BY-4.0, Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC or Zlib. CC0 remains preferred. CC-BY requires its attribution and source-specific conditions to be satisfied. CC-BY-SA, all NC/ND variants, research-only identifiers, custom terms and unrecognized licenses are rejected by default. A listed identifier is still not sufficient by itself: exact source terms, commercial training permission, derived-weight distribution permission, per-file provenance and third-party asset clearance must all be evidenced. This is a conservative machine admission list, not legal approval of a dataset.
