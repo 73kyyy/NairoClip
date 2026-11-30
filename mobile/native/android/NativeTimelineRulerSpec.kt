@@ -86,6 +86,27 @@ internal object NativeTimelineRulerSpec {
         return majorStepsSeconds.firstOrNull { it * pixelsPerSecond >= 56.0 } ?: 600.0
     }
 
+    /**
+     * Suppress ruler labels whose text bounds would collide with the fixed
+     * playhead time chip. The chip is drawn last and remains unobstructed.
+     */
+    fun overlapsPlayheadReadout(
+        labelCenterX: Float,
+        labelWidth: Float,
+        readoutCenterX: Float,
+        readoutWidth: Float,
+        gapPx: Float = 2f
+    ): Boolean {
+        if (!labelCenterX.isFinite() || !labelWidth.isFinite() ||
+            !readoutCenterX.isFinite() || !readoutWidth.isFinite() || !gapPx.isFinite()
+        ) return false
+        val safeLabelHalf = labelWidth.coerceAtLeast(0f) / 2f
+        val safeReadoutHalf = readoutWidth.coerceAtLeast(0f) / 2f
+        val gap = gapPx.coerceAtLeast(0f)
+        return kotlin.math.abs(labelCenterX - readoutCenterX) <
+            safeLabelHalf + safeReadoutHalf + gap
+    }
+
     fun formatLabel(seconds: Double, stepSeconds: Double): String {
         val safe = if (seconds.isFinite()) seconds.coerceAtLeast(0.0) else 0.0
         val minutes = floor(safe / 60.0).toLong()
