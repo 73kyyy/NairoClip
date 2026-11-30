@@ -78,7 +78,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
     def test_apk_partition_budget_overflow_fails(self):
         payload = b"apk-model"
         data = {
-            "schema_version": 1,
+            "schema_version": 2,
             "manifest_version": "test",
             "max_models_bytes": 1,
             "artifacts": [{
@@ -253,10 +253,11 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         apk_payload = b"bundled-model"
         (apk_dir / "encoder.bin").write_bytes(apk_payload)
         data = {
-            "schema_version": 1,
+            "schema_version": 2,
             "manifest_version": "test",
             "max_models_bytes": 1,
             "artifacts": [{
+                **self.license_metadata(),
                 "model_id": "tiny",
                 "path": "encoder.bin",
                 "size_bytes": len(apk_payload),
