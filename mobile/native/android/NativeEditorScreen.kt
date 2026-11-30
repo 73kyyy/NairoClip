@@ -128,6 +128,9 @@ fun NativeEditorScreen(
     onAddMarker: ((Long) -> Unit)? = null,
     onRemoveMarker: ((Long) -> Unit)? = null,
     onClipSelected: (Int, Long) -> Unit,
+    onClipMoveRequested: ((Int, Long, Long) -> Unit)? = null,
+    onClipTrimStartRequested: ((Int, Long, Long) -> Unit)? = null,
+    onClipTrimEndRequested: ((Int, Long, Long) -> Unit)? = null,
     onTrackVisibilityChanged: ((Int) -> Unit)? = null,
     onTrackMuteChanged: ((Int) -> Unit)? = null,
     transform: NativeTransform = NativeTransform(),
@@ -398,6 +401,9 @@ fun NativeEditorScreen(
                     selectedClip = trackIndex to clipId
                     onClipSelected(trackIndex, clipId)
                 },
+                onClipMoveRequested = onClipMoveRequested,
+                onClipTrimStartRequested = onClipTrimStartRequested,
+                onClipTrimEndRequested = onClipTrimEndRequested,
                 onClipSelectionCleared = {
                     selectedClip = null
                     onClipSelectionCleared?.invoke()
@@ -2469,6 +2475,9 @@ private fun NativeTimelinePanel(
     playheadUs: Long,
     onPlayheadChanged: (Long) -> Unit,
     onClipSelected: (Int, Long) -> Unit,
+    onClipMoveRequested: ((Int, Long, Long) -> Unit)?,
+    onClipTrimStartRequested: ((Int, Long, Long) -> Unit)?,
+    onClipTrimEndRequested: ((Int, Long, Long) -> Unit)?,
     onClipSelectionCleared: () -> Unit,
     onTrackVisibilityChanged: ((Int) -> Unit)?,
     onTrackMuteChanged: ((Int) -> Unit)?,
@@ -2481,6 +2490,9 @@ private fun NativeTimelinePanel(
         update = { view ->
             view.onPlayheadChanged = onPlayheadChanged
             view.onClipSelected = onClipSelected
+            view.onClipMoveRequested = onClipMoveRequested
+            view.onClipTrimStartRequested = onClipTrimStartRequested
+            view.onClipTrimEndRequested = onClipTrimEndRequested
             view.onClipSelectionCleared = onClipSelectionCleared
             view.onTrackVisibilityChanged = onTrackVisibilityChanged
             view.onTrackMuteChanged = onTrackMuteChanged
