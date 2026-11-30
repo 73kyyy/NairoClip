@@ -470,3 +470,32 @@ Primary evidence:
 - X-ASR upstream issue #11, question requesting the corpus list and maintainer reply identifying WenetSpeech, LibriSpeech, GigaSpeech and approximately 1M hours in-house data (470K English / 539K Chinese): https://github.com/Gilgamesh-J/X-ASR/issues/11
 - GitHub project README benchmark table and report status: https://github.com/Gilgamesh-J/X-ASR
 - Hugging Face artifact card benchmark table, model license and report status: https://huggingface.co/GilgameshWind/X-ASR-zh-en
+
+
+## Clean-room Chinese/English ASR training data feasibility notes (2026-11-30)
+
+The X-ASR checkpoint cannot be cleared from the public evidence currently available. A fallback is to train or fine-tune a NairoClip-owned Zipformer2 checkpoint from a dataset manifest whose individual source licenses permit commercial model training and whose notices/attribution can be shipped.
+
+Potential lower-risk seed corpora identified from publisher/maintainer pages:
+- Mozilla Common Voice Scripted Speech 27.0 Chinese (Taiwan): Mozilla Data Collective lists CC0-1.0, ASR task, 2.96 GB. The dataset page also prohibits speaker re-identification and re-hosting/re-sharing the raw dataset. It is a Taiwan Mandarin source, not proof of broad Mainland Mandarin coverage.
+- Mozilla Common Voice Scripted Speech 27.0 Chinese (Hong Kong): Mozilla Data Collective lists CC0-1.0, ASR task, 3.43 GB, with the same speaker privacy and no-rehosting restrictions. It is Cantonese/HK speech and must not be treated as Mandarin.
+- Mozilla Common Voice Scripted Speech 27.0 English: Mozilla Data Collective lists CC0-1.0, ASR task, 88.43 GB. It is a substantial English source but requires a pinned release download, manifest and per-file validation.
+- LibriSpeech: CC-BY-4.0 and approximately 960 hours in the Hugging Face Audio Course dataset summary. It can be considered for commercial training with attribution, but its audiobook/narrated domain does not represent spontaneous video-editing voice input.
+
+Important limitations:
+- The currently surfaced Common Voice Chinese (China) Spontaneous Speech 5.0 record is only 121.91 KB, so it is not a meaningful large-scale Mainland Mandarin training corpus on its own.
+- WenetSpeech explicitly says it is available for non-commercial purposes and that copyright in the source audio remains with original YouTube/podcast owners; exclude it from commercial retraining unless separate rights are obtained.
+- MAGICDATA Mandarin Read Speech Corpus is explicitly non-commercial/academic-use only; MAGICDATA-RAMC is CC-BY-NC-ND 4.0; exclude both from commercial training.
+- A public dataset's CC0/CC-BY metadata is only an initial gate. Pin the exact release, download terms, source-level restrictions, consent/rights provenance, dataset card and content hashes. Do not re-host restricted raw corpora; model training/weight distribution still needs separate legal review for any dataset whose terms or underlying source rights are ambiguous.
+
+This is a clean-room direction, not an approved training recipe and not a claim that these sources alone deliver production-grade Mandarin/English accuracy. A NairoClip-owned checkpoint still needs a measured corpus balance, code-switching coverage, noisy/mobile recording data, domain tests, reproducible training provenance, weight notices, exact artifact hashes and real-device validation.
+
+Primary evidence:
+- Mozilla Common Voice dataset policy: language datasets CC0; download via Mozilla Data Collective; speaker identity restriction: https://common-voice.github.io/common-voice-docs/en/datasets/
+- Common Voice Chinese (Taiwan) 27.0: CC0-1.0, 2.96 GB, restrictions: https://mozilladatacollective.com/datasets/cmu5wkw5i00c6o107jnm3t51u
+- Common Voice Chinese (Hong Kong) 27.0: CC0-1.0, 3.43 GB, restrictions: https://mozilladatacollective.com/datasets/cmu5wp2bp00dgnq07ylmgbnrz
+- Common Voice English 27.0: CC0-1.0, 88.43 GB: https://mozilladatacollective.com/datasets
+- LibriSpeech license and scale summary: https://huggingface.co/learn/audio-course/en/chapter5/choosing_dataset
+- WenetSpeech non-commercial limitation and source-owner copyright statement: https://wenet-e2e.github.io/WenetSpeech/
+- MAGICDATA 755h Mandarin corpus non-commercial/academic-only terms: https://www.openslr.org/68/
+- MAGICDATA-RAMC CC-BY-NC-ND 4.0: https://www.openslr.org/123/
