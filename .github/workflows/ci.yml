@@ -172,6 +172,8 @@ jobs:
         run: python3 tools/test_audit_model_artifacts.py
       - name: AI 模型清单与磁盘制品一一核验自检
         run: python3 tools/test_verify_model_artifact_set.py
+      - name: AI 模型下载器商用权利预检自检
+        run: bash tools/test_fetch_models_manifest_gate.sh
 
       - name: AI 模型清单与下载器静态检查
         run: |
@@ -181,9 +183,14 @@ jobs:
           import json
           from pathlib import Path
           schema = json.loads(Path("config/ai-models/manifest.schema.json").read_text())
+          assert schema["properties"]["schema_version"]["const"] == 2
           assert schema["properties"]["max_models_bytes"]["maximum"] == 1395864371
-          assert schema["properties"]["artifacts"]["items"]["properties"]["precision"]["const"] == "fp16"
-          print("AI model manifest schema and FP16 delivery contract: OK")
+          artifact = schema["properties"]["artifacts"]["items"]
+          assert artifact["properties"]["precision"]["const"] == "fp16"
+          required = set(artifact["required"])
+          assert {"commercial_use_approved", "weight_redistribution_approved", "training_data_rights"} <= required
+          assert artifact["properties"]["training_data_rights"]["properties"]["status"]["const"] == "approved"
+          print("AI model manifest v2, commercial-rights gate and FP16 delivery contract: OK")
           PY
 
       - name: 前端静态检查
