@@ -53,7 +53,9 @@ data class NativeTimelineClip(
     val reversed: Boolean = false,
     val frozen: Boolean = false,
     val hasSpeedCurve: Boolean = false,
-    val assetId: Long = 0L
+    val assetId: Long = 0L,
+    /** C ABI MediaType: 0 video, 1 audio, 2 image, 3 unknown; -1 when absent. */
+    val mediaType: Int = -1
 ) {
     /** True only when source time maps linearly and monotonically to timeline time. */
     val supportsLinearSourceMapping: Boolean
@@ -65,6 +67,8 @@ data class NativeTimelineClip(
 data class NativeTimelineTrack(
     val id: Long,
     val name: String,
+    /** C ABI TrackType: 0 video, 1 audio, 2 subtitle, 3 adjustment, 4 text. */
+    val trackType: Int = -1,
     val clips: List<NativeTimelineClip> = emptyList(),
     val visible: Boolean = true,
     val muted: Boolean = false,
@@ -1124,7 +1128,8 @@ class NativeTimelineView(context: Context) : View(context) {
                 rowHeight = rowHeight,
                 rowGap = rowGap,
                 tracks = tracks,
-                sourceTrackIndex = gesture.trackIndex
+                sourceTrackIndex = gesture.trackIndex,
+                sourceClipId = gesture.clipId
             )
         } else null
         val deltaUs = ((x - gesture.downX).toDouble() /
