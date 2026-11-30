@@ -211,6 +211,23 @@ class NativeTimelineSnapshotValidationTest {
     }
 
     @Test
+    fun selectedClipRemainsEditableOnlyWhileTrackAndClipAreEditable() {
+        val editable = track(trackId = 1L, clipId = 10L)
+        assertTrue(hasEditableNativeTimelineClip(listOf(editable), 1L, 10L))
+        assertFalse(hasEditableNativeTimelineClip(listOf(editable.copy(visible = false)), 1L, 10L))
+        assertFalse(hasEditableNativeTimelineClip(listOf(editable.copy(locked = true)), 1L, 10L))
+        assertFalse(
+            hasEditableNativeTimelineClip(
+                listOf(editable.copy(clips = editable.clips.map { it.copy(enabled = false) })),
+                1L,
+                10L
+            )
+        )
+        assertFalse(hasEditableNativeTimelineClip(listOf(editable), 1L, 99L))
+        assertFalse(hasEditableNativeTimelineClip(emptyList(), 1L, 10L))
+    }
+
+    @Test
     fun rejectsOutOfRangeTrackLockFlag() {
         val snapshot = NativeTimelineSnapshot.tryFromEngineState(
             stateWithClipMetadata("").replace("\"locked\":0", "\"locked\":2")
