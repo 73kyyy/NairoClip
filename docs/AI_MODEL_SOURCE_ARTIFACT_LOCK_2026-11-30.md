@@ -116,6 +116,30 @@ Required gates:
 No Real-ESRGAN binary has been downloaded into NairoClip or converted to a production FP16 ONNX artifact by this source-lock update.
 
 
+
+## Seventh source candidate: NanoVSR-644k (exact release artifact locked; training-data rights hold)
+
+Official repository: https://github.com/filippawlicki/nanovsr
+Official source commit: `6b9ec0159f533eb07d03bddaf3130136b932aae1`
+Official release: `v1.0`
+Project and checkpoint distribution are published under MIT at the pinned source commit. The official GitHub Release API supplies the exact asset byte count and SHA-256 digest (the digest is published by the release host, not inferred from a mirror).
+
+| Candidate | Official release asset | Exact bytes | SHA-256 |
+|---|---|---:|---|
+| NanoVSR-644k baseline | `nanovsr_644k.pth` | 3,001,663 | `515eec20ff589986fc0e0da18b363962b931008ebd848d0c8fb7e256ce200cf7` |
+
+The upstream README describes a 4× temporal video super-resolution model. NanoVSR-644k has 644,245 parameters, uses a two-stage training curriculum (50k iterations on Vimeo-90K, then 100k on REDS), and the official ONNX export example uses a fixed 15-frame temporal window. The official release reports 28.64 dB PSNR / 0.8215 SSIM on REDS4 and 27.20 FPS on Jetson Orin NX 16GB at 25 W with TensorRT FP16; these are upstream hardware figures, not Android/iOS performance guarantees.
+
+Training-data rights:
+- REDS is explicitly declared CC BY 4.0 on its maintainer's dataset page: https://seungjunnah.github.io/Datasets/reds.html
+- The official Vimeo-90K page says the 89,800 clips were downloaded from Vimeo and describes the training subset, but does not provide a clear blanket license granting commercial ML training and derivative-weight redistribution: https://toflow.csail.mit.edu/
+- A secondary dataset-license table describes Vimeo-90K as MIT, but the primary dataset page does not expose that license or a file-level rights manifest. The Vimeo source-video rights and uploader permissions therefore remain unresolved for the exact clips used.
+
+Decision: the source binary is now exactly identified, but the checkpoint remains **training-data rights hold** until the precise Vimeo-90K subset and rights are evidenced, or the authors provide explicit written clearance covering commercial training and derived-weight redistribution. Do not infer commercial clearance from the repository MIT license alone. Preserve the video-super-resolution feature; if rights cannot be cleared, retrain the same model architecture on fully cleared video data.
+
+The source checkpoint's 3,001,663 bytes are not the final runtime size. Required production work remains: official source fetch and SHA-256 verification, reproducible reparameterization/export, ONNX graph check, true FP16 compute conversion, 15-frame streaming-state and temporal-boundary parity, Android/iOS CPU equivalence, and real-device memory/performance tests. No NanoVSR binary has been added to NairoClip by this source-lock update.
+
+
 ## Next source groups
 
 Continue source-lock work independently for Whisper Small multilingual, GTCRN, Mini-BS-RoFormer V2.5, Practical-RIFE 4.26, Real-ESRGAN x4plus, NanoVSR-644k, and the remaining selected capabilities. Keep any checkpoint with unresolved commercial training-data, weight redistribution, or third-party asset rights blocked. DeepLPF and NeuFlow v2 require NairoClip-owned retraining on commercially cleared datasets; the official checkpoints remain excluded.
