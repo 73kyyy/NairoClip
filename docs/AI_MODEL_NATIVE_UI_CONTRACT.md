@@ -27,7 +27,7 @@
 | `point_tracking` | 可选择点的物体/人物跟踪 | TAPNext++ 512 FP16 | 下载区 | FP16 转换、遮挡/长序列跟踪测试 |
 | `object_detection` | 人体/目标检测 | RF-DETR Nano FP16 | 下载区 | Nano 权重的精确版本、体积与端侧性能尚待验收 |
 | `ai_color_grading`（Feature ID 17） | AI 智能调色，输出可编辑局部参数/LUT | DeepLPF FP16 | 下载区 | Pro；代码来源许可不一致、Adobe FiveK checkpoint/数据权利未核清；FP16 ONNX 和端侧验收未完成，保持 Pending |
-| `motion_compensation`（Feature ID 18） | AI 运动补偿、光流增强型果冻/滚动快门校正 | NeuFlow v2 FP16 | 下载区 | Pro；checkpoint 与训练数据商业权利未核清；FP16 ONNX 和端侧验收未完成，保持 Pending |
+| `motion_compensation`（Feature ID 18） | AI 运动补偿、光流增强型果冻/滚动快门校正 | NeuFlow v2 架构 + NairoClip 自训 FP16 权重（候选训练数据：TartanAir V2 / Spring，CC BY 4.0） | 下载区 | Pro；官方 mixed checkpoint 因非商业训练数据阻断；自训权重尚未训练，数据资产权利、FP16 ONNX 和端侧验收未完成，保持 Pending |
 | `human_matting` | 视频人像 alpha 抠图 | PP-MattingV2 仅作待审候选；RVM 因 GPL-3.0 源码许可证排除 | 暂不打包 | PP-MattingV2 权重再分发许可未获上游明确答复前禁止自动下载/商用；不得用 EdgeTAM 对象遮罩冒充 alpha matting |
 | `camera_tracking_3d` | 3D 摄像机跟踪 | COLMAP 几何重建（可选复用 Depth Anything 3 Small 深度输出） | 桌面工具链优先 | COLMAP 是传统 SfM/MVS 软件，不新增神经模型权重；依赖许可证需逐项审查 |
 

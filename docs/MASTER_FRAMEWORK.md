@@ -374,3 +374,4 @@ grep -rn -iE 'bgfx|vulkan|opengl|metal' core/src/*.cpp | wc -l
 Core 新增两个 Pro 功能编号，保持既有 0–16 ABI 数值不变：`17 = ai_color_grading`（DeepLPF，模型目录 `deeplpf_fp16`）与 `18 = motion_compensation`（NeuFlow v2，模型目录 `neuflow_v2_fp16`）。整数/字符串解析、显示名、候选模型映射、模型能力枚举/目录、C ABI Pro 权益判定及回归测试已同步。两项均为本地推理分类（功能自身不依赖云端 AI 推理），但仍强制受全软件服务端在线心跳和 Pro 权益约束。
 
 这只是接口/目录接线，不是模型落地：两个目录项均为 `pending-artifact-validation`、`sizeBytes=0`，权重/训练数据许可、固定制品 revision、FP16 ONNX、SHA-256、I/O 签名、Android/iOS 同 hash 与真机性能验收未完成；当前真实推理 Session 未就绪，任务入口仍必须 fail-closed。
+官方 NeuFlow v2 mixed checkpoint 已因上游训练数据非商业限制而排除；NeuFlow v2 只保留 Apache-2.0 架构候选，拟用 TartanAir V2 / Spring 的 CC BY 4.0 光流数据从零训练自有权重。该训练尚未执行，目录仍为 Pending。
