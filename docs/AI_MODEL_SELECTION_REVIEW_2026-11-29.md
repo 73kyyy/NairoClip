@@ -151,7 +151,7 @@ This addendum supersedes earlier free/Pro statements in this review where they c
 - The future Pro feature/model roadmap is maintained in `docs/AI_FUTURE_CAPABILITIES_PLAN_2026-11-30.md`. It selects BOPBTL + DDColor (reusing Real-ESRGAN) for old-photo restoration, NAFNet GoPro width32 for image deblur, DeepLPF for smart color grading, NeuFlow v2 for optical-flow motion compensation, GPU shaders (no model) for user-applied motion blur, and IMU/rolling-shutter geometry with NeuFlow fallback for jelly/rolling-shutter correction.
 - Background generation and intelligent expansion are deliberately grouped as one later Pro capability; no model is selected in this phase.
 - Model-backed new capabilities remain unavailable until exact revision, checkpoint and training-data rights, FP16 ONNX bytes/hash, numerical/visual parity and Android/iOS device tests pass. Model-free GPU motion blur and IMU-only basic rolling-shutter correction remain Free.
-- All new model artifacts must fit inside the existing 1.3 GiB post-install model budget; APK <=500 MiB and combined app+models <=1.8 GB. No estimated byte count may be written as an exact manifest size.
+- All new model artifacts must fit inside the 1.3 GiB post-install download partition where assigned; APK-resident model payloads have no separate 500 MiB cap. The combined installed app plus all models must not exceed 1.8 GiB. No estimated byte count may be written as an exact manifest size.
 
 ## 2026-11-30 Core feature ID 17/18 integration and release gates
 
