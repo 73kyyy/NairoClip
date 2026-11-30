@@ -97,7 +97,9 @@ while IFS= read -r item; do
     rm -f "$dest"
   fi
 
+  [[ ! -L "$dest" ]] || die "模型制品目标不能是符号链接：$dest"
   tmp="$dest.part"
+  [[ ! -L "$tmp" ]] || die "模型临时文件不能是符号链接：$tmp"
   [[ -f "$tmp" ]] || : > "$tmp"
   partial_size="$(bytes "$tmp")"
   if (( partial_size > expected_size )); then rm -f "$tmp"; : > "$tmp"; partial_size=0; fi
