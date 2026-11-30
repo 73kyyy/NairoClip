@@ -39,6 +39,30 @@ class NativeEditorToolbarSpecTest {
 
 
     @Test
+    fun everySecondLevelLabelHasTheStableLegacyActionId() {
+        val expected = linkedMapOf(
+            "剪辑" to listOf("split", "speed", "interp", "volume", "delete", "copy", "reverse", "freeze", "denoise", "opacity", "ripple", "toggle", "scene"),
+            "模板" to listOf("tmpllist", "tmplauto", "aiedit"),
+            "音频" to listOf("music", "sfx", "extract", "record", "fade", "stem"),
+            "文字" to listOf("newtext", "subtitle", "lyrics", "ctrack", "translate", "tts"),
+            "画中画" to listOf("pipadd", "piptransform", "pipmix", "pipmask"),
+            "特效" to listOf("fxscreen", "fxperson", "fxatmo", "fxmotion", "xform", "surge"),
+            "转场" to listOf("transpreset", "transkf"),
+            "滤镜" to listOf("filterall", "lut", "filterall2"),
+            "调节" to listOf("adj", "reset"),
+            "比例" to listOf("ratio916", "ratio169", "ratio11", "ratio34", "ratio43", "ratio235", "ratiocustom"),
+            "背景" to listOf("bgcolor", "bgblur", "bgstyle", "bgfill"),
+            "蒙版" to listOf("maskshape", "maskfeather", "chroma"),
+            "更多" to listOf("refclip", "depth")
+        )
+        assertEquals(expected, NativeEditorToolbarSpec.categories.associate { it.name to it.actionIds })
+        assertEquals(
+            NativeEditorToolbarSpec.categories.sumOf { it.actionIds.size },
+            NativeEditorToolbarSpec.categories.flatMap { it.actionIds }.distinct().size
+        )
+    }
+
+    @Test
     fun repeatedTapCollapsesAndSwitchingReplacesExpandedGroup() {
         assertEquals("剪辑", NativeEditorToolbarSpec.nextExpandedTool(null, "剪辑"))
         assertEquals("剪辑", NativeEditorToolbarSpec.nextExpandedTool("音频", "剪辑"))
