@@ -1530,3 +1530,12 @@ The previously identified silent partial-read gap has been addressed in the isol
 - The Host previously substituted `0.0` when an effect's engine-provided `EffectSpec` had not loaded. That value is not a valid universal default and could be outside a particular effect's range.
 - The Host now blocks the add operation and reports that the effect specification is still unavailable. When the specification exists, it passes only the engine-provided `defaultValue`; the adapter independently reloads and validates the effect range before dispatch.
 - This prevents a missing metadata read from being silently converted into a fabricated parameter value. The UI reset shell still does not render the message; the callback path is ready for the rebuilt screen to expose a proper inline unavailable/error state.
+
+
+#### 2026-11-30 follow-up: cancel stale editor metadata reads after selection/effect changes
+
+- Compose LaunchedEffect jobs that load transition catalogues, effect specifications, subtitle cues and selected-clip panel data now call currentCoroutineContext().ensureActive() immediately after each blocking adapter read returns from withContext(Dispatchers.IO).
+- This prevents a cancelled effect job from continuing to publish values for an obsolete selection or obsolete effect-key state when the underlying bridge call itself does not promptly cooperate with coroutine cancellation.
+- This is a cancellation/publication guard, not a substitute for carrying the selected ClipTarget in every future panel-state model. Any newly introduced asynchronous panel request must preserve target identity and verify it before publishing.
+- The selected-clip branch already clears clipAudio and the other panel values before loading; this was confirmed during the review and was not changed.
+- Source-only change in NativeEditorHost.kt. No Gradle build, Kotlin test, Compose render, screenshot comparison or device validation was run.
