@@ -1212,11 +1212,18 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         ) {
             return@withEditorStateLock Result(false, error = "源轨道或目标轨道已锁定/隐藏，不能跨轨移动")
         }
-        if (sourceTrack.clips.none { it.id == source.clipId }) {
-            return@withEditorStateLock Result(false, error = "目标片段已不存在")
-        }
+        val sourceClip = sourceTrack.clips.firstOrNull { it.id == source.clipId }
+            ?: return@withEditorStateLock Result(false, error = "目标片段已不存在")
         if (source.trackIndex == targetTrackIndex) {
             return@withEditorStateLock Result(false, error = "跨轨移动的目标轨道与源轨道相同")
+        }
+        if (!NativeTimelineCrossTrackSpec.acceptsClip(
+                targetTrack.trackType,
+                sourceTrack.trackType,
+                sourceClip.mediaType
+            )
+        ) {
+            return@withEditorStateLock Result(false, error = "片段类型与目标轨道不兼容")
         }
         val args = JSONObject()
             .put("from_track", source.trackIndex)
