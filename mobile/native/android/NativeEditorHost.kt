@@ -215,6 +215,7 @@ fun NativeEditorHost(
     var clipLut by remember { mutableStateOf<NativeEditorCommandAdapter.ClipLutState?>(null) }
     var clipColorGrade by remember { mutableStateOf<NativeEditorCommandAdapter.ClipColorGradeState?>(null) }
     var clipMask by remember { mutableStateOf<NativeEditorCommandAdapter.ClipMaskState?>(null) }
+    var clipChromaKey by remember { mutableStateOf<NativeEditorCommandAdapter.ClipChromaKeyState?>(null) }
     var clipPanelLoading by remember { mutableStateOf(false) }
     var clipPanelReadErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var clipEffectSpecs by remember { mutableStateOf<Map<Int, NativeEditorCommandAdapter.EffectSpec>>(emptyMap()) }
@@ -409,6 +410,7 @@ fun NativeEditorHost(
             clipLut = null
             clipColorGrade = null
             clipMask = null
+            clipChromaKey = null
             clipTransitions = emptyList()
             clipTransitionReadError = null
         } else {
@@ -485,6 +487,15 @@ fun NativeEditorHost(
                 clipLut = snapshot.lut
                 clipColorGrade = snapshot.colorGrade
                 clipMask = snapshot.mask
+                val chromaResult = withContext(Dispatchers.IO) { adapter.readClipChromaKey(target) }
+                currentCoroutineContext().ensureActive()
+                if (chromaResult.ok && chromaResult.value != null) {
+                    clipChromaKey = chromaResult.value
+                    clipPanelReadErrors = clipPanelReadErrors - "chromaKey"
+                } else {
+                    clipChromaKey = null
+                    clipPanelReadErrors = clipPanelReadErrors + ("chromaKey" to (chromaResult.error ?: "读取色度抠像参数失败"))
+                }
             } else {
                 clipPanelReadErrors = mapOf(
                     "panel" to (clipSnapshot.error ?: "读取所选片段参数失败")
@@ -579,6 +590,15 @@ fun NativeEditorHost(
         clipLut = clipLut,
         clipColorGrade = clipColorGrade,
         clipMask = clipMask,
+        clipChromaKey = clipChromaKey,
+        onClipChromaKeyChanged = { track, clipId, value, quality ->
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val job = controller.setClipChromaKey(target, value, quality)
+            publishPanelMutation("chromaKey", target, job,
+                readback = { adapter.readClipChromaKey(target) },
+                publish = { clipChromaKey = it }
+            )
+        },
         clipPanelLoading = clipPanelLoading,
         clipPanelReadErrors = clipPanelReadErrors,
         clipEffectSpecs = clipEffectSpecs,
