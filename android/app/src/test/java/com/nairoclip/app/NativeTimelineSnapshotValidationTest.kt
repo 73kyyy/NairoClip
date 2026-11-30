@@ -211,20 +211,15 @@ class NativeTimelineSnapshotValidationTest {
     }
 
     @Test
-    fun selectedClipRemainsEditableOnlyWhileTrackAndClipAreEditable() {
-        val editable = track(trackId = 1L, clipId = 10L)
-        assertTrue(hasEditableNativeTimelineClip(listOf(editable), 1L, 10L))
-        assertFalse(hasEditableNativeTimelineClip(listOf(editable.copy(visible = false)), 1L, 10L))
-        assertFalse(hasEditableNativeTimelineClip(listOf(editable.copy(locked = true)), 1L, 10L))
-        assertFalse(
-            hasEditableNativeTimelineClip(
-                listOf(editable.copy(clips = editable.clips.map { it.copy(enabled = false) })),
-                1L,
-                10L
-            )
-        )
-        assertFalse(hasEditableNativeTimelineClip(listOf(editable), 1L, 99L))
-        assertFalse(hasEditableNativeTimelineClip(emptyList(), 1L, 10L))
+    fun disabledClipRemainsSelectableSoItCanBeReenabled() {
+        val enabled = track(trackId = 1L, clipId = 10L)
+        val disabled = enabled.copy(clips = enabled.clips.map { it.copy(enabled = false) })
+        assertTrue(hasSelectableNativeTimelineClip(listOf(enabled), 1L, 10L))
+        assertTrue(hasSelectableNativeTimelineClip(listOf(disabled), 1L, 10L))
+        assertFalse(hasSelectableNativeTimelineClip(listOf(enabled.copy(visible = false)), 1L, 10L))
+        assertFalse(hasSelectableNativeTimelineClip(listOf(enabled.copy(locked = true)), 1L, 10L))
+        assertFalse(hasSelectableNativeTimelineClip(listOf(enabled), 1L, 99L))
+        assertFalse(hasSelectableNativeTimelineClip(emptyList(), 1L, 10L))
     }
 
     @Test
