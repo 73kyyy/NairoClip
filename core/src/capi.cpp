@@ -166,6 +166,7 @@ bool aiFeatureRequiresPro(AiFeatureType feature) {
         case AiFeatureType::StemSeparation:
         case AiFeatureType::DepthMap:
         case AiFeatureType::SuperResolution:
+        case AiFeatureType::PointTracking:
             return true;
         default:
             return false;
