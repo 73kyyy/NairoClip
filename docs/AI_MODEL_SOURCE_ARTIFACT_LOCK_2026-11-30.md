@@ -140,6 +140,33 @@ Decision: the source binary is now exactly identified, but the checkpoint remain
 The source checkpoint's 3,001,663 bytes are not the final runtime size. Required production work remains: official source fetch and SHA-256 verification, reproducible reparameterization/export, ONNX graph check, true FP16 compute conversion, 15-frame streaming-state and temporal-boundary parity, Android/iOS CPU equivalence, and real-device memory/performance tests. No NanoVSR binary has been added to NairoClip by this source-lock update.
 
 
+
+## Eighth source candidate: EdgeTAM checkpoint (commercial training-data rights blocked)
+
+Official repository: https://github.com/facebookresearch/EdgeTAM
+Pinned source commit inspected: `7711e012a30a2402c4eaab637bdb00a521302c91`
+The official repository license is Apache-2.0. The official checkpoint file is present in the repository tree.
+
+| Artifact | Official source path | Exact bytes | Git blob SHA-1 (not SHA-256) |
+|---|---|---:|---|
+| EdgeTAM checkpoint | `checkpoints/edgetam.pt` | 56,116,523 | `abd54d22bbd22ba3e53cf59a307e59e0f3701be6` |
+
+Qualcomm AI Hub's EdgeTAM model page reports the component FP32 sizes as encoder 33 MB, memory encoder 4.6 MB, and video decoder 23.7 MB (61.3 MB total, rounded), and declares the model Apache-2.0. Those values are source-side reference figures, not a verified converted FP16 artifact size.
+
+The EdgeTAM paper's training section explicitly lists SA-1B image pretraining, then SA-V, DAVIS, MOSE and YouTube-VOS video training. The official Meta SA-1B dataset page states research purposes only and links a limited SA-1B Dataset Research License; its license prohibits commercial or production purposes. SA-V is CC BY 4.0, but this does not clear the SA-1B component. MOSE is CC BY-NC-SA 4.0 and is also non-commercial. Therefore the model weights cannot be treated as commercially cleared solely because the code/model repository declares Apache-2.0.
+
+Evidence:
+- EdgeTAM official repository/checkpoint: https://github.com/facebookresearch/EdgeTAM
+- EdgeTAM paper training details: https://openaccess.thecvf.com/content/CVPR2025/papers/Zhou_EdgeTAM_On-Device_Track_Anything_Model_CVPR_2025_paper.pdf
+- SA-1B official data card and research-only purpose: https://ai.meta.com/datasets/segment-anything
+- SA-1B Dataset Research License: https://ai.meta.com/datasets/segment-anything-downloads/
+- SA-V official CC BY 4.0 terms: https://ai.meta.com/datasets/segment-anything-video-downloads/
+- MOSE official CC BY-NC-SA 4.0 terms: https://mose.video/MOSEv1/
+- Qualcomm component-size/license reference: https://aihub.qualcomm.com/models/edgetam
+
+Decision: **do not ship this checkpoint** unless Meta and all applicable dataset rights holders provide written permission covering commercial training and redistribution of derivative weights. Keep video object segmentation and mask propagation in the product capability plan; replace this checkpoint with a commercially cleared retrained model or a separately cleared checkpoint. The official checkpoint is exactly identified but its SHA-256 has not been computed from the official binary, and it has not been converted or admitted to the production manifest.
+
+
 ## Next source groups
 
 Continue source-lock work independently for Whisper Small multilingual, GTCRN, Mini-BS-RoFormer V2.5, Practical-RIFE 4.26, Real-ESRGAN x4plus, NanoVSR-644k, and the remaining selected capabilities. Keep any checkpoint with unresolved commercial training-data, weight redistribution, or third-party asset rights blocked. DeepLPF and NeuFlow v2 require NairoClip-owned retraining on commercially cleared datasets; the official checkpoints remain excluded.
