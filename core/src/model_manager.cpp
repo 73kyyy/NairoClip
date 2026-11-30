@@ -130,21 +130,21 @@ std::vector<ModelInfo> makeCatalog() {
                ModelCapability::VideoSuperResolution, false);
     addPending("practical_rife_426_fp16", "Practical-RIFE 4.26", "视频补帧；计划 APK 内置；FP16 ONNX 待验收",
                ModelCapability::FrameInterpolation, true);
-    addPending("whisper_small_multilingual_fp16", "Whisper Small Multilingual", "中文、英文及中英混合自动字幕；安装后下载；FP16 待验收",
+    addPending("whisper_small_multilingual_fp16", "Whisper Small Multilingual ASR", "多语言 Transformer encoder-decoder 语音识别；NairoClip 仅开放中文/英文自动字幕，不启用翻译或强制对齐；tokenizer 随版本锁定",
                ModelCapability::SpeechToText, false);
     addPending("mini_bs_roformer_v2_5_fp16", "Mini-BS-RoFormer V2.5", "高质量人声/伴奏分离；安装后下载；BF16→FP16转换与体积待验收",
                ModelCapability::StemSeparation, true);
-    addPending("gtcrn_fp16", "GTCRN", "音频降噪；计划 APK 内置；FP16 ONNX 待验收",
+    addPending("gtcrn_fp16", "GTCRN", "超轻量级语音增强/降噪网络；非 ASR、非人声分离；流式状态与分块边界需适配",
                ModelCapability::AudioDenoise, false);
-    addPending("pp_ocrv6_small_fp16", "PP-OCRv6 Small", "中英文 OCR（det + rec + 字典）；计划 APK 内置；FP16 待验收",
+    addPending("pp_ocrv6_small_fp16", "PP-OCRv6 Small (Det+Rec)", "官方 Small 文字检测 + 文字识别双模型与匹配字典；中文/英文 OCR；必须作为原子模型组安装",
                ModelCapability::Ocr, false);
     addPending("depth_anything_3_small_fp16", "Depth Anything 3 Small", "深度估计；计划 APK 内置；FP16/许可/转换待验收",
                ModelCapability::Depth, true);
-    addPending("edgetam_fp16", "EdgeTAM", "视频目标分割与遮罩传播；安装后下载；FP16 待验收",
+    addPending("edgetam_fp16", "EdgeTAM", "SAM 2 轻量化端侧视频对象分割；encoder + memory encoder + video decoder；输出对象 mask，不是人像 alpha matting",
                ModelCapability::ObjectSegmentation, false);
-    addPending("tapnextpp_512_fp16", "TAPNext++ 512", "高分辨率点跟踪；安装后下载；FP16 待验收",
+    addPending("tapnextpp_512_fp16", "TAPNext++ 512", "Google TAPNext++ 512x512 点轨迹预测；跟踪可选点并估计遮挡/可见性；不是目标检测",
                ModelCapability::PointTracking, false);
-    addPending("rf_detr_nano_fp16", "RF-DETR Nano", "轻量级人体/通用目标检测；安装后下载；FP16 权重与端侧性能待验收",
+    addPending("rf_detr_nano_fp16", "RF-DETR Nano", "Roboflow 实时 DETR 通用目标检测；384x384 输入、约 30.5M 参数；输出类别/边界框/置信度",
                ModelCapability::ObjectDetection, false);
 
     return catalog;
