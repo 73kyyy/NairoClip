@@ -126,7 +126,7 @@ std::vector<ModelInfo> makeCatalog() {
                ModelCapability::SuperResolution, true);
     addPending("hat_s_x4_fp16", "HAT-S x4", "高质量图片超分增强；安装后下载；FP16 ONNX 待验收",
                ModelCapability::SuperResolution, true);
-    addPending("video_super_resolution_candidate", "视频时序超分", "BasicVSR++ / LIF-VSR 对比选型未完成，暂不可下载",
+    addPending("fani_mobile_rrn_fp16", "FANI Mobile RRN", "视频时序超分；Feature Aggregating Network with Inter-Frame Interaction；移动端时序模型；FP16 ONNX 转换待验收",
                ModelCapability::VideoSuperResolution, false);
     addPending("practical_rife_426_fp16", "Practical-RIFE 4.26", "视频补帧；计划 APK 内置；FP16 ONNX 待验收",
                ModelCapability::FrameInterpolation, true);
