@@ -265,3 +265,30 @@ The official project declares MIT for its SDK and distributed pretrained weights
 Do not silently replace the existing matting interface or mark the candidate production-ready. Preserve the current C++ MattingEstimator API while the model source is blocked. If any training-data right cannot be established, use only the architecture ideas and retrain from scratch on NairoClip-cleared portrait/video data with a cleared teacher. Longpipe's own published checkpoint must remain outside the signed production manifest until every item above is closed.
 
 Supporting primary evidence: Longpipe's licensing page lists the training sources and states MIT for code and weights; its architecture page describes flow-guided temporal alpha stabilization; its model card describes official ONNX exports. The AISegment dataset README describes source image origins as Flickr, Baidu and Taobao.
+
+
+## Thirteenth source candidate: DeepFilterNet3 speech enhancement — conditional, not admitted
+
+Official upstream: https://github.com/Rikorose/DeepFilterNet
+Official model/code license: https://github.com/Rikorose/DeepFilterNet/blob/main/DeepFilterNet/LICENSE
+Official training documentation: https://github.com/Rikorose/DeepFilterNet/blob/main/README.md
+
+The upstream README explicitly states that the code and model weights in the repository are dual-licensed under MIT or Apache-2.0. Both licenses are within NairoClip's permissive allowlist. This makes DeepFilterNet3 a materially stronger license candidate than models whose weights have no explicit grant. The project provides an ONNX route in the ecosystem and is designed for low-complexity, full-band speech enhancement; it is a candidate for speech/noise cleanup, not a replacement for general-purpose music-source separation.
+
+**Status: CONDITIONAL / DO NOT SHIP.** The official training documentation describes a user-supplied HDF5 pipeline for speech, noise and room-impulse-response datasets, but the inspected upstream material does not provide a complete, version-pinned inventory of the actual data used for the published DeepFilterNet3 checkpoint or a per-source commercial-training/derived-weight rights matrix. A permissive weight license does not by itself establish the underlying training-data rights. A recent open upstream issue also asks for explicit confirmation that released checkpoint binaries are covered by the stated license; despite the README's broad code-and-weights wording, do not treat that open question as a substitute for an exact pinned release's complete license/NOTICE and author confirmation.
+
+Required before reconsideration:
+- pin the exact official DeepFilterNet3 release and every ONNX/config sidecar; verify exact bytes and SHA-256 locally;
+- archive the exact MIT/Apache license texts, copyright notices and all transitive runtime notices;
+- obtain an authoritative dataset manifest naming every speech, noise and RIR source, version and license, with commercial training and derived-weight redistribution permission;
+- establish the precise checkpoint-specific redistribution grant in writing if any scope remains ambiguous;
+- export reproducibly to ONNX with true FP16 graph computation, inspect recurrent/state and sample-rate contracts, and validate numerical parity;
+- benchmark speech preservation, music/transient artifacts, latency, memory and thermals on Android and iOS using identical model bytes.
+
+Do not add DeepFilterNet3 to the production model catalog or signed manifest yet. Keep the existing deterministic spectral denoiser operational as the current baseline; the candidate may be evaluated in an isolated spike only after rights evidence is obtained. No DeepFilterNet binary has been downloaded or added by this review.
+
+Primary evidence:
+- Upstream README states code and model weights are dual-licensed MIT or Apache-2.0 and documents the HDF5 training-data inputs: https://github.com/Rikorose/DeepFilterNet
+- Upstream license file: https://github.com/Rikorose/DeepFilterNet/blob/main/DeepFilterNet/LICENSE
+- Upstream training instructions: https://github.com/Rikorose/DeepFilterNet#training
+- Open checkpoint-scope clarification issue: https://github.com/Rikorose/DeepFilterNet/issues/712
