@@ -192,7 +192,7 @@ jobs:
           rights = artifact["properties"]["training_data_rights"]
           assert rights["properties"]["status"]["const"] == "approved"
           assert rights["properties"]["third_party_assets_reviewed"]["const"] is True
-          assert {"source_url", "attribution_text"} <= set(rights["properties"]["datasets"]["items"]["required"])
+          assert {"source_url", "attribution_text", "content_manifest_sha256"} <= set(rights["properties"]["datasets"]["items"]["required"])
           print("AI model manifest v2, commercial-rights gate and FP16 delivery contract: OK")
           PY
 
