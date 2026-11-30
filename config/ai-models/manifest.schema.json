@@ -159,7 +159,8 @@
               "commercial_training_approved",
               "derived_weights_distribution_approved",
               "datasets",
-              "evidence_urls"
+              "evidence_urls",
+              "third_party_assets_reviewed"
             ],
             "properties": {
               "status": {
@@ -183,7 +184,9 @@
                     "license",
                     "license_url",
                     "commercial_use",
-                    "derived_weights_allowed"
+                    "derived_weights_allowed",
+                    "source_url",
+                    "attribution_text"
                   ],
                   "properties": {
                     "name": {
@@ -208,6 +211,16 @@
                     },
                     "derived_weights_allowed": {
                       "const": true
+                    },
+                    "source_url": {
+                      "type": "string",
+                      "format": "uri",
+                      "pattern": "^https://"
+                    },
+                    "attribution_text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Exact attribution/copyright notice to retain in NairoClip distribution where required."
                     }
                   }
                 }
@@ -220,6 +233,10 @@
                   "format": "uri",
                   "pattern": "^https://"
                 }
+              },
+              "third_party_assets_reviewed": {
+                "const": true,
+                "description": "All third-party assets embedded in the listed training datasets have been rights-reviewed for the declared use."
               }
             }
           }

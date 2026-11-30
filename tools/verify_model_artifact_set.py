@@ -96,6 +96,8 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
                 blockers.append(f"{model_id}: commercial training rights are not approved")
             if training_rights.get("derived_weights_distribution_approved") is not True:
                 blockers.append(f"{model_id}: derived-weight distribution rights are not approved")
+            if training_rights.get("third_party_assets_reviewed") is not True:
+                blockers.append(f"{model_id}: third-party training-data assets are not rights-reviewed")
             datasets = training_rights.get("datasets")
             if not isinstance(datasets, list) or not datasets:
                 blockers.append(f"{model_id}: training-data dataset evidence is missing")
@@ -112,6 +114,10 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
                         blockers.append(f"{model_id}: training dataset[{dataset_index}] has no license")
                     if not is_https_url(dataset.get("license_url")):
                         blockers.append(f"{model_id}: training dataset[{dataset_index}] has no HTTPS license URL")
+                    if not is_https_url(dataset.get("source_url")):
+                        blockers.append(f"{model_id}: training dataset[{dataset_index}] has no HTTPS source URL")
+                    if not isinstance(dataset.get("attribution_text"), str) or not dataset["attribution_text"].strip():
+                        blockers.append(f"{model_id}: training dataset[{dataset_index}] has no attribution/copyright notice")
                     if dataset.get("commercial_use") is not True:
                         blockers.append(f"{model_id}: training dataset[{dataset_index}] is not cleared for commercial use")
                     if dataset.get("derived_weights_allowed") is not True:
