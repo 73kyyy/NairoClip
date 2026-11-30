@@ -737,12 +737,11 @@ fun NativeEditorHost(
                 NativeQuickAction.PREVIEW_RENDER -> previewController.requestRenderFrame(state.playheadUs)
                 NativeQuickAction.STEP_PREVIOUS_TO_START -> seekTo(0L)
                 NativeQuickAction.STEP_PREVIOUS -> {
-                    val previous = state.timeline?.tracks
-                        ?.flatMap { it.clips }
-                        ?.map { it.startUs }
-                        ?.filter { it < state.playheadUs }
-                        ?.maxOrNull() ?: 0L
-                    seekTo(previous)
+                    val previous = NativeQuickActionGestureContract.previousTimelineAnchor(
+                        state.timeline?.tracks.orEmpty(),
+                        state.playheadUs
+                    )
+                    previous?.let(::seekTo)
                 }
                 else -> onOpenLegacyAction?.invoke(action) ?: onOpenLegacy()
             }
