@@ -80,7 +80,7 @@ struct ModelInfo {
     std::string version;
     /// 能力分类（权益门控依据）。
     ModelCapability capability = ModelCapability::None;
-    /// 是否 Pro 专属（展示用；权威判定见 modelAccessAllowed）。
+    /// 是否 Pro 专属；模型访问、下载和安装均由 modelAccessAllowed 权威判定。
     bool requiresPro = false;
 
     bool valid() const { return !id.empty() && sizeBytes > 0; }
@@ -93,9 +93,9 @@ const std::vector<ModelInfo>& builtinModelCatalog();
 const ModelInfo* findBuiltinModel(const std::string& modelId);
 
 /// 模型在该权益与时刻下是否可用（权威门控；与 Entitlement 单一事实来源一致）。
-/// - MattingHighPrecision → Entitlement::highPrecisionMatting()；
-/// - FrameInterpolation → Entitlement::frameInterpolation()；
-/// - 其余能力本地放行（次数/时长配额由服务端计数裁决，见文档 8.3）。
+/// - requiresPro=true 的模型必须具有有效 Pro 权益；
+/// - MattingHighPrecision / FrameInterpolation 还需通过对应能力细分校验；
+/// - 其余模型按目录 requiresPro 标志判定，不能默认放行。
 bool modelAccessAllowed(const ModelInfo& info, const Entitlement& entitlement,
                         std::int64_t nowUnix);
 
