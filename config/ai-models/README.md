@@ -12,4 +12,17 @@ The downloader rejects a missing manifest, signature, public key, unsupported sc
 
 **Do not create a production manifest from the estimated sizes in planning documents.** Every artifact must first have a fixed upstream revision, commercial-use license review, validated FP16 conversion, exact byte size, SHA-256, ONNX input/output signature, and Android/iOS/desktop compatibility evidence. The same model artifact and hash must be used on Android and iOS.
 
-\n\n## Exact artifact footprint audit\n\nAfter the final FP16 ONNX artifacts and all sidecar files (ONNX external-data shards, tokenizers, OCR dictionaries, configs and other runtime payloads) are staged under `models/<model_id>/`, run:\n\n```bash\npython3 tools/audit_model_artifacts.py --root models --json reports/model-artifact-sizes.json\npython3 tools/test_audit_model_artifacts.py\n```\n\nThe auditor measures actual file bytes and SHA-256 values. It counts every physical file once, including sidecars; two separate physical copies count twice even if their hashes match. Shared features must reference one physical artifact path to avoid duplicate storage. Any `.part` download, empty file or symlink makes the report incomplete and exits non-zero. This is a disk-footprint measurement tool, not a model exporter: it cannot turn source checkpoints into FP16 ONNX artifacts.\n\nNo production manifest is committed yet. The 12 Core catalog entries now identify concrete model families, including NanoVSR-644k for temporal video super-resolution. They remain marked pending and cannot be downloaded or installed until exact converted artifacts, signed manifest metadata and catalog values are reviewed.
+## Exact artifact footprint audit
+
+After the final FP16 ONNX artifacts and all sidecar files (ONNX external-data shards, tokenizers, OCR dictionaries, configs and other runtime payloads) are staged under `models/<model_id>/`, run:
+
+```bash
+python3 tools/audit_model_artifacts.py --root models --json reports/model-artifact-sizes.json
+python3 tools/test_audit_model_artifacts.py
+```
+
+The auditor measures actual file bytes and SHA-256 values. It counts every physical file once, including sidecars; two separate physical copies count twice even if their hashes match. Shared features must reference one physical artifact path to avoid duplicate storage. Any `.part` download, empty file, symlink or total above 1.3 GiB makes the report incomplete and exits non-zero. The limit is configurable with `--max-bytes`, but production acceptance must retain the 1.3 GiB ceiling.
+
+This is a disk-footprint measurement tool, not a model exporter: it cannot turn source checkpoints into FP16 ONNX artifacts.
+
+No production manifest is committed yet. The 12 Core catalog entries identify concrete model families, including NanoVSR-644k for temporal video super-resolution. They remain marked pending and cannot be downloaded or installed until exact converted artifacts, signed manifest metadata and catalog values are reviewed.
