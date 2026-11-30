@@ -1,5 +1,6 @@
 package com.nairoclip.app
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -228,7 +229,20 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
             Text(title, fontWeight = FontWeight.SemiBold)
             if(selected) Text("已选择", color = NcText, fontSize = 12.sp)
         }
-        Text(price, fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+        if (title == "月卡") {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
+                Box {
+                    Text("¥29/月", fontSize = 16.sp, color = NcMuted)
+                    Canvas(Modifier.matchParentSize()) {
+                        drawLine(NcMuted, androidx.compose.ui.geometry.Offset(0f, 0f),
+                            androidx.compose.ui.geometry.Offset(size.width, size.height), strokeWidth = 2.dp.toPx())
+                    }
+                }
+                Text("¥9 首月", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = NcText)
+            }
+        } else {
+            Text(price, fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+        }
         Text(detail, color = NcMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
         Text("包含 Pro 专业功能；AI 功能按实际服务额度与模型可用性使用。", color = NcMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
     }
