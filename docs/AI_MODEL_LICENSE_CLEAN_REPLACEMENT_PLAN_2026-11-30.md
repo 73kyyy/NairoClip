@@ -88,3 +88,25 @@ The following must not be fetched into production staging, packaged in APK/iOS/d
 ## 7. Current delivery truth
 
 This plan is not a claim that replacements are already complete. At the time of writing, no replacement model binaries have been fetched, retrained, FP16-converted, or accepted into a production manifest by this document. The production gate remains fail-closed. The task is to replace restricted or uncleared checkpoints without reducing the specified product capabilities, not to weaken the licensing rules to meet a schedule.
+
+
+## 2026-11-30 clean training-data routes identified
+
+These are **dataset/asset routes for NairoClip-owned retraining**, not ready-made model checkpoints. They do not clear any previously trained public weights, and they do not authorize downloading a blocked checkpoint.
+
+### Depth, optical flow, camera geometry and synthetic video
+
+- **TartanAir V2** is a viable first dataset candidate for depth and optical-flow training: its official documentation lists RGB, depth, optical flow, camera pose, LiDAR, segmentation and IMU modalities, and states the dataset is CC BY 4.0 while its toolkit is MIT. Pin the exact release, download manifest, subsets and per-file checksums before use. Preserve CC BY attribution. Official evidence: https://tartanair.org/
+- **Spring** is a second optical-flow/scene-flow/stereo candidate. Its official dataset page identifies the Spring movie assets as CC BY 4.0; the dataset record also states CC BY 4.0. The Blender software referenced in its processing metadata is GPL, so do not copy, bundle, link or make it a NairoClip runtime/build dependency. Use only the released dataset files after confirming the exact files and their data license. Official evidence: https://spring-benchmark.org/download and https://darus.uni-stuttgart.de/dataset.xhtml?persistentId=doi%3A10.18419%2FDARUS-3376
+- **Poly Haven assets** are CC0. Poly Haven explicitly permits commercial use, redistribution and AI training. This is a strong clean source for building NairoClip-owned synthetic scenes, depth maps, segmentation masks, optical flow and controlled low/high-resolution pairs. The asset collection must still be pinned by exact asset ID, version/download URL and SHA-256; do not scrape the site or bundle the API implementation. Official evidence: https://polyhaven.com/license and https://docs.polyhaven.com/en/faq
+- A controlled NairoClip synthetic-data generator can render paired clean/degraded frames and exact geometry labels from CC0 assets. The generator itself must use an approved permissive toolchain; GPL software such as Blender must not become a shipped/runtime dependency. Keep scene manifests, random seeds, asset licenses, source hashes and generated-data hashes for audit.
+
+### Immediate retraining priority
+
+1. Depth map: train a compact monocular depth model from scratch using TartanAir V2 depth/pose labels plus controlled Poly Haven CC0 synthetic scenes. Validate generalization on separately held-out environments and real phone footage captured/owned by NairoClip.
+2. Optical flow / motion compensation: train a compact flow network from scratch using TartanAir V2 and Spring, then add CC0 synthetic motion sequences for blur, rolling shutter and occlusion coverage. Do not reuse the official NeuFlow v2 checkpoint.
+3. Matting and image/video SR: use Poly Haven CC0 synthetic foreground/background composites and paired high-/low-resolution renders as an initial clean dataset route. This is not enough by itself to claim portrait hair, real-camera texture or temporal matting quality; supplement with NairoClip-owned or individually rights-cleared portrait/video captures and require human quality review.
+4. Audio denoise and stem separation: do not substitute another public checkpoint merely because its code is MIT/Apache. Build a consented NairoClip-owned recording/stem corpus or license every recording and stem for commercial training and derived-weight redistribution. Until that corpus is inventoried, these weights remain blocked.
+5. OCR and Chinese/English ASR: retain PP-OCRv6 and Whisper only as conditional audit targets. If their complete data/checkpoint chain cannot be cleared, train on NairoClip-owned or explicitly licensed documents, scene text, speech and transcripts; preserve the same language and accuracy requirements.
+
+The CC BY 4.0 and CC0 dataset/asset licenses are permissive for commercial use subject to their terms and attribution obligations; they are not copyleft source-code licenses. This assessment is limited to the cited dataset/asset material and does not waive third-party files, software tools, marks, privacy/personality rights, or other embedded assets. No training has yet run, and no replacement checkpoint or model artifact is claimed to exist.
