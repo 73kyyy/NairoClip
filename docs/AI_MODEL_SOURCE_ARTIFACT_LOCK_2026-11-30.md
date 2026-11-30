@@ -76,6 +76,20 @@ Before any admission:
 No GTCRN binary has been downloaded into NairoClip, converted to FP16, or admitted to the signed model manifest by this source-lock update.
 
 
+
+## Fifth source candidate: Mini-BS-RoFormer V2.5 46.2M (commercial-rights blocked)
+
+Candidate source page: https://huggingface.co/HiDolen/Mini-BS-RoFormer-V2.5-46.2M
+The model card identifies a 46.2M-parameter, BF16 music source-separation model, 44.1 kHz input and 8-second chunking, with bass/drums/other/vocals outputs. The model page currently declares MIT and lists a `model.safetensors` file displayed as approximately 92.4 MB (the repository's total display is approximately 189 MB). These are rounded UI values, not exact byte counts or SHA-256 values.
+
+The decisive issue is the disclosed training dataset: CLAPv2/MUSDB18-HQ. The official MUSDB18-HQ Zenodo record states that the material is for educational purposes and must not be used commercially without express permission from the relevant copyright holders. The dataset is composite, including MedleyDB material under CC BY-NC-SA and other separately restricted recordings. Consequently, the model card's MIT label does not establish that the trained weights can be commercially redistributed or used in NairoClip. See:
+- Official dataset record and explicit commercial-use restriction: https://zenodo.org/records/3338373
+- Dataset composition and academic-use restriction: https://sigsep.github.io/datasets/musdb.html
+- Candidate model card: https://huggingface.co/HiDolen/Mini-BS-RoFormer-V2.5-46.2M
+
+Decision: do not download, package, or release these weights for NairoClip unless written permissions from all applicable rights holders expressly cover commercial training and redistribution of derivative weights. Preserve the four-stem separation capability in the product plan; replace this checkpoint with a model retrained on commercially cleared data or obtain a separately cleared checkpoint. No source revision, exact byte count, or SHA-256 is locked here because the commercial-rights gate fails first.
+
+
 ## Next source groups
 
 Continue source-lock work independently for Whisper Small multilingual, GTCRN, Mini-BS-RoFormer V2.5, Practical-RIFE 4.26, Real-ESRGAN x4plus, NanoVSR-644k, and the remaining selected capabilities. Keep any checkpoint with unresolved commercial training-data, weight redistribution, or third-party asset rights blocked. DeepLPF and NeuFlow v2 require NairoClip-owned retraining on commercially cleared datasets; the official checkpoints remain excluded.
