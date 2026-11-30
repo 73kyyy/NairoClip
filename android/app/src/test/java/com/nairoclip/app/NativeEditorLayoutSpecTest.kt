@@ -36,8 +36,8 @@ class NativeEditorLayoutSpecTest {
     fun previewExpandAndTimelineRulerKeepReferenceGeometry() {
         assertEquals(36, NativeEditorLayoutSpec.PREVIEW_EXPAND_DIAMETER_DP)
         assertEquals(27, NativeEditorLayoutSpec.RULER_HEIGHT_DP)
-        assertEquals(3, NativeEditorLayoutSpec.RULER_TICK_HEIGHT_DP)
-        assertEquals(4, NativeEditorLayoutSpec.RULER_MAJOR_TICK_HEIGHT_DP)
+        assertEquals(2, NativeEditorLayoutSpec.RULER_TICK_HEIGHT_DP)
+        assertEquals(3, NativeEditorLayoutSpec.RULER_MAJOR_TICK_HEIGHT_DP)
         assertEquals(3, NativeEditorLayoutSpec.TRANSPORT_ACTION_COUNT)
     }
 
