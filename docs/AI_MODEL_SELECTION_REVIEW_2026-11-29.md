@@ -153,3 +153,10 @@ This addendum supersedes earlier free/Pro statements in this review where they c
 - None of the newly planned capabilities is Free. The model choices remain unavailable until exact revision, weight license, FP16 ONNX bytes/hash, numerical/visual parity and Android/iOS device tests pass.
 - All new model artifacts must fit inside the existing 1.3 GiB post-install model budget; APK <=500 MiB and combined app+models <=1.8 GB. No estimated byte count may be written as an exact manifest size.
 
+## 2026-11-30 correction: point tracking entitlement and model-free features
+
+- TAPNext++ 512 / feature ID 14 is Pro-only. Any earlier table row or sentence that calls PointTracking free is superseded by this correction.
+- GPU motion-blur effect is Free: it is a user-applied visual effect implemented with shader/time sampling and has no model artifact.
+- Basic rolling-shutter / jelly correction is Free when implemented using synchronized IMU data and sensor readout-time geometry only; no neural model is required.
+- NeuFlow v2 optical-flow motion compensation and optical-flow-assisted rolling-shutter correction are Pro because they require the NeuFlow model.
+- The combined model-size budget review is in `docs/AI_FUTURE_CAPABILITIES_PLAN_2026-11-30.md` section 9. The known estimated set is 1,076.24 MB (~1.05 GiB), leaving about 255 MB under the 1.3 GiB model budget before BOPBTL global/face checkpoints and unmeasured conversion overhead. This is not a final size guarantee.
