@@ -99,6 +99,9 @@ Core 的 AI 功能级 Pro 策略（`aiFeatureRequiresPro`）为：功能 ID `1/2
 | 图片超分（3） | `real_esrgan_x4plus_fp16`、`hat_s_x4_fp16` | 禁止访问/下载/安装/启动 | 权益通过后允许（仍需模型产物验收） |
 | 人声分离（4） | `mini_bs_roformer_v2_5_fp16` | 禁止访问/下载/安装/启动 | 权益通过后允许（仍需模型产物验收） |
 | 深度图（8） | `depth_anything_3_small_fp16` | 禁止访问/下载/安装/启动 | 权益通过后允许（仍需模型产物验收） |
+| 用户选点跟踪（14） | `tapnextpp_512_fp16` | 禁止访问/下载/安装/启动 | 权益通过后允许（仍需模型产物与 PointOdyssey/Kubric-1024 权利验收） |
+| AI 智能调色（17） | `deeplpf_fp16` | 禁止访问/下载/安装/启动 | 权益通过后允许（仍需权重与训练数据权利验收） |
+| 运动补偿（18） | `neuflow_v2_fp16` | 禁止访问/下载/安装/启动 | 权益通过后允许（仅 NairoClip 自训且数据权利验收后） |
 | 智能抠像（1） | 暂无获批本地模型 | 禁止 Pro 功能 | 仅服务端确认 Pro 后允许 |
 
 当前免费模型目录项：Whisper Small 多语言 ASR、GTCRN 语音增强降噪、PP-OCRv6 Small（detector + recognizer + 字典）、EdgeTAM 视频对象分割与遮罩传播、RF-DETR Nano 通用目标检测、NanoVSR-644k 视频时序超分。TAPNext++ 512 点跟踪是 Pro，不属于免费模型目录。以上模型身份均已确定，不再使用泛化占位 ID；GTCRN、Mini-BS-RoFormer、EdgeTAM、TAPNext++ 与 Depth Anything 3 Small 当前另有训练数据权利阻断，不能因代码/模型卡标注 MIT/Apache-2.0 就视为权重可商用。TAPNext++ 的 Apache-2.0 checkpoint 不等于 PointOdyssey/Kubric-1024 训练素材商用权已清除；DA3-SMALL 的 Apache-2.0 模型卡也不替代完整训练数据权利清单。所有产物仍须通过固定 revision、FP16 转换、SHA-256、张量签名、移动端性能和真实 Session 验收。以上“允许”只表示会员门控通过，不代表模型已下载、产物已验收或推理 Session 可执行。所有模型仍受全软件在线心跳门禁约束。 `nc_ai_feature_access` 的返回值也只代表全局在线授权与登录/Pro 权益门控，不代表模型或推理运行时已就绪。Android/iOS Facade 已分别暴露 `entitlementAllowed`、`canDownload` 与 `runtimeReady`：`entitlementAllowed` 只表示 Core 全局在线授权 + Pro 门控通过；由于应用内签名 manifest verifier 和正式下载传输器尚未接通，`canDownload` 当前必须固定为 `false`，不能仅凭 catalog 的 size/version 字段推断清单已验签；由于 feature→model resolver、真实 Adapter、Execution Provider 与 Session readiness 尚未交付，`runtimeReady` 也必须保持 `false`。UI 不得仅凭 `nc_ai_feature_access == 1` 或 `allowed == 1` 启动 AI 任务；只有运行时真实 Session 验证通过后，才可开放任务执行。
