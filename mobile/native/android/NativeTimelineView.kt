@@ -305,12 +305,10 @@ class NativeTimelineView(context: Context) : View(context) {
             // track deletion do not retain stale RenderNodes indefinitely.
             trackControlBlurNodes.keys.retainAll(detachedTracks.map { it.id }.toSet())
             tracksChanged = true
-            if (selectedClip != null && tracks.none { track ->
-                    track.id == selectedClip!!.first &&
-                        track.visible &&
-                        !track.locked &&
-                        track.clips.any { it.id == selectedClip!!.second }
-                }) {
+            val selection = selectedClip
+            if (selection != null &&
+                !hasEditableNativeTimelineClip(tracks, selection.first, selection.second)
+            ) {
                 selectedClip = null
             }
         }
