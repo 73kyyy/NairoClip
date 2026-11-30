@@ -86,7 +86,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     verify(self.manifest, self.root)
 
-    def test_apk_partition_budget_overflow_fails(self):
+    def test_apk_payload_over_500_mib_is_not_rejected_by_old_cap(self):
         payload = b"apk-model"
         data = {
             "schema_version": 2,
@@ -96,7 +96,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
                 **self.license_metadata(),
                 "model_id": "tiny",
                 "path": "encoder.bin",
-                "size_bytes": len(payload),
+                "size_bytes": 500 * 1024 * 1024 + 1,
                 "sha256": hashlib.sha256(payload).hexdigest(),
                 "delivery": "apk",
             }],
@@ -105,11 +105,11 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         (self.root / "whisper").rmdir()
         (self.root / "tiny").mkdir()
         (self.root / "tiny" / "encoder.bin").write_bytes(payload)
-        data["artifacts"][0]["size_bytes"] = 500 * 1024 * 1024 + 1
         self.manifest.write_text(json.dumps(data), encoding="utf-8")
         report = verify(self.manifest, self.root, delivery="apk")
-        self.assertFalse(report["complete"])
-        self.assertTrue(any("APK model payload total exceeds staging budget" in item for item in report["blockers"]))
+        self.assertGreater(report["apk_payload_bytes"], 500 * 1024 * 1024)
+        self.assertFalse(any("APK model payload total exceeds staging budget" in item for item in report["blockers"]))
+        self.assertTrue(any("size mismatch" in item for item in report["blockers"]))
 
     def test_exact_manifest_set_passes(self):
         report = verify(self.manifest, self.root)
