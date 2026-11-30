@@ -168,6 +168,9 @@ jobs:
         # 这里直接调真编译器，两种配置各验一遍。
         run: python3 tools/check_cond_compile.py .
 
+      - name: AI 模型实际文件体积审计器自检
+        run: python3 tools/test_audit_model_artifacts.py
+
       - name: AI 模型清单与下载器静态检查
         run: |
           bash -n tools/fetch_models.sh
