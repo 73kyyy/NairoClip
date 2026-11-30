@@ -13,7 +13,8 @@ internal object NativeTimelineCrossTrackSpec {
         rowHeight: Float,
         rowGap: Float,
         tracks: List<NativeTimelineTrack>,
-        sourceTrackIndex: Int
+        sourceTrackIndex: Int,
+        sourceClipId: Long? = null
     ): Int? {
         if (!y.isFinite() || !rulerHeight.isFinite() ||
             !verticalScrollOffset.isFinite() || !rowHeight.isFinite() ||
@@ -31,6 +32,27 @@ internal object NativeTimelineCrossTrackSpec {
         if (!target.visible || target.locked || target.engineIndex < 0 ||
             target.engineIndex == sourceTrackIndex
         ) return null
+        if (sourceClipId != null) {
+            val sourceTrack = tracks.firstOrNull { it.engineIndex == sourceTrackIndex } ?: return null
+            val sourceClip = sourceTrack.clips.firstOrNull { it.id == sourceClipId } ?: return null
+            if (!isCompatible(target.trackType, sourceTrack.trackType, sourceClip.mediaType)) return null
+        }
         return target.engineIndex
+    }
+
+    /** Mirrors core trackAcceptsClipType/validateClipPlacement for media-backed clips. */
+    internal fun acceptsClip(targetTrackType: Int, sourceTrackType: Int, mediaType: Int): Boolean =
+        isCompatible(targetTrackType, sourceTrackType, mediaType)
+
+    private fun isCompatible(targetTrackType: Int, sourceTrackType: Int, mediaType: Int): Boolean {
+        if (targetTrackType !in 0..4 || sourceTrackType !in 0..4) return false
+        return when (mediaType) {
+            0 -> targetTrackType == 0 || targetTrackType == 1 // video carries picture and optional audio
+            1 -> targetTrackType == 1
+            2 -> targetTrackType == 0
+            3 -> true // Unknown media is explicitly allowed by the core compatibility contract
+            -1 -> targetTrackType == sourceTrackType // text/compound records without an asset type
+            else -> false
+        }
     }
 }
