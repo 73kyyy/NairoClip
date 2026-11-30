@@ -8,7 +8,7 @@ The production manifest belongs here, outside the ignored `/models/` weights dir
 - Trusted public key: `keys/model-manifest-public.pem` (must be provisioned and reviewed separately).
 - Downloaded weights: `/models/<model_id>/<path>` (ignored by Git; never commit model binaries).
 
-The downloader rejects a missing manifest, signature, public key, unsupported schema, non-HTTPS URL, missing exact byte count, invalid SHA-256, or total download budget above 1.3 GiB. This leaves up to 500 MiB for the APK while respecting the 1.8 GiB combined application + model ceiling.
+The signed downloader has two explicit delivery modes. `NC_MODEL_DELIVERY=download` stages post-install models under `/models/<model_id>/` and enforces the 1.3 GiB download budget. `NC_MODEL_DELIVERY=apk` stages APK-resident models under `android/app/src/main/assets/models/<model_id>/` and conservatively caps their uncompressed payload at 500 MiB; the final APK is separately checked against the 500 MiB package ceiling. Both modes require the same signed manifest and verify exact bytes and SHA-256. The combined release target remains APK ≤500 MiB plus downloaded models ≤1.3 GiB.
 
 **Do not create a production manifest from the estimated sizes in planning documents.** Every artifact must first have a fixed upstream revision, commercial-use license review, validated FP16 conversion, exact byte size, SHA-256, ONNX input/output signature, and Android/iOS/desktop compatibility evidence. The same model artifact and hash must be used on Android and iOS.
 
@@ -36,4 +36,21 @@ python3 tools/verify_model_artifact_set.py --manifest config/ai-models/manifest.
 python3 tools/test_verify_model_artifact_set.py
 ```
 
-This second check rejects missing manifest files, unlisted payloads (including forgotten ONNX external-data shards), duplicate manifest paths, unsafe/non-canonical relative paths, symlink roots, size/hash mismatches, and manifest totals above the 1.3 GiB ceiling. The `--delivery download` partition is used for post-install payloads; `delivery: apk` artifacts are intentionally excluded from that downloader and must be packaged by the Android build from the separately staged APK artifact set. It does not replace detached-signature verification: production downloads must still pass `tools/fetch_models.sh` signature validation. A release is not accepted unless both the manifest set verifier and physical footprint auditor pass.
+This second check rejects missing manifest files, unlisted payloads (including forgotten ONNX external-data shards), duplicate manifest paths, unsafe/non-canonical relative paths, symlink roots, and size/hash mismatches. The download partition alone is charged against the 1.3 GiB budget; APK-resident payloads are checked against the 500 MiB staging ceiling and the final APK size gate. It does not replace detached-signature verification: production downloads must still pass `tools/fetch_models.sh` signature validation. A release is not accepted unless both the manifest set verifier and physical footprint auditor pass.
+
+
+## Delivery commands
+
+Stage post-install downloads (the default):
+
+```bash
+NC_MODEL_DELIVERY=download tools/fetch_models.sh
+```
+
+Stage APK-resident models into Android assets before assembling the APK:
+
+```bash
+NC_MODEL_DELIVERY=apk tools/fetch_models.sh
+```
+
+Both commands require a production signed manifest, signature, and trusted public key. The APK staging mode is a build-time operation; it is not part of the post-install model downloader.
