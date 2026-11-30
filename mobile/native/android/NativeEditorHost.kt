@@ -224,6 +224,7 @@ fun NativeEditorHost(
     var transitionTypes by remember { mutableStateOf<List<Pair<Int, String>>>(emptyList()) }
     var transitionTypesReadError by remember { mutableStateOf<String?>(null) }
     var subtitleCues by remember { mutableStateOf<List<NativeEditorCommandAdapter.SubtitleCueState>>(emptyList()) }
+    var subtitleCuesReadError by remember { mutableStateOf<String?>(null) }
     var keyframeRevision by remember { mutableStateOf(0) }
 
     fun publishPanelCommand(
@@ -381,7 +382,14 @@ fun NativeEditorHost(
     LaunchedEffect(state.timeline, state.history, keyframeRevision) {
         val result = withContext(Dispatchers.IO) { adapter.readSubtitles() }
         currentCoroutineContext().ensureActive()
-        subtitleCues = if (result.ok) result.value.orEmpty() else emptyList()
+        if (result.ok && result.value != null) {
+            subtitleCues = result.value
+            subtitleCuesReadError = null
+        } else {
+            // Keep the last known-good cues; an empty list must mean a
+            // successful read of an empty subtitle track, never a read failure.
+            subtitleCuesReadError = result.error ?: "读取字幕列表失败"
+        }
     }
 
     LaunchedEffect(state.selectedClip, state.timeline, state.history, keyframeRevision, clipEffectSpecs) {
@@ -580,6 +588,7 @@ fun NativeEditorHost(
         transitionTypes = transitionTypes,
         transitionTypesReadError = transitionTypesReadError,
         subtitleCues = subtitleCues,
+        subtitleCuesReadError = subtitleCuesReadError,
         onTransformChanged = { track, clipId, value ->
             val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
             val nextAnchor = pendingAnchor ?: anchor
