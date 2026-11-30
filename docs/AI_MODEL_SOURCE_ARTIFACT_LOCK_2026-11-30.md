@@ -54,3 +54,28 @@ Raw source pair total: 31,039,890 bytes (about 29.60 MiB). This is the upstream 
 ## Next source groups
 
 Continue source-lock work independently for Whisper Small multilingual, GTCRN, Mini-BS-RoFormer V2.5, Practical-RIFE 4.26, Real-ESRGAN x4plus, NanoVSR-644k, and the remaining selected capabilities. Keep any checkpoint with unresolved commercial training-data, weight redistribution, or third-party asset rights blocked. DeepLPF and NeuFlow v2 require NairoClip-owned retraining on commercially cleared datasets; the official checkpoints remain excluded.
+
+
+## Second pinned source group: Whisper Small multilingual
+
+The Hugging Face `openai/whisper-small` repository exposes the original multilingual checkpoint and tokenizer/configuration sidecars. The `model.safetensors` file is pinned to the file revision `1450e63`.
+
+| Component | Source | Pinned file revision | Source bytes | SHA-256 |
+|---|---|---|---:|---|
+| Whisper Small weights | https://huggingface.co/openai/whisper-small/blob/main/model.safetensors | `1450e63` | 967 MB (Hugging Face rounded display; exact bytes must be read from the downloaded file metadata) | `1d7734884874f1a1513ed9aa760a4f8e97aaa02fd6d93a3a85d27b2ae9ca596b` |
+
+Hugging Face reports the source file's Xet object hash as `62dcf690f983526bafef1805b450eeb2f7e2182f4f35c79ccb7fd82ae7d29dc0`; this is not the SHA-256 and must not be substituted for it. The source checkpoint is roughly 967 MB, not the final FP16 artifact size.
+
+Required sidecars to pin from the same immutable repository revision include `config.json`, `generation_config.json`, `preprocessor_config.json`, `tokenizer.json`, `tokenizer_config.json`, `vocab.json`, `merges.txt`, `normalizer.json`, `special_tokens_map.json`, and `added_tokens.json`. Do not package the redundant Flax, TensorFlow, and PyTorch copies when selecting the safetensors source.
+
+The Whisper upstream repository declares MIT licensing for the project/model distribution. Keep the exact upstream license and notices with the package. Training-data and third-party provenance still require explicit review under the schema-v2 production rights gate.
+
+Whisper source acceptance remains pending until the complete safetensors file and all required sidecars are downloaded from the pinned source revision, their exact byte counts and hashes are recomputed, and a reproducible FP16-compute ONNX encoder/decoder export is validated. The final package must preserve Chinese/English recognition, timestamp tokens, KV-cache behavior, and deterministic tokenizer compatibility. No forced-alignment model or translation task is introduced.
+
+## Third pinned source group: Practical-RIFE 4.26
+
+The official Practical-RIFE README links the 4.26 trained-model archive (dated 2024-09-21) and states that linked trained models are under the same MIT license as the project. The official archive is the Google Drive file `1gViYvvQrtETBgU1w8axZSsr7YUuw31uy`.
+
+A public technical audit reports a byte-identical v4.26 checkpoint at 24,636,301 bytes with SHA-256 `45c7f74156704769dc9f85cfcaf8552e1e926f9399dcfa3a553dee88fac6f53f`, matching the official archive. Treat this as a checksum lead only: the checkpoint must still be fetched from the official author-linked archive and independently rehashed before acceptance. The original checkpoint is a PyTorch `flownet.pkl`, not a production ONNX deliverable.
+
+The export must preserve the v4.26 network tensor set, inference scale list, timestep semantics, padding, color handling, and multi-frame behavior. The converted ONNX must pass FP16-compute graph inspection and FP32-reference parity tests before manifest admission. The README's MIT weight statement is recorded, but the exact training-data and third-party asset provenance still requires review. No source or converted RIFE binary has been added to this repository by this documentation update.
