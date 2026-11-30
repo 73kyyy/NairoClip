@@ -397,6 +397,11 @@ NC_TEST(TaskCapi, AiBeginFailsClosedWithoutCreatingFailureState) {
     }
     // 没有真实运行任务时，不能伪造进度/失败状态。
     NC_CHECK_EQ(nc_ai_task_fail(ed, "模型未下载", 1), NC_ERROR_UNSUPPORTED);
-    NC_CHECK(nc_ai_task_failure_text(ed) == nullptr);
+    char* failureText = nc_ai_task_failure_text(ed);
+    NC_CHECK(failureText != nullptr);
+    if (failureText != nullptr) {
+        NC_CHECK(std::string(failureText).empty());
+        nc_free_string(failureText);
+    }
     nc_editor_destroy(ed);
 }
