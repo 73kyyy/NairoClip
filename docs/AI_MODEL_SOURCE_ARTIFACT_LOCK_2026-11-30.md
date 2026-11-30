@@ -245,3 +245,23 @@ Evidence:
 - Official MIT LICENSE: https://github.com/fabiotosi92/ZipDepth/blob/91f3fd21e131641f51e8d35736d1958350180e3a/LICENSE
 - Official README and checkpoint/mobile export instructions: https://github.com/fabiotosi92/ZipDepth/blob/91f3fd21e131641f51e8d35736d1958350180e3a/README.md
 - The README's training-data and teacher provenance section identifies the 17-domain source list and Depth Anything V2 Large pseudo-label generation.
+
+## Twelfth source candidate: Longpipe portrait/video matting — conditional, not yet admitted
+
+Official sources:
+- Model card and official ONNX exports: https://huggingface.co/Longpipe/longpipe
+- Dataset/weight licensing statement: https://longpipe.dev/docs/licensing/
+- ONNX runtime/export guidance: https://longpipe.dev/docs/onnx/
+- Architecture and temporal-stability description: https://longpipe.dev/docs/architecture/
+
+The official project declares MIT for its SDK and distributed pretrained weights, and publishes ONNX exports intended for native/mobile runtimes. Its architecture combines an EfficientNet-Lite-derived encoder with a matte head and optical-flow head; the temporal path warps the prior alpha matte and gates it using flow confidence. This is materially closer to NairoClip's required soft-alpha video matting than a binary segmentation model. The official model card identifies release v0.0.5 and ONNX opset 17/18.
+
+**Status: CONDITIONAL / DO NOT SHIP YET.** The project documents P3M-10k (MIT), AISegment Matting Human Dataset (claimed MIT), COCO and OpenImages (CC BY 4.0), synthetic Z-Image data (Apache-2.0), a consented private webcam-video dataset, BiRefNet pseudo-labels and an EfficientNet-Lite Apache-2.0 initialization. However:
+- the AISegment source images are described by its dataset repository as originating from Flickr, Baidu and Taobao; the complete per-image commercial training and derived-weight chain is not independently evidenced by that README;
+- the exact upstream weight release files, notices, hashes and full third-party dependency notices still need to be pinned and reviewed;
+- confirm the precise model/weights license text and attribution obligations from the pinned release, rather than relying only on the summary page;
+- validate the ONNX model's alpha semantics, hair/edge quality, temporal occlusion handling, recurrent state behavior, Android/iOS identical bytes, FP16 graph compute, latency, peak RAM and thermal performance.
+
+Do not silently replace the existing matting interface or mark the candidate production-ready. Preserve the current C++ MattingEstimator API while the model source is blocked. If any training-data right cannot be established, use only the architecture ideas and retrain from scratch on NairoClip-cleared portrait/video data with a cleared teacher. Longpipe's own published checkpoint must remain outside the signed production manifest until every item above is closed.
+
+Supporting primary evidence: Longpipe's licensing page lists the training sources and states MIT for code and weights; its architecture page describes flow-guided temporal alpha stabilization; its model card describes official ONNX exports. The AISegment dataset README describes source image origins as Flickr, Baidu and Taobao.
