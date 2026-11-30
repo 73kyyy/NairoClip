@@ -6941,16 +6941,25 @@ int32_t nc_ai_task_begin_ex(NcEditor* editor, int32_t feature, uint64_t target_i
     if (!aiFeatureFromInt(feature, featureType) || featureType == AiFeatureType::None) {
         return taskError(NC_ERROR_INVALID_ARGUMENT, "未指定 AI 功能类型", out_error);
     }
-    contract::TaskConfig config;
-    if (heartbeat_timeout_ms > 0) config.heartbeatTimeoutMs = heartbeat_timeout_ms;
-    config.totalTimeoutMs = total_timeout_ms;
-    std::string failure;
-    if (!editor->aiTask.beginEx(featureType, target_id, config, now_ms, &failure)) {
-        return taskError(NC_ERROR_UNSUPPORTED, failure.empty() ? "任务开始失败" : failure.c_str(),
-                         out_error);
+    std::string accessReason;
+    if (!appAccessAllowed(editor, static_cast<std::int64_t>(std::time(nullptr)), 1800,
+                          &accessReason)) {
+        return taskError(NC_ERROR_LOCKED, accessReason.c_str(), out_error);
     }
-    if (out_task_id != nullptr) *out_task_id = dupString(editor->aiTask.taskId());
-    return NC_OK;
+    const std::int64_t nowUnix = static_cast<std::int64_t>(std::time(nullptr));
+    if (aiFeatureRequiresPro(featureType) && !editor->entitlement.proActiveAt(nowUnix)) {
+        return taskError(NC_ERROR_LOCKED, "该 AI 功能需要有效的 Pro 会员权益", out_error);
+    }
+    (void)target_id;
+    (void)heartbeat_timeout_ms;
+    (void)total_timeout_ms;
+    (void)now_ms;
+    // Same fail-closed boundary as nc_ai_task_begin: a task registry entry is
+    // not evidence of a model artifact, execution provider or inference session.
+    return taskError(
+        NC_ERROR_UNSUPPORTED,
+        "AI 推理运行时尚未就绪：模型解析器、已验收模型制品、执行提供程序或真实推理 Session 尚未接通",
+        out_error);
 }
 
 char* nc_ai_task_failure_text(const NcEditor* editor) {
