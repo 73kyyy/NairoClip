@@ -58,7 +58,9 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         val lut: ClipLutState?,
         val colorGrade: ClipColorGradeState?,
         val mask: ClipMaskState?,
-        val opacity: Double?
+        val opacity: Double?,
+        /** Per-field failures; null values must never be mistaken for successful defaults. */
+        val readErrors: Map<String, String> = emptyMap()
     )
 
     /**
@@ -70,13 +72,25 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             val transformResult = getTransform(target)
             val transform = transformResult.value.takeIf { transformResult.ok }
             val channels = linkedMapOf<NativeParameter, List<Keyframe>>()
+            val fieldErrors = linkedMapOf<String, String>()
+            if (!transformResult.ok) {
+                fieldErrors["transform"] = transformResult.error ?: "读取变换状态失败"
+            }
             if (transform != null) {
                 NativeParameter.values().forEach { parameter ->
                     val channelResult = keyframes(target, parameter)
                     val frames = channelResult.value
                     if (channelResult.ok && !frames.isNullOrEmpty()) {
                         channels[parameter] = frames
+                    } else if (!channelResult.ok) {
+                        fieldErrors["keyframes.${parameter.name.lowercase()}"] =
+                            channelResult.error ?: "读取关键帧失败"
                     }
+                }
+            } else {
+                NativeParameter.values().forEach { parameter ->
+                    fieldErrors["keyframes.${parameter.name.lowercase()}"] =
+                        "变换状态读取失败，无法安全读取关键帧"
                 }
             }
             val audioResult = readClipAudio(target)
@@ -87,6 +101,18 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             val gradeResult = readClipColorGrade(target)
             val maskResult = readClipMask(target)
             val opacityResult = readClipOpacity(target)
+            listOf(
+                "audio" to audioResult.error,
+                "denoise" to denoiseResult.error,
+                "speedCurve" to speedCurveResult.error,
+                "filter" to filterResult.error,
+                "lut" to lutResult.error,
+                "colorGrade" to gradeResult.error,
+                "mask" to maskResult.error,
+                "opacity" to opacityResult.error
+            ).forEach { (field, message) ->
+                if (message != null) fieldErrors[field] = message
+            }
             Result(
                 true,
                 ClipEditorPanelSnapshot(
@@ -99,7 +125,8 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                     lut = lutResult.value.takeIf { lutResult.ok },
                     colorGrade = gradeResult.value.takeIf { gradeResult.ok },
                     mask = maskResult.value.takeIf { maskResult.ok },
-                    opacity = opacityResult.value.takeIf { opacityResult.ok }
+                    opacity = opacityResult.value.takeIf { opacityResult.ok },
+                    readErrors = fieldErrors
                 )
             )
         }
