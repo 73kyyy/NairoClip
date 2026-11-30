@@ -363,3 +363,8 @@ grep -rn -iE 'bgfx|vulkan|opengl|metal' core/src/*.cpp | wc -l
 
 本轮权益调整：TAPNext++ 512 点跟踪从 Free 调整为 Pro；免费模型目录收敛为 Whisper、GTCRN、PP-OCRv6、EdgeTAM、RF-DETR Nano、NanoVSR-644k 六项。模型制品尚未完成 FP16 ONNX/哈希/设备验收前不得开放推理。所有模型仍受 1.3 GiB 下载预算、500 MiB APK 和 1.8 GB 总占用硬限制。
 
+## 2026-11-30 AI entitlement and storage-budget correction
+
+不需要新增模型权重的功能纳入 Free：GPU 运动模糊特效、IMU + 逐行读出时间几何校正的基础果冻效应修复。依赖 NeuFlow v2 光流模型的运动补偿和增强型果冻校正纳入 Pro。TAPNext++ 点跟踪仍为 Pro。
+
+现有模型 + 已能估算的新增模型约 1,076.24 MB（约 1.05 GiB），低于 1.3 GiB 模型预算；暂余约 255 MB。但 BOPBTL Global/Face 权重包真实大小尚未核实，因此不能确认完整集合最终一定装得下。完整计算、逐项依据和限制见 `docs/AI_FUTURE_CAPABILITIES_PLAN_2026-11-30.md` 第 9 节。
