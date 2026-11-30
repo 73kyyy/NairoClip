@@ -340,6 +340,14 @@ class NativeEditorHostController(
         adapter.setClipMaskAndRead(target, mask)
     }
 
+    fun setClipChromaKey(
+        target: NativeEditorCommandAdapter.ClipTarget,
+        state: NativeEditorCommandAdapter.ClipChromaKeyState,
+        quality: Int
+    ): Job = runRefreshMutation {
+        adapter.setClipChromaKeyAndRead(target, state, quality)
+    }
+
     fun addEffect(
         target: NativeEditorCommandAdapter.ClipTarget,
         type: Int,
