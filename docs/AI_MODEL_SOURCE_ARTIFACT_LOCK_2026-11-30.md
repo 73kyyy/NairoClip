@@ -51,6 +51,31 @@ Raw source pair total: 31,039,890 bytes (about 29.60 MiB). This is the upstream 
 - No training-data-rights approval is claimed.
 - This record does not make PP-OCRv6 available in the app.
 
+
+## Fourth source candidate: GTCRN streaming ONNX (rights hold)
+
+Official source repository: https://github.com/Xiaobin-Rong/gtcrn
+Pinned upstream commit: `502ebfab64da7c4a9af78dcb9c6ceef1ebb01c73` (commit object; immutable source snapshot).
+
+| Candidate | Source path | Exact source bytes (GitHub tree metadata) | Git blob SHA-1 (not SHA-256) | Status |
+|---|---|---:|---|---|
+| GTCRN streaming graph | `stream/onnx_models/gtcrn.onnx` | 352,084 | `613bd97557556a296f578af0a0993da191bbf8d4` | Rights hold; not admitted |
+| GTCRN simplified graph | `stream/onnx_models/gtcrn_simple.onnx` | 535,190 | `015454eef64bd4328e6ff4946c231d4a4a632e93` | Alternative only; not admitted |
+
+The upstream repository LICENSE at the pinned commit is MIT (copyright 2024 Rong Xiaobin). The upstream README identifies the project as the official GTCRN implementation, reports 48.2K parameters and 33.0 MMAC/s, and states that pretrained weights were trained on DNS3 and VCTK-DEMAND. The streaming README describes CPU ONNX inference and acknowledges the streaming conversion work.
+
+Important distinction: the repository's MIT license is clear for the code, but the reviewed source does not independently establish the datasets' commercial-use, redistribution, and derivative-weight rights for the trained checkpoints. Therefore GTCRN weights remain blocked pending dataset and checkpoint rights evidence. The GitHub tree byte sizes and Git blob SHA-1 values are source-identification metadata only; no SHA-256 has been computed for either ONNX file.
+
+Before any admission:
+1. Obtain written/licensed provenance for DNS3/VCTK-DEMAND training material and confirm commercial distribution of derived weights is permitted.
+2. Download from the pinned official repository commit, then independently calculate SHA-256 and compare file bytes.
+3. Inspect graph inputs/outputs, opset, external data, tensor types and recurrent state contract; determine whether `gtcrn.onnx` or `gtcrn_simple.onnx` is the correct streaming graph.
+4. Export/retain a reproducible FP16-compute variant only if operator support and numerical parity pass; preserve streaming state across frame boundaries.
+5. Run Android and iOS ONNX Runtime CPU tests on the same artifact bytes, with streaming continuity and speech-quality regression tests.
+
+No GTCRN binary has been downloaded into NairoClip, converted to FP16, or admitted to the signed model manifest by this source-lock update.
+
+
 ## Next source groups
 
 Continue source-lock work independently for Whisper Small multilingual, GTCRN, Mini-BS-RoFormer V2.5, Practical-RIFE 4.26, Real-ESRGAN x4plus, NanoVSR-644k, and the remaining selected capabilities. Keep any checkpoint with unresolved commercial training-data, weight redistribution, or third-party asset rights blocked. DeepLPF and NeuFlow v2 require NairoClip-owned retraining on commercially cleared datasets; the official checkpoints remain excluded.
