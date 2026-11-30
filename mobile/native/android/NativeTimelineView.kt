@@ -67,13 +67,13 @@ data class NativeTimelineClip(
 data class NativeTimelineTrack(
     val id: Long,
     val name: String,
-    /** C ABI TrackType: 0 video, 1 audio, 2 subtitle, 3 adjustment, 4 text. */
-    val trackType: Int = -1,
     val clips: List<NativeTimelineClip> = emptyList(),
     val visible: Boolean = true,
     val muted: Boolean = false,
     val engineIndex: Int = -1,
-    val locked: Boolean = false
+    val locked: Boolean = false,
+    /** C ABI TrackType: 0 video, 1 audio, 2 subtitle, 3 adjustment, 4 text. */
+    val trackType: Int = -1
 )
 
 class NativeTimelineView(context: Context) : View(context) {
