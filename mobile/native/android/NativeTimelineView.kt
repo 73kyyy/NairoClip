@@ -894,9 +894,11 @@ class NativeTimelineView(context: Context) : View(context) {
                         invalidate()
                     } else if (
                         pendingClip != null &&
-                        kotlin.math.abs(event.x - pendingClip.downX) > touchSlop &&
-                        kotlin.math.abs(event.x - pendingClip.downX) >
-                            kotlin.math.abs(event.y - pendingClip.downY)
+                        NativeTimelineCrossTrackSpec.shouldBeginClipDrag(
+                            deltaX = event.x - pendingClip.downX,
+                            deltaY = event.y - pendingClip.downY,
+                            touchSlop = touchSlop
+                        )
                     ) {
                         selectedClip = pendingClip.trackId to pendingClip.clipId
                         onClipSelected?.invoke(pendingClip.trackIndex, pendingClip.clipId)
