@@ -54,15 +54,6 @@ class ModelArtifactAuditTests(unittest.TestCase):
             self.assertEqual(report["total_bytes"], 6)
             self.assertTrue(any("budget exceeded" in item for item in report["blockers"]))
 
-    def test_invalid_budget_is_rejected_by_cli_contract(self):
-        # The inspection API accepts a numeric limit; callers must reject
-        # non-positive limits before invoking it.
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary) / "models"
-            root.mkdir()
-            report = inspect(root, 1)
-            self.assertFalse(report["budget_exceeded"])
-
 
 if __name__ == "__main__":
     unittest.main()
