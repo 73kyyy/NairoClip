@@ -335,7 +335,7 @@ NC_TEST(AiTask, CapiLoginGate) {
     NC_CHECK_EQ(nc_ai_feature_access(editor, 1, 1, &requiresNetwork, &requiresPro, &reason), 0);
     NC_CHECK_EQ(requiresPro, 1);
     NC_CHECK(!takeString(reason).empty());
-    const std::int32_t proLocalFeatures[] = {2, 3, 4, 8};
+    const std::int32_t proLocalFeatures[] = {2, 3, 4, 8, 14};
     for (std::int32_t localFeature : proLocalFeatures) {
         requiresPro = -1;
         NC_CHECK_EQ(nc_ai_feature_access(editor, localFeature, 0, nullptr, &requiresPro, &reason), 0);
@@ -347,7 +347,7 @@ NC_TEST(AiTask, CapiLoginGate) {
     (void)takeString(reason);
 
     // 免费本地模型不要求 Pro；Pro 本地模型必须有有效会员。
-    const std::int32_t freeLocalFeatures[] = {10, 11, 12, 13, 14, 15, 16};
+    const std::int32_t freeLocalFeatures[] = {10, 11, 12, 13, 15, 16};
     for (std::int32_t localFeature : freeLocalFeatures) {
         requiresNetwork = -1;
         requiresPro = -1;
@@ -368,7 +368,7 @@ NC_TEST(AiTask, CapiLoginGate) {
 }
 
 NC_TEST(AiTask, CapiProFeatureTaskGate) {
-    const std::int32_t proFeatures[] = {1, 2, 3, 4, 8};
+    const std::int32_t proFeatures[] = {1, 2, 3, 4, 8, 14};
     for (std::int32_t feature : proFeatures) {
         NcEditor* editor = nc_editor_create();
         NC_CHECK(editor != nullptr);
