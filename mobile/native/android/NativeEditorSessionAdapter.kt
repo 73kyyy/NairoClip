@@ -2,6 +2,8 @@ package com.nairoclip.app
 
 import android.content.Context
 import android.media.MediaMetadataRetriever
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /**
@@ -19,35 +21,46 @@ data class NativeEditorSessionResult(
     val mode: NativeEditorEntryMode,
     val message: String,
     val importedCount: Int = 0,
-    val failedMaterials: List<String> = emptyList()
+    val failedMaterials: List<String> = emptyList(),
+    val savedDraftFile: String? = null
 )
 
 class NativeEditorSessionAdapter(
     private val context: Context,
     private val engine: NativeEngineBridge
 ) {
-    fun prepare(request: NativeEditorLaunchRequest): NativeEditorSessionResult =
-        when (request.mode) {
-            NativeEditorEntryMode.OPEN_DRAFT -> openDraft(request)
-            NativeEditorEntryMode.NEW_PROJECT -> createProject(request)
-            NativeEditorEntryMode.REFERENCE,
-            NativeEditorEntryMode.MUSIC_BEAT,
-            NativeEditorEntryMode.SMART_CUTOUT -> NativeEditorSessionResult(
-                success = false,
-                mode = request.mode,
-                message = "该快捷入口尚未接入对应编辑器工作流"
-            )
+    /**
+     * Engine calls and metadata probing are synchronous/native or file I/O work.
+     * Keep them off the main thread; callers should invoke this from a lifecycle
+     * coroutine. Cancellation is allowed to propagate to the caller.
+     */
+    suspend fun prepare(request: NativeEditorLaunchRequest): NativeEditorSessionResult =
+        withContext(Dispatchers.IO) {
+            when (request.mode) {
+                NativeEditorEntryMode.OPEN_DRAFT -> openDraft(request)
+                NativeEditorEntryMode.NEW_PROJECT -> createProject(request)
+                NativeEditorEntryMode.REFERENCE,
+                NativeEditorEntryMode.MUSIC_BEAT,
+                NativeEditorEntryMode.SMART_CUTOUT -> NativeEditorSessionResult(
+                    success = false,
+                    mode = request.mode,
+                    message = "该快捷入口尚未接入对应编辑器工作流"
+                )
+            }
         }
 
-    fun saveCurrentDraft(projectName: String): NativeDraft? {
+    suspend fun saveCurrentDraft(projectName: String): NativeDraft? =
+        withContext(Dispatchers.IO) { saveCurrentDraftBlocking(projectName) }
+
+    private fun saveCurrentDraftBlocking(projectName: String): NativeDraft? {
         val text = engine.saveProjectText() ?: return null
-        val safeName = projectName
+        val baseName = projectName.removeSuffix(".nclip").removeSuffix(".NCLIP")
+        val safeName = baseName
             .filter { it.isLetterOrDigit() || it == ' ' || it == '_' || it == '-' }
             .trim()
             .take(80)
             .ifBlank { "未命名项目" }
-        val fileName = if (safeName.endsWith(".nclip", ignoreCase = true)) safeName else "$safeName.nclip"
-        return NativeProjectRepository.saveDraft(context, fileName, text)
+        return NativeProjectRepository.saveDraft(context, "$safeName.nclip", text)
     }
 
     private fun openDraft(request: NativeEditorLaunchRequest): NativeEditorSessionResult {
@@ -100,20 +113,33 @@ class NativeEditorSessionAdapter(
             if (result?.optBoolean("ok", false) == true && assetId > 0L) imported += fileName
             else failed += fileName
         }
+        // Persist immediately so a newly-created empty project or a partially
+        // imported project is not lost before the editor host's first autosave.
+        val draft = saveCurrentDraftBlocking(request.projectName ?: "我的项目")
+            ?: return NativeEditorSessionResult(
+                success = false,
+                mode = request.mode,
+                message = "工程已创建，但草稿保存失败；请勿退出后重试素材导入",
+                importedCount = imported.size,
+                failedMaterials = failed
+            )
+
         if (failed.isNotEmpty()) {
             return NativeEditorSessionResult(
                 success = false,
                 mode = request.mode,
-                message = "工程已创建；${imported.size} 个素材登记成功，${failed.size} 个失败",
+                message = "工程已创建并保存；${imported.size} 个素材登记成功，${failed.size} 个失败",
                 importedCount = imported.size,
-                failedMaterials = failed
+                failedMaterials = failed,
+                savedDraftFile = draft.fileName
             )
         }
         return NativeEditorSessionResult(
             success = true,
             mode = request.mode,
-            message = if (imported.isEmpty()) "空白工程已创建" else "工程已创建，${imported.size} 个素材已登记",
-            importedCount = imported.size
+            message = if (imported.isEmpty()) "空白工程已创建并保存" else "工程已创建、保存，${imported.size} 个素材已登记",
+            importedCount = imported.size,
+            savedDraftFile = draft.fileName
         )
     }
 
