@@ -556,7 +556,9 @@ class NativeEngineBridge(
                 return
             }
             try {
-                inst.nativeRegisterTextRasterizer(AndroidTextRasterizer)
+                synchronized(inst) {
+                    if (!inst.released) inst.nativeRegisterTextRasterizer(AndroidTextRasterizer)
+                }
             } catch (e: Throwable) {
                 // 老 so 可能没有这个符号 —— 不让它影响启动
             }
@@ -564,8 +566,11 @@ class NativeEngineBridge(
 
         fun unregisterTextRasterizer() {
             pendingRasterizerRegister = false
+            val inst = instanceForSurface
             try {
-                instanceForSurface?.nativeRegisterTextRasterizer(null)
+                if (inst != null) synchronized(inst) {
+                    if (!inst.released) inst.nativeRegisterTextRasterizer(null)
+                }
             } catch (e: Throwable) {
             }
         }
@@ -575,6 +580,7 @@ class NativeEngineBridge(
            内部转发到实例 external（external 必须是非静态的，
            因为 JNI 签名带 jobject self）。 */
 
+        @Volatile
         private var instanceForSurface: NativeEngineBridge? = null
 
         /** 引擎实例尚未创建时收到的「注册文本栅格化器」请求。 */
@@ -587,15 +593,18 @@ class NativeEngineBridge(
         fun attachSurface(surface: android.view.Surface?, width: Int, height: Int): Boolean {
             val inst = instanceForSurface ?: return false
             return try {
-                inst.nativeAttachSurface(surface, width, height)
+                synchronized(inst) { !inst.released && inst.nativeAttachSurface(surface, width, height) }
             } catch (e: Throwable) {
                 false
             }
         }
 
         fun detachSurface() {
+            val inst = instanceForSurface
             try {
-                instanceForSurface?.nativeDetachSurface()
+                if (inst != null) synchronized(inst) {
+                    if (!inst.released) inst.nativeDetachSurface()
+                }
             } catch (e: Throwable) {
             }
         }
@@ -603,7 +612,7 @@ class NativeEngineBridge(
         fun blitFrame(handle: Long, timeUs: Long): Boolean {
             val inst = instanceForSurface ?: return false
             return try {
-                inst.nativeBlitFrame(handle, timeUs)
+                synchronized(inst) { !inst.released && inst.nativeBlitFrame(handle, timeUs) }
             } catch (e: Throwable) {
                 false
             }
@@ -613,7 +622,7 @@ class NativeEngineBridge(
         fun installCrashHandler(dir: String): Boolean {
             val inst = instanceForSurface ?: return false
             return try {
-                inst.nativeInstallCrashHandler(dir)
+                synchronized(inst) { !inst.released && inst.nativeInstallCrashHandler(dir) }
             } catch (e: Throwable) {
                 false
             }
@@ -632,7 +641,7 @@ class NativeEngineBridge(
         fun setPreviewCacheBudget(bytes: Long): Boolean {
             val inst = instanceForSurface ?: return false
             return try {
-                inst.nativePreviewSetCacheBudget(bytes) == 0
+                synchronized(inst) { !inst.released && inst.nativePreviewSetCacheBudget(bytes) == 0 }
             } catch (e: Throwable) {
                 false
             }
@@ -642,7 +651,7 @@ class NativeEngineBridge(
         fun previewCacheBudget(): Long {
             val inst = instanceForSurface ?: return -1L
             return try {
-                inst.nativePreviewGetCacheBudget()
+                synchronized(inst) { if (inst.released) -1L else inst.nativePreviewGetCacheBudget() }
             } catch (e: Throwable) {
                 -1L
             }
@@ -652,7 +661,7 @@ class NativeEngineBridge(
         fun releaseMemory(level: Int): Long {
             val inst = instanceForSurface ?: return 0L
             return try {
-                inst.nativeReleaseMemory(level)
+                synchronized(inst) { if (inst.released) 0L else inst.nativeReleaseMemory(level) }
             } catch (e: Throwable) {
                 0L
             }
@@ -661,7 +670,7 @@ class NativeEngineBridge(
         fun surfaceReady(): Boolean {
             val inst = instanceForSurface ?: return false
             return try {
-                inst.nativeSurfaceReady()
+                synchronized(inst) { !inst.released && inst.nativeSurfaceReady() }
             } catch (e: Throwable) {
                 false
             }
@@ -682,10 +691,13 @@ class NativeEngineBridge(
          */
         /** Clear static JNI forwarding only when the released instance is still bound. */
         fun unbindInstance(inst: NativeEngineBridge) {
-            if (instanceForSurface === inst) instanceForSurface = null
+            synchronized(inst) {
+                if (instanceForSurface === inst) instanceForSurface = null
+            }
         }
 
         fun bindInstance(inst: NativeEngineBridge, cacheBudgetBytes: Long = 0L) {
+            if (inst.released) return
             instanceForSurface = inst
             /* 引擎就绪 —— 补注册启动阶段排队的文本栅格化器。 */
             if (pendingRasterizerRegister) {
@@ -694,7 +706,10 @@ class NativeEngineBridge(
             }
             if (cacheBudgetBytes > 0) {
                 try {
-                    inst.nativePreviewSetCacheBudget(cacheBudgetBytes)
+                    synchronized(inst) {
+                        if (inst.released) return
+                        inst.nativePreviewSetCacheBudget(cacheBudgetBytes)
+                    }
                     /* 降采样缓存（P2）：与预算配套。
                        预算决定「能存多少字节」，缩放决定「每帧多大」——
                        只有一起调才能真正提高缓存深度：
@@ -702,7 +717,9 @@ class NativeEngineBridge(
                          1080p 半尺寸 2.1MB/帧，128MB → 60 帧
                        代价是命中缓存时放大显示（略糊），暂停后
                        下一帧全质量渲染会替换掉。 */
-                    inst.nativePreviewSetCacheScale(0.5)
+                    synchronized(inst) {
+                        if (!inst.released) inst.nativePreviewSetCacheScale(0.5)
+                    }
                 } catch (e: Throwable) {
                     android.util.Log.w("NcMemory", "帧缓存策略设置失败（用默认值）", e)
                 }
