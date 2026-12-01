@@ -67,11 +67,11 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
     val hostActivity = remember(context) { NativeSupportActions.findActivity(context) }
     val authBridge = remember(hostActivity) {
         hostActivity?.let { activity ->
-            NativeAuthBridge(activity, null) { provider, result ->
-                authStatus = if (result.ok) {
+            NativeAuthBridge(activity, null) { provider, ok, _, _, _, error ->
+                authStatus = if (ok) {
                     "${provider}授权完成；服务端会话验证尚未接入，当前仍未登录"
                 } else {
-                    result.error ?: "授权失败"
+                    error ?: "授权失败"
                 }
                 NcNotice(authStatus)
             }
