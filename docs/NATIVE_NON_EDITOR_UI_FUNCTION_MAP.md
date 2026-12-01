@@ -348,3 +348,12 @@
 - OPEN_DRAFT 成功结果现在返回原始 savedDraftFile；宿主无需再从显示名称推导文件路径。
 - saveCurrentDraft() 参数语义改为现有草稿的 basename 文件名，并直接交给 NativeProjectRepository.saveDraft() 的 basename/canonical-root 校验；不再通过项目显示名称重新生成文件名，避免重名覆盖或保存到另一份草稿。
 - NEW_PROJECT 首次创建仍使用唯一名称分配，宿主必须保存返回的 savedDraftFile，并将其作为后续保存的稳定身份。
+
+
+### 12.12 JNI 全局活动引擎指针并发保护与创建失败回滚（2026-12-01）
+
+- nativeCreate() 只有在 nc_editor_create() 返回非空句柄时才更新 g_currentEditor；分配失败不会把仍然有效的旧工程指针覆盖为空。
+- NativeEngineBridge 构造在取得独占 owner 后立即校验 nativeCreate() 返回非零句柄。初始化失败会进入构造 catch，关闭 watchdog 并释放 owner，不留下无法工作的半初始化 bridge。
+- nc_jni.cpp 为 g_currentEditor 增加 std::mutex。创建成功后的指针发布、nativeDestroy 的比较/清空/实际销毁、内存释放、预览缓存预算/缩放/查询都在同一互斥锁下完成；销毁期间持锁直到 nc_editor_destroy 返回，避免内存回调先取到旧指针再与释放并发造成 use-after-free。
+- 这把锁仅保护 JNI 全局活动句柄及其全局缓存操作，不是整个 NcEditor 的通用并发锁。带显式 handle 的编辑器 API 仍依赖 Kotlin NativeEngineBridge 的实例级串行化；新增 JNI 入口不得绕过对应的同步约束。
+- 尚未完成 Android NDK 构建、TSAN/并发压力测试或真机内存压力验收。
