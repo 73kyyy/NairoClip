@@ -206,4 +206,52 @@ class NativeAuthBridge(
         Log.i(tag, "auth result: $provider ok=${r.ok} ${r.error ?: ""}")
         activity.runOnUiThread { webView.evaluateJavascript(js, null) }
     }
+    /**
+     * 打开系统邮件客户端准备反馈。返回 true 只表示邮件编辑器已打开，
+     * 不代表用户已经发送；没有邮件客户端时返回 false。
+     */
+    @JavascriptInterface
+    fun sendFeedback(report: String, email: String): Boolean {
+        if (report.isBlank() || email.isBlank()) return false
+        return try {
+            val intent = Intent(Intent.ACTION_SENDTO).apply {
+                data = Uri.fromParts("mailto", email.trim(), null)
+                putExtra(Intent.EXTRA_SUBJECT, "NairoClip 意见反馈")
+                putExtra(Intent.EXTRA_TEXT, report)
+            }
+            activity.startActivity(Intent.createChooser(intent, "发送反馈"))
+            true
+        } catch (e: android.content.ActivityNotFoundException) {
+            Log.w(tag, "No email application available", e)
+            false
+        } catch (e: Throwable) {
+            Log.e(tag, "Unable to open feedback composer", e)
+            false
+        }
+    }
+
+    /** 读取应用私有目录中的崩溃日志；不上传、不外传。 */
+    @JavascriptInterface
+    fun readCrashLog(): String {
+        val logFile = java.io.File(activity.filesDir, "crash.log")
+        return try {
+            if (logFile.isFile) logFile.readText(Charsets.UTF_8) else ""
+        } catch (e: Throwable) {
+            Log.w(tag, "Unable to read crash log", e)
+            ""
+        }
+    }
+
+    /** 清空应用私有崩溃日志。不会影响草稿、素材或模型文件。 */
+    @JavascriptInterface
+    fun clearCrashLog(): Boolean {
+        val logFile = java.io.File(activity.filesDir, "crash.log")
+        return try {
+            if (!logFile.exists()) true else logFile.writeText("", Charsets.UTF_8).let { true }
+        } catch (e: Throwable) {
+            Log.w(tag, "Unable to clear crash log", e)
+            false
+        }
+    }
+
 }
