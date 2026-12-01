@@ -254,6 +254,13 @@
 - 尚未补充引擎句柄级自动保存生命周期（暂停/退出/崩溃恢复）与保存冲突策略。
 - 尚未运行 Gradle/NDK 构建、自动化测试或真机测试。本轮提交仅完成源码接入层，需构建后再进入宿主集成和验收。
 
+### 12.2 JNI 单实例约束（宿主集成阻断项）
+
+- 静态检查发现 `nc_jni.cpp` 的 `nativeCreate()` 会覆盖进程级 `g_currentEditor`，而 `nativeReleaseMemory`、预览缓存预算等无句柄 JNI 回调依赖该全局指针。Kotlin 的 `@Synchronized` 只锁单个 `NativeEngineBridge` 实例，不能为多个 bridge 提供进程级互斥。
+- 因此，“不要把 WebView bridge 传给 adapter”还不够：**在当前 JNI 全局句柄设计下，也不得让 WebView bridge 与另一个原生 bridge 并行持有活动引擎实例**。新建第二个 bridge 会覆盖全局回调目标；任一 bridge 销毁时也可能使全局目标变空。
+- 正式宿主接入前必须选定单一活动引擎句柄，并设计 WebView fallback 与 Compose 宿主之间的受控所有权移交/恢复；不得以创建第二个 bridge 的方式绕开现有 WebView。也不得在没有进程级锁/句柄注册策略前宣称多 bridge 安全。
+- 这是当前原生编辑器宿主集成的明确阻断项；本分支没有修改 JNI 全局所有权或 MainActivity，避免在未设计完成前破坏现有 WebView fallback。
+
 ### 12.1 会话准备线程与首次持久化补强（2026-12-01）
 
 - `NativeEditorSessionAdapter.prepare()` 与 `saveCurrentDraft()` 已改为 suspend API，并在 `Dispatchers.IO` 执行文件读取、媒体元数据探测、JNI 引擎调用和草稿写入，避免将同步 JNI/媒体探测放在 Compose 主线程造成卡顿或 ANR。调用方必须从 lifecycle-aware coroutine 调用；取消异常继续向上传播。
