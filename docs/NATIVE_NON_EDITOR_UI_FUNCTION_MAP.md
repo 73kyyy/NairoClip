@@ -334,3 +334,10 @@
 - NativeEditorSessionAdapter 的 prepare() 与 saveCurrentDraft() 使用同一个 Mutex 串行化完整会话事务，避免双击或并发调用在 reset/configure/import/persist 多步之间交错。该锁只约束同一 adapter；宿主仍必须只创建一个 session adapter 并暂停 WebView 引擎请求后再执行会话交接。
 - MainActivity 原先在创建 NativeEngineBridge 前调用 companion installCrashHandler()；此时尚无绑定实例，转发函数只能返回 false，导致崩溃处理器实际上没有安装。现在将注册移动到 bindInstance() 之后、WebView 开始加载页面之前，并对返回 false 明确记录警告。
 - 上述修改未更改 Activity 正式入口、WebView fallback、屏幕方向或编辑器/时间轴页面。尚未运行 Kotlin/Gradle、NDK 构建、自动化测试或真机验收。
+
+
+### 12.10 会话变更期间的生命周期取消保护（2026-12-01）
+
+- NativeEditorSessionAdapter 在取得 operationMutex 后，将工程创建/草稿恢复与显式保存放入 IO + NonCancellable 边界。这样 Activity/Compose 生命周期取消不会在引擎句柄已重置、部分素材已登记但首次草稿尚未落盘时中断事务；等待互斥锁期间的取消仍正常传播。
+- 该策略不等于进程被系统强杀时仍可保证写入，也不替代 AtomicFile；它只保证协程取消不会主动截断正在进行的会话状态转换与首次持久化。
+- 该修改尚未通过 Kotlin 编译和取消竞态测试；后续需覆盖“会话开始后立即取消”“导入中取消”“首次保存失败”等场景。
