@@ -357,3 +357,12 @@
 - nc_jni.cpp 为 g_currentEditor 增加 std::mutex。创建成功后的指针发布、nativeDestroy 的比较/清空/实际销毁、内存释放、预览缓存预算/缩放/查询都在同一互斥锁下完成；销毁期间持锁直到 nc_editor_destroy 返回，避免内存回调先取到旧指针再与释放并发造成 use-after-free。
 - 这把锁仅保护 JNI 全局活动句柄及其全局缓存操作，不是整个 NcEditor 的通用并发锁。带显式 handle 的编辑器 API 仍依赖 Kotlin NativeEngineBridge 的实例级串行化；新增 JNI 入口不得绕过对应的同步约束。
 - 尚未完成 Android NDK 构建、TSAN/并发压力测试或真机内存压力验收。
+
+
+### 12.13 WebView fallback 与 Compose 原生页的会话交接协调器
+
+- 新增 NativeNonEditorSessionCoordinator，接收由 Activity 持有的现有 NativeEngineBridge；协调器不创建、不释放第二个 bridge。
+- prepareForEditor() 先要求宿主 pauseFallback() 成功，再进入 NativeEditorSessionAdapter 的工程会话事务；暂停失败则拒绝修改引擎，避免 WebView 与 Compose 并发操作同一 NcEditor。
+- 会话准备失败时 finally 调用 resumeFallback()，避免 WebView fallback 被永久暂停；准备成功时保持 fallback 暂停，由宿主导航到现有 mobile/pages/10-editor.html 后再显示 WebView。
+- 调用方必须确保 pauseFallback 实际停止 WebView 页面任务并暂停 WebView timers；成功后必须在导航失败时显式恢复 fallback。该协调器目前是独立接入层，尚未挂载到 MainActivity。
+- 原生首页目前尚未复用 WebView 的法律协议版本/同意门禁；在实现并验证等效的协议同意状态迁移前，不得启用原生首页作为正式默认入口。当前正式入口仍是 WebView 页面，fallback 保留。
