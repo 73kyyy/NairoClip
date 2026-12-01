@@ -126,8 +126,11 @@ class NativeEngineBridge(
     @JavascriptInterface
     @Synchronized
     fun call(fn: String, argsJson: String): String {
-        if (fn.isEmpty() || !fn.startsWith("nc_")) {
-            return err("只接受 nc_ 开头的函数名")
+        // Most operations use their exported nc_* C ABI names. A small,
+        // explicit compatibility allowlist covers legacy DispatchEdit names
+        // that have no nc_* spelling but are required by native project setup.
+        if (fn.isEmpty() || (!fn.startsWith("nc_") && fn !in LEGACY_PROJECT_OPERATIONS)) {
+            return err("不允许的引擎操作")
         }
         return try {
             nativeCall(ensure(), fn, argsJson.ifBlank { "{}" })
@@ -535,6 +538,8 @@ class NativeEngineBridge(
                                           timeUs: Long, width: Int): ByteArray
 
     companion object {
+        private val LEGACY_PROJECT_OPERATIONS = setOf("rename_project", "canvas")
+
         @JvmStatic
         fun loadLibrary() {
             System.loadLibrary("nc_jni")
