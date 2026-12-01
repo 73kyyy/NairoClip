@@ -45,7 +45,8 @@ import org.json.JSONObject
  */
 class NativeAuthBridge(
     private val activity: Activity,
-    private val webView: WebView
+    private val webView: WebView? = null,
+    private val onAuthResult: ((String, Result) -> Unit)? = null
 ) {
     private val tag = "NcAuthBridge"
 
@@ -98,6 +99,10 @@ class NativeAuthBridge(
 
     // ---------------------------------------------------------------- 微信
     private fun startWeChat() {
+        if (wxAppId.isBlank()) {
+            finish("wechat", Result(ok = false, error = "微信 AppID 未配置"))
+            return
+        }
         if (!wxApi.isWXAppInstalled) {
             finish("wechat", Result(ok = false, error = "未安装微信客户端"))
             return
@@ -117,6 +122,10 @@ class NativeAuthBridge(
 
     // ---------------------------------------------------------------- QQ
     private fun startQQ() {
+        if (qqAppId.isBlank()) {
+            finish("qq", Result(ok = false, error = "QQ AppID 未配置"))
+            return
+        }
         qqListener = object : IUiListener {
             override fun onComplete(response: Any?) {
                 val json = runCatching { JSONObject(response.toString()) }.getOrNull()
@@ -204,7 +213,10 @@ class NativeAuthBridge(
         val js = "window.NC_AUTH_DONE && window.NC_AUTH_DONE(" +
                 "'${provider.replace("'", "")}', $payload);"
         Log.i(tag, "auth result: $provider ok=${r.ok} ${r.error ?: ""}")
-        activity.runOnUiThread { webView.evaluateJavascript(js, null) }
+        activity.runOnUiThread {
+            onAuthResult?.invoke(provider, r)
+            webView?.evaluateJavascript(js, null)
+        }
     }
     /** 打开系统邮件客户端准备反馈；true 仅表示编辑器已打开，不代表发送成功。 */
     @JavascriptInterface
