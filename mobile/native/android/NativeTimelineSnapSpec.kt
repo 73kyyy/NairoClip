@@ -15,14 +15,19 @@ internal object NativeTimelineSnapSpec {
     fun markerCandidates(
         markers: Iterable<NativeTimelineMarker>,
         movingDurationUs: Long,
-        projectDurationUs: Long
+        projectDurationUs: Long,
+        includeClipEndAlignment: Boolean = true
     ): List<Long> = buildList {
-        if (movingDurationUs <= 0L || projectDurationUs <= 0L) return@buildList
+        if (projectDurationUs <= 0L) return@buildList
         markers.forEach { marker ->
             val timeUs = marker.timeUs
             if (timeUs !in 0L..projectDurationUs) return@forEach
             add(timeUs)
-            if (timeUs >= movingDurationUs) add(timeUs - movingDurationUs)
+            if (includeClipEndAlignment && movingDurationUs > 0L &&
+                timeUs >= movingDurationUs
+            ) {
+                add(timeUs - movingDurationUs)
+            }
         }
     }
 
