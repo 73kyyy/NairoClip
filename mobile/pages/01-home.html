@@ -105,7 +105,9 @@
     var masked = NCConsent.gate({
       onAccept: function () {
         document.body.classList.remove('consent-pending');
-        notifyNativeHomeReady();
+        // Let the consent sheet's own close animation/removal finish before
+        // pausing the WebView timers and handing visibility to Compose.
+        window.setTimeout(notifyNativeHomeReady, 220);
       }
     });
     if (masked) document.body.classList.add('consent-pending');
