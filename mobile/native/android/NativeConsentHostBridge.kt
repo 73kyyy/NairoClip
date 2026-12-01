@@ -12,10 +12,10 @@ import android.webkit.JavascriptInterface
  */
 class NativeConsentHostBridge(
     private val activity: Activity,
-    private val onConsentAccepted: () -> Unit
+    private val onConsentGranted: () -> Unit
 ) {
     @JavascriptInterface
     fun onConsentAccepted() {
-        activity.runOnUiThread { onConsentAccepted() }
+        activity.runOnUiThread { onConsentGranted() }
     }
 }
