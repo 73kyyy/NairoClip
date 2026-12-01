@@ -22,11 +22,11 @@ data class NativeEditorHostState(
     val canUndo: Boolean get() = history.canUndo
     val canRedo: Boolean get() = history.canRedo
 
-    fun containsVisibleEnabledSelection(target: NativeEditorCommandAdapter.ClipTarget): Boolean {
+    fun containsVisibleSelectableSelection(target: NativeEditorCommandAdapter.ClipTarget): Boolean {
         val snapshot = timeline ?: return false
         val track = snapshot.tracks.firstOrNull { it.engineIndex == target.trackIndex } ?: return false
         return track.visible && !track.locked &&
-            track.clips.any { it.id == target.clipId && it.enabled }
+            track.clips.any { it.id == target.clipId }
     }
 
     fun normalized(): NativeEditorHostState {
