@@ -287,6 +287,7 @@
 - 源码审计确认，Activity 的 `onDestroy()` 会先显式 detach Surface，再调用 `NativeEngineBridge.release()`；但 SurfaceHolder 回调、MemoryGuard 回调和其他 companion 转发可能与销毁路径并发。此前这些 companion 方法只读取 `instanceForSurface` 后直接调用实例 JNI 方法，没有与 `release()` 共用 bridge monitor。
 - 本次修改 `NativeEngineBridge`：`instanceForSurface` 改为 volatile 发布；所有 companion 转发（Surface attach/detach/blit、崩溃处理器、缓存预算、缓存查询、内存释放、Surface 状态和文本栅格化器注册/注销）统一通过 `withBoundInstance()` 在目标 bridge monitor 内执行，并在 JNI 调用前检查终态 `released`。
 - `unbindInstance()` 与 `bindInstance()` 对绑定槽位使用独立锁；绑定过程不持有绑定锁再等待 bridge monitor，避免与 `release()` 的“bridge monitor → unbind 锁”顺序形成锁反转。已释放实例不能重新绑定；旧实例释放仍只会解除自身绑定。
+- `NativeEngineBridge` 构造时另有进程级 `activeBridge` 独占槽：第二个活动 bridge 会在调用 `nativeCreate()` 前失败关闭；只有旧实例完成 `nativeDestroy()` 后才释放槽位。销毁开始时虽然先设置 `released=true`，独占槽仍保持占用，避免新实例在旧句柄真正销毁前抢占 JNI 全局目标。
 - 这收敛了 Kotlin companion 转发与单实例释放之间的竞态窗口，**不等于解决 JNI 层进程级裸指针的并发保护**：`nc_jni.cpp` 的 `g_currentEditor`、`nativeCreate/nativeDestroy` 与无句柄内存回调仍未由统一 native mutex 管理；JNI 层多 bridge 仍然不安全，禁止创建并行活动引擎。
 - MainActivity、正式入口、portrait 配置、WebView fallback、SurfaceView 布局及编辑器/时间轴文件均未修改。
 - 本次仅完成源码级同步保护；尚未运行 Kotlin/Gradle 编译、NDK 构建、自动化测试或真机并发/销毁测试，不得视为通过验收。
