@@ -39,7 +39,7 @@ private val NcStroke = Color(0xFF383C40)
 private enum class NcRoute {
     HOME, CREATE, SETTINGS, AUTH, PHONE, MEMBERSHIP, TEMPLATES, FILL,
     PROGRESS, FAQ, FEEDBACK, LEGAL_INDEX, DIAGNOSTICS, TERMS, PRIVACY,
-    MEMBER_TERMS, SDK_LIST, OPEN_SOURCE
+    MEMBER_TERMS, SDK_LIST, OPEN_SOURCE, COPYRIGHT, AI_NOTICE, AI_MODELS
 }
 
 @Composable
@@ -175,18 +175,34 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
                     NcAction("会员服务协议") { route = NcRoute.MEMBER_TERMS }
                     NcAction("第三方 SDK 清单") { route = NcRoute.SDK_LIST }
                     NcAction("开源许可声明") { route = NcRoute.OPEN_SOURCE }
+                    NcAction("版权与许可") { route = NcRoute.COPYRIGHT }
+                    NcAction("AI 生成内容标识说明") { route = NcRoute.AI_NOTICE }
+                    NcAction("AI 功能与模型说明") { route = NcRoute.AI_MODELS }
                 }
-                NcRoute.TERMS, NcRoute.PRIVACY, NcRoute.MEMBER_TERMS, NcRoute.SDK_LIST, NcRoute.OPEN_SOURCE ->
-                    LegalDocumentScreen(
-                        title = when(route) {
-                            NcRoute.TERMS -> "用户协议"
-                            NcRoute.PRIVACY -> "隐私政策"
-                            NcRoute.MEMBER_TERMS -> "会员服务协议"
-                            NcRoute.SDK_LIST -> "第三方 SDK 清单"
-                            else -> "开源许可声明"
-                        },
-                        onBack = { route = NcRoute.LEGAL_INDEX }
-                    )
+                NcRoute.TERMS, NcRoute.PRIVACY, NcRoute.MEMBER_TERMS, NcRoute.SDK_LIST, NcRoute.OPEN_SOURCE,
+                NcRoute.COPYRIGHT, NcRoute.AI_NOTICE, NcRoute.AI_MODELS -> LegalDocumentScreen(
+                    docId = when(route) {
+                        NcRoute.TERMS -> "terms"
+                        NcRoute.PRIVACY -> "privacy"
+                        NcRoute.COPYRIGHT -> "copyright"
+                        NcRoute.AI_NOTICE -> "aiNotice"
+                        NcRoute.AI_MODELS -> "aiModels"
+                        NcRoute.MEMBER_TERMS -> "memberTerms"
+                        NcRoute.SDK_LIST -> "sdkList"
+                        else -> "openSource"
+                    },
+                    title = when(route) {
+                        NcRoute.TERMS -> "用户协议"
+                        NcRoute.PRIVACY -> "隐私政策"
+                        NcRoute.MEMBER_TERMS -> "会员服务协议"
+                        NcRoute.SDK_LIST -> "第三方 SDK 清单"
+                        NcRoute.COPYRIGHT -> "版权与许可"
+                        NcRoute.AI_NOTICE -> "AI 生成内容标识说明"
+                        NcRoute.AI_MODELS -> "AI 功能与模型说明"
+                        else -> "开源许可声明"
+                    },
+                    onBack = { route = NcRoute.LEGAL_INDEX }
+                )
                 NcRoute.DIAGNOSTICS -> SimplePage("诊断信息", { route = NcRoute.SETTINGS }) {
                     NcAction("读取崩溃日志") {
                         diagnosticLog = NativeSupportActions.readCrashLog(context)
@@ -354,10 +370,48 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
         NcAction("继续选择素材") { onFill() }
     }
 
-@Composable private fun LegalDocumentScreen(title: String, onBack: () -> Unit) =
-    SimplePage(title, onBack) {
-        NcMutedText("正文必须从仓库版本化法律文本单一数据源加载。此原生面板已独立路由；正文数据接入前不显示编造条款。")
+@Composable private fun LegalDocumentScreen(docId: String, title: String, onBack: () -> Unit) {
+    val context = LocalContext.current
+    var document by remember(docId) { mutableStateOf<NativeLegalDocument?>(null) }
+    var loaded by remember(docId) { mutableStateOf(false) }
+    LaunchedEffect(docId) {
+        NativeLegalDocumentLoader.load(context, docId) {
+            document = it
+            loaded = true
+        }
     }
+    SimplePage(title, onBack) {
+        val doc = document
+        if (doc == null) {
+            NcMutedText(
+                if (!loaded) "正在读取版本化法律文本…" else
+                    "该文档尚无已核验的正式文本。当前不展示虚构条款。"
+            )
+        } else {
+            NcMutedText("更新日期：${doc.updated} · 法律文本版本")
+            doc.sections.forEach { section ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(section.heading, color = NcText, fontWeight = FontWeight.SemiBold)
+                    section.paragraphs.forEach { paragraph ->
+                        Text(paragraph, color = NcMuted, fontSize = 13.sp, lineHeight = 21.sp)
+                    }
+                }
+            }
+            NcAction("复制全文") {
+                val plain = buildString {
+                    appendLine(doc.title)
+                    appendLine("更新日期：${doc.updated}")
+                    doc.sections.forEach { section ->
+                        appendLine()
+                        appendLine(section.heading)
+                        section.paragraphs.forEach { appendLine(it) }
+                    }
+                }
+                NcNotice(if (NativeSupportActions.copyText(context, plain)) "全文已复制" else "复制失败")
+            }
+        }
+    }
+}
 
 @Composable private fun SimplePage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
