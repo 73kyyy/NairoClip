@@ -425,6 +425,11 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
             NcAction("诊断信息", onDiagnostics)
             NcAction("应用权限管理") { NativeSupportActions.openAppSettings(context) }
         }
+        NcAccordion("隐私与安全", expandedGroup == "privacy", { onToggleGroup("privacy") }) {
+            NcMutedText("剪辑工程与素材默认保存在应用私有目录。应用权限由 Android 系统控制。")
+            NcAction("查看应用权限") { NativeSupportActions.openAppSettings(context) }
+            NcAction("隐私政策") { onLegal() }
+        }
         NcAccordion("帮助与反馈", expandedGroup == "help", { onToggleGroup("help") }) {
             NcAction("常见问题", onFaq)
             NcAction("反馈与帮助", onFeedback)
