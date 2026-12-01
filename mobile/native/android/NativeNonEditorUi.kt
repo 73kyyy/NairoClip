@@ -1,5 +1,6 @@
 package com.nairoclip.app
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -112,6 +113,19 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
                 }
                 NcNotice(authStatus)
             }
+        }
+    }
+    BackHandler(enabled = route != NcRoute.HOME) {
+        route = when (route) {
+            NcRoute.PHONE -> NcRoute.AUTH
+            NcRoute.MEMBERSHIP -> NcRoute.SETTINGS
+            NcRoute.TEMPLATES -> NcRoute.HOME
+            NcRoute.FILL -> NcRoute.TEMPLATES
+            NcRoute.FAQ, NcRoute.FEEDBACK, NcRoute.DIAGNOSTICS, NcRoute.LEGAL_INDEX -> NcRoute.SETTINGS
+            NcRoute.TERMS, NcRoute.PRIVACY, NcRoute.MEMBER_TERMS, NcRoute.SDK_LIST,
+            NcRoute.OPEN_SOURCE, NcRoute.COPYRIGHT, NcRoute.AI_NOTICE, NcRoute.AI_MODELS -> NcRoute.LEGAL_INDEX
+            NcRoute.AUTH -> NcRoute.SETTINGS
+            else -> NcRoute.HOME
         }
     }
     NcNotifier.initialize(context)
