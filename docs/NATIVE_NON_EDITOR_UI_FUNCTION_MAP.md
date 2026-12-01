@@ -312,3 +312,17 @@
 - 现已在创建新会话后依次调用真实引擎操作：rename_project 写入工程名称、canvas 写入像素尺寸、nc_set_project_frame_rate 写入帧率。新增 JNI DispatchEdit 对 nc_set_project_frame_rate 的分发，调用现有 C ABI，不新增或修改公共 C ABI。
 - 画布短边按预设映射：1080P=1080 px、2K=1440 px、4K=2160 px，再按 9:16、16:9、1:1、4:3 计算另一边；帧率限定为 24/30/60 fps，非法或缺失值回退到 30 fps。任何名称/画布/帧率写入失败都会阻止后续素材导入和草稿保存，并返回明确错误，不再静默忽略设置。
 - 该链路目前只在 NativeEditorSessionAdapter 中实现；由于 Compose 宿主尚未接入 MainActivity，用户正式入口还不能触发此流程。C++/Kotlin 构建和设备实测尚未执行，需确认核心画布验证规则接受全部预设尺寸。
+
+
+### 12.7 Kotlin bridge 独占所有权门禁（2026-12-01）
+
+- NativeEngineBridge 构造时登记进程内唯一活动 owner；若另一个尚未 release 的 bridge 已存在，构造立即失败，不调用 nativeCreate()，避免覆盖 JNI g_currentEditor。
+- release() 销毁并解除绑定后释放 owner；同一 bridge 的 startNewProjectSession() 仍可替换自身句柄，不需要创建第二个 bridge。
+- companion 转发检查目标 bridge 的 released 状态及当前 owner；bindInstance() 不允许绑定非 owner 或已释放实例。
+- 该门禁只在 Kotlin 层防止误建第二个活动 bridge，不替代 JNI native mutex，也不保护绕过此桥的 native 入口。Compose 与 WebView fallback 必须共用同一个 bridge，并进行串行的请求暂停、JS interface 与 Surface 移交/恢复，不得并行持有各自 bridge。
+
+### 12.8 新工程草稿命名防覆盖（2026-12-01）
+
+- NEW_PROJECT 首次持久化先检查同名 .nclip；存在时自动使用 _2、_3 等后缀，避免新工程覆盖已有草稿。
+- saveCurrentDraft(projectName) 保留显式按名称保存/覆盖的既有行为；宿主接入后应以 savedDraftFile 作为当前工程稳定身份，后续保存指向该文件名。
+- 同名检查与写入依赖单个 session adapter 串行使用；尚未增加跨进程或多 adapter 文件锁。
