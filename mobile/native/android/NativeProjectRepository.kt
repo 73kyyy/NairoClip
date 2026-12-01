@@ -40,3 +40,17 @@ object NativeProjectRepository {
             .format(java.util.Date(timestamp))
     }
 }
+
+/** Explicit hand-off contract from non-editor Compose routes to the existing editor host. */
+enum class NativeEditorEntryMode {
+    NEW_PROJECT, OPEN_DRAFT, REFERENCE, MUSIC_BEAT, SMART_CUTOUT
+}
+
+data class NativeEditorLaunchRequest(
+    val mode: NativeEditorEntryMode,
+    val projectFile: String? = null,
+    val projectName: String? = null,
+    val aspectRatio: String? = null,
+    val resolution: String? = null,
+    val frameRate: String? = null
+)
