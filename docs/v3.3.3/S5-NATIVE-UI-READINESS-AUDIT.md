@@ -1663,3 +1663,15 @@ The previously identified silent partial-read gap has been addressed in the isol
 - Important remaining UI wiring: the newly accepted chroma-key state/access fields and the newly accepted panel/read-error fields are not yet fully surfaced as visible status/control UI in the restored screen. Chroma-key is not to be marked visually complete until its manual controls, Pro access states, disabled/default-not-persisted state, and errors are presented accurately.
 - Changed file: `mobile/native/android/NativeEditorScreen.kt`. Commit: `40c2b382272ca823ce00c4fd4e1360235a07242e`.
 - No Gradle/Kotlin compilation, unit/instrumentation test, Compose render, screenshot comparison, or physical-device validation was run. The screen restoration is a source change, not a verified build or delivered runtime screen.
+
+
+### 2026-12-01 follow-up: expose chroma-key controls and editor read/command diagnostics
+
+- Added a native chroma-key panel to the restored editor screen and routed the repository's Mask > Chroma Key toolbar action to it. The panel exposes enable/disable, RGB hex key color, inner threshold, outer threshold, spill suppression, and Basic/High Precision quality selection.
+- Threshold sliders use the Adapter's normalized 0..1 contract. Inner/outer writes preserve the engine invariant that outer must remain greater than inner. The selected quality is treated as a write-time choice only; it is not represented as persisted clip state because the engine getter does not return it.
+- The panel displays the Host's access denial reason for the selected quality and only dispatches a mutation when that quality's access state is explicitly allowed. It distinguishes engine-persisted parameters from display-only defaults returned for a disabled key.
+- Routed both Mask > Shape and Mask > Feather to the existing manual mask panel; the panel continues to expose feather as both a slider and numeric input. Picture-in-picture > Mask now routes to the same engine-backed mask controls.
+- Surfaced selected-clip parameter read errors, effect-spec read errors, transition/catalogue read errors, subtitle list errors, and text/subtitle command errors in the editor presentation rather than silently accepting the Host fields without displaying them.
+- Static contract check: all 101 named arguments at the current Host call site are accepted by the restored Screen signature; no missing named argument was found. Source inspection confirms the chroma panel/toolbar route and manual feather slider/numeric field are present.
+- Changed file: `mobile/native/android/NativeEditorScreen.kt`. Follow-up commits: `58b4951092e990044f209fc4dc7d13ec3e281908`, `68d2a9fdc33b962d3ea66532c13e69816eb4e13f`, `14d7c0382e474113f55664033e8635852b6c56f9`, `7805183de3b8e8c366b626fb9346242f2aca13f7`.
+- No Gradle/Kotlin compilation, unit/instrumentation test, Compose render, screenshot comparison, or physical-device validation was run. Chroma-key visual interaction, color entry, Pro gating and readback still require runtime verification.
