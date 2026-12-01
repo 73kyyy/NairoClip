@@ -96,7 +96,7 @@ class NativeEngineBridge(
             editor = 0L
         }
         // Do not leave companion forwarding methods pointing at a dead bridge.
-        if (instanceForSurface === this) instanceForSurface = null
+        unbindInstance(this)
     }
 
     @Synchronized
@@ -680,6 +680,11 @@ class NativeEngineBridge(
          *
          * 失败不影响任何功能：core 侧有 96MB 的保守默认值兜底。
          */
+        /** Clear static JNI forwarding only when the released instance is still bound. */
+        fun unbindInstance(inst: NativeEngineBridge) {
+            if (instanceForSurface === inst) instanceForSurface = null
+        }
+
         fun bindInstance(inst: NativeEngineBridge, cacheBudgetBytes: Long = 0L) {
             instanceForSurface = inst
             /* 引擎就绪 —— 补注册启动阶段排队的文本栅格化器。 */
