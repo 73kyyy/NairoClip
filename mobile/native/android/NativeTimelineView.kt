@@ -260,9 +260,9 @@ class NativeTimelineView(context: Context) : View(context) {
         val downY: Float,
         var previewStartUs: Long,
         var previewEndUs: Long,
-        // Snap points are immutable for the lifetime of a pointer gesture.
-        // Precompute once on ACTION_DOWN instead of allocating and scanning
-        // every clip again for every high-frequency ACTION_MOVE event.
+        // Snap points are immutable for the lifetime of an active drag.
+        // They are built only after touch-slop is crossed, so a simple tap
+        // does not scan every visible clip.
         val snapCandidates: List<Long>,
         var targetTrackIndex: Int? = null
     )
@@ -906,7 +906,9 @@ class NativeTimelineView(context: Context) : View(context) {
                     ) {
                         selectedClip = pendingClip.trackId to pendingClip.clipId
                         onClipSelected?.invoke(pendingClip.trackIndex, pendingClip.clipId)
-                        activeClipGesture = pendingClip
+                        activeClipGesture = pendingClip.copy(
+                            snapCandidates = buildSnapCandidates(pendingClip)
+                        )
                         pendingClipGesture = null
                         updateActiveClipGesture(event.x, event.y)
                         moved = true
@@ -1107,34 +1109,6 @@ class NativeTimelineView(context: Context) : View(context) {
                 right - left >= edgeZone * 2f && right - x <= edgeZone -> ClipGestureMode.TRIM_END
                 else -> ClipGestureMode.MOVE
             }
-            val movingDurationUs = endUs - clip.startUs
-            val snapCandidates = buildList {
-                add(0L)
-                add(playheadUs)
-                tracks.filter { it.visible }.forEach { candidateTrack ->
-                    candidateTrack.clips.filterNot { candidate ->
-                        candidateTrack.id == track.id && candidate.id == clip.id
-                    }.forEach { candidate ->
-                        if (candidate.startUs >= 0L) {
-                            add(candidate.startUs)
-                            if (movingDurationUs > 0L &&
-                                candidate.startUs >= movingDurationUs
-                            ) {
-                                add(candidate.startUs - movingDurationUs)
-                            }
-                        }
-                        if (candidate.durationUs > 0L &&
-                            candidate.startUs <= Long.MAX_VALUE - candidate.durationUs
-                        ) {
-                            val edge = candidate.startUs + candidate.durationUs
-                            add(edge)
-                            if (movingDurationUs > 0L && edge >= movingDurationUs) {
-                                add(edge - movingDurationUs)
-                            }
-                        }
-                    }
-                }
-            }
             return ActiveClipGesture(
                 trackIndex = trackIndex,
                 trackId = track.id,
@@ -1146,10 +1120,42 @@ class NativeTimelineView(context: Context) : View(context) {
                 downY = y,
                 previewStartUs = clip.startUs,
                 previewEndUs = endUs,
-                snapCandidates = snapCandidates
+                snapCandidates = emptyList()
             )
         }
         return null
+    }
+
+    /** Build the immutable snap index once a clip drag actually begins. */
+    private fun buildSnapCandidates(gesture: ActiveClipGesture): List<Long> {
+        val movingDurationUs = gesture.originalEndUs - gesture.originalStartUs
+        return buildList {
+            add(0L)
+            add(playheadUs)
+            tracks.filter { it.visible }.forEach { candidateTrack ->
+                candidateTrack.clips.filterNot { candidate ->
+                    candidateTrack.id == gesture.trackId && candidate.id == gesture.clipId
+                }.forEach { candidate ->
+                    if (candidate.startUs >= 0L) {
+                        add(candidate.startUs)
+                        if (movingDurationUs > 0L &&
+                            candidate.startUs >= movingDurationUs
+                        ) {
+                            add(candidate.startUs - movingDurationUs)
+                        }
+                    }
+                    if (candidate.durationUs > 0L &&
+                        candidate.startUs <= Long.MAX_VALUE - candidate.durationUs
+                    ) {
+                        val edge = candidate.startUs + candidate.durationUs
+                        add(edge)
+                        if (movingDurationUs > 0L && edge >= movingDurationUs) {
+                            add(edge - movingDurationUs)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun updateActiveClipGesture(x: Float, y: Float) {
