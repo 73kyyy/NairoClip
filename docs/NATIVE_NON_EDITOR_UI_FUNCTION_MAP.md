@@ -373,3 +373,13 @@
 - 新增 `.github/workflows/android-kotlin-check.yml`，对目标为 main 且改动 Android/平台 Kotlin 源码的 Pull Request 执行 JDK 17 + Gradle 8.7 的 `:app:compileDebugKotlin`，覆盖 `mobile/native/android` 源码集中的 Kotlin 与 Compose 编译。
 - 工作流也支持 workflow_dispatch；它不需要签名密钥或第三方登录 secrets，不构建/发布 APK，不触碰 Release 资产。
 - 当前分支没有关联 Pull Request，因此该工作流尚未运行；最新提交的 workflow runs/status checks 为空，不能宣称 Kotlin 编译通过。完整 NDK/JNI/FFmpeg/APK 构建仍需单独的 Android APK 构建流程。
+
+
+### 12.15 可选 Compose 宿主的协议门禁、编辑器往返与草稿持久化
+
+- 新增 NativeConsentHostBridge；它只接收 WebView 通知，不具备同意/拒绝协议的权限。`mobile/pages/01-home.html` 仅在 NCConsent 检测到当前 LEGAL_VERSION 已同意，或用户点击同意后，才通知 Activity。首次同意后延迟 220ms 再通知，确保既有协议弹窗完成移除后才暂停 WebView。
+- MainActivity 仍是唯一正式 Activity；WebView 仍先加载原首页并执行原有版本化协议门禁。Compose 原生 UI 仅在显式 Intent extra `MainActivity.EXTRA_ENABLE_NATIVE_NON_EDITOR_UI=true` 时启用，默认关闭；因此没有把未经真机验收的 Compose 页面切为默认入口。
+- 启用预览时，协议门禁通过后才隐藏 WebView、显示 Compose。创建/打开工程时由 NativeNonEditorSessionCoordinator 暂停 WebView 页面任务与 timers，再复用同一个 NativeEngineBridge 准备工程；成功后 WebView 加载既有 `mobile/pages/10-editor.html`，Surface 与 JNI bridge 不重建。
+- 编辑器返回首页的既有导航 URL 由 MainActivity WebViewClient 截获。Activity 先暂停 WebView，再在 IO 线程调用同一个 bridge 的 project-save 并通过 NativeProjectRepository 原子写回当前 `activeDraftFile`；保存失败则取消离开并让用户留在编辑器。成功后 Compose 首页刷新草稿列表。没有修改 editor.js、编辑器 UI 或时间轴实现。
+- Compose 编辑器交接与编辑器退出保存分别增加重入门禁，避免快速双击造成两个会话事务或重复保存。
+- 预览模式通过显式 Intent extra 启动，默认发布行为不变。尚未完成 Gradle/Kotlin 编译、NDK/APK 构建、自动化测试和真机验证；只有这些验证完成后才考虑开启默认原生入口。
