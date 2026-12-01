@@ -1322,7 +1322,36 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         if (!changed.ok) {
             return@withEditorStateLock Result(false, error = changed.error ?: "片段移动或裁剪失败")
         }
-        readEditorStateSnapshotLocked()
+        val refreshed = readEditorStateSnapshotLocked()
+        if (refreshed.ok) return@withEditorStateLock refreshed
+
+        // Position mutations are committed as one undo record. If the
+        // authoritative readback fails, roll back this exact command while
+        // still holding the engine lock; never let a later user edit be
+        // accidentally consumed by an asynchronous undo.
+        val rolledBack = try {
+            JSONObject(bridge.editorUndo()).optBoolean("ok", false)
+        } catch (_: Exception) {
+            false
+        }
+        if (rolledBack) {
+            val restored = readEditorStateSnapshotLocked()
+            return@withEditorStateLock Result(
+                false,
+                error = if (restored.ok) {
+                    "片段移动/裁剪后的工程快照刷新失败；本次操作已自动撤销，请重新检查后再试"
+                } else {
+                    "片段移动/裁剪后的快照刷新失败；已请求撤销，但工程状态仍无法确认，请先刷新工程状态，不要重复操作"
+                },
+                stateMayHaveChanged = !restored.ok
+            )
+        }
+
+        Result(
+            false,
+            error = "片段移动/裁剪可能已提交，但快照刷新失败且自动撤销未能确认；请先刷新工程状态，不要重复操作",
+            stateMayHaveChanged = true
+        )
     }
 
     private fun mutateAndReadEditorState(
