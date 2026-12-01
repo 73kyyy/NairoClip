@@ -1641,3 +1641,4 @@ The previously identified silent partial-read gap has been addressed in the isol
 - Remaining limitation: refresh() is not a tracked mutation and should not be used where a caller needs an operation-scoped result. No editor screen rendering, Gradle/CMake build, automated test, screenshot, or device validation was performed in this pass.
 
 - Tighten tracked-operation failure semantics: catch recoverable Exceptions without swallowing fatal JVM Errors; if a caller passes a Job that is not in the tracked-result registry, await its completion but return an explicit unconfirmed/failure result rather than treating any non-cancelled Job as a successful edit. This prevents an untracked failed Job from being presented as a confirmed mutation.
+- Extend the text-style selection token to include project identity as well as selected clip identity, so a project switch that reuses the same track/clip numeric IDs cannot accept a late result from the previous project.
