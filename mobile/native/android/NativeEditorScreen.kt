@@ -931,6 +931,11 @@ fun NativeEditorScreen(
                             activeTool = tool
                             activeSubTool = "位置"
                         }
+                        tool == "画中画" && subTool == "蒙版" &&
+                            selectedTarget != null && onClipMaskChanged != null -> {
+                            activeTool = "特效"
+                            activeSubTool = "蒙版"
+                        }
                         tool == "调节" && subTool == "参数调节" -> {
                             activeTool = tool
                             activeSubTool = "基础"
