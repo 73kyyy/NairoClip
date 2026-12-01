@@ -1,6 +1,7 @@
 package com.nairoclip.app
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -38,12 +39,20 @@ import androidx.compose.ui.unit.sp
  * No bundled/demo media is rendered. Drafts are read from the existing private
  * project directory; editor mutations are handed back through a typed callback.
  */
-private val NcBackground = Color(0xFF101112)
-private val NcSurface = Color(0xFF1B1D1F)
-private val NcSurface2 = Color(0xFF24272A)
-private val NcText = Color(0xFFF4F5F6)
-private val NcMuted = Color(0xFF9A9FA5)
-private val NcStroke = Color(0xFF383C40)
+private data class NcPalette(
+    val background: Color, val surface: Color, val surfaceVariant: Color,
+    val text: Color, val muted: Color, val stroke: Color
+)
+private val LocalNcPalette = staticCompositionLocalOf {
+    NcPalette(Color(0xFF101112), Color(0xFF1B1D1F), Color(0xFF24272A),
+        Color(0xFFF4F5F6), Color(0xFF9A9FA5), Color(0xFF383C40))
+}
+private val NcBackground: Color @Composable get() = LocalNcPalette.current.background
+private val NcSurface: Color @Composable get() = LocalNcPalette.current.surface
+private val NcSurface2: Color @Composable get() = LocalNcPalette.current.surfaceVariant
+private val NcText: Color @Composable get() = LocalNcPalette.current.text
+private val NcMuted: Color @Composable get() = LocalNcPalette.current.muted
+private val NcStroke: Color @Composable get() = LocalNcPalette.current.stroke
 
 private enum class NcRoute {
     HOME, CREATE, SETTINGS, AUTH, PHONE, MEMBERSHIP, TEMPLATES, FILL,
@@ -65,6 +74,20 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
     var diagnosticLog by remember { mutableStateOf<String?>(null) }
     var authStatus by remember { mutableStateOf("尚未登录") }
     val context = LocalContext.current
+    val appPreferences by NativePreferencesRepository.observe(context)
+        .collectAsState(initial = NativeAppPreferences())
+    val darkTheme = when (appPreferences.appearance) {
+        "深色" -> true
+        "浅色" -> false
+        else -> isSystemInDarkTheme()
+    }
+    val palette = if (darkTheme) {
+        NcPalette(Color(0xFF101112), Color(0xFF1B1D1F), Color(0xFF24272A),
+            Color(0xFFF4F5F6), Color(0xFF9A9FA5), Color(0xFF383C40))
+    } else {
+        NcPalette(Color(0xFFF5F6F7), Color(0xFFFFFFFF), Color(0xFFE9EBED),
+            Color(0xFF17191B), Color(0xFF666D73), Color(0xFFD5D8DB))
+    }
     val hostActivity = remember(context) { NativeSupportActions.findActivity(context) }
     val authBridge = remember(hostActivity) {
         hostActivity?.let { activity ->
@@ -81,14 +104,24 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
     NcNotifier.initialize(context)
     LaunchedEffect(context) { drafts = NativeProjectRepository.listDrafts(context) }
 
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            background = NcBackground, surface = NcSurface,
-            primary = NcText, onPrimary = NcBackground,
-            onBackground = NcText, onSurface = NcText,
-            secondary = NcMuted, outline = NcStroke
+    CompositionLocalProvider(LocalNcPalette provides palette) {
+      MaterialTheme(
+        colorScheme = if (darkTheme) darkColorScheme(
+            background = palette.background, surface = palette.surface,
+            surfaceVariant = palette.surfaceVariant,
+            primary = palette.text, onPrimary = palette.background,
+            onBackground = palette.text, onSurface = palette.text,
+            secondary = palette.muted, onSurfaceVariant = palette.muted,
+            outline = palette.stroke
+        ) else lightColorScheme(
+            background = palette.background, surface = palette.surface,
+            surfaceVariant = palette.surfaceVariant,
+            primary = palette.text, onPrimary = palette.background,
+            onBackground = palette.text, onSurface = palette.text,
+            secondary = palette.muted, onSurfaceVariant = palette.muted,
+            outline = palette.stroke
         )
-    ) {
+      ) {
         Column(Modifier.fillMaxSize().background(NcBackground)) {
             when (route) {
                 NcRoute.HOME -> HomeScreen(
@@ -253,6 +286,7 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
                 }
             }
         }
+      }
     }
 }
 
@@ -412,11 +446,12 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
             if(selected) Text("已选择", color = NcText, fontSize = 12.sp)
         }
         if (title == "月卡") {
+            val muted = NcMuted
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
                 Box {
                     Text("¥29/月", fontSize = 16.sp, color = NcMuted)
                     Canvas(Modifier.matchParentSize()) {
-                        drawLine(NcMuted, androidx.compose.ui.geometry.Offset(0f, 0f),
+                        drawLine(muted, androidx.compose.ui.geometry.Offset(0f, 0f),
                             androidx.compose.ui.geometry.Offset(size.width, size.height), strokeWidth = 2.dp.toPx())
                     }
                 }
@@ -506,18 +541,20 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
     }
 }
 @Composable private fun NcBackButton(onClick: () -> Unit) {
+    val muted = NcMuted
     Box(Modifier.size(40.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(22.dp)) {
             val x = size.width
             val y = size.height
-            drawLine(NcMuted, Offset(x * 0.78f, y * 0.5f), Offset(x * 0.22f, y * 0.5f), 2.dp.toPx(), StrokeCap.Round)
-            drawLine(NcMuted, Offset(x * 0.48f, y * 0.22f), Offset(x * 0.20f, y * 0.5f), 2.dp.toPx(), StrokeCap.Round)
-            drawLine(NcMuted, Offset(x * 0.20f, y * 0.5f), Offset(x * 0.48f, y * 0.78f), 2.dp.toPx(), StrokeCap.Round)
+            drawLine(muted, Offset(x * 0.78f, y * 0.5f), Offset(x * 0.22f, y * 0.5f), 2.dp.toPx(), StrokeCap.Round)
+            drawLine(muted, Offset(x * 0.48f, y * 0.22f), Offset(x * 0.20f, y * 0.5f), 2.dp.toPx(), StrokeCap.Round)
+            drawLine(muted, Offset(x * 0.20f, y * 0.5f), Offset(x * 0.48f, y * 0.78f), 2.dp.toPx(), StrokeCap.Round)
         }
     }
 }
 
 @Composable private fun NcGearButton(onClick: () -> Unit) {
+    val muted = NcMuted
     Box(Modifier.size(40.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(22.dp)) {
             val c = Offset(size.width / 2f, size.height / 2f)
@@ -527,10 +564,10 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
                 val angle = i * PI / 4.0
                 val x = cos(angle).toFloat()
                 val y = sin(angle).toFloat()
-                drawLine(NcMuted, Offset(c.x + x * inner, c.y + y * inner),
+                drawLine(muted, Offset(c.x + x * inner, c.y + y * inner),
                     Offset(c.x + x * outer, c.y + y * outer), 2.dp.toPx(), StrokeCap.Round)
             }
-            drawCircle(NcMuted, 5.dp.toPx(), c, style = Stroke(2.dp.toPx()))
+            drawCircle(muted, 5.dp.toPx(), c, style = Stroke(2.dp.toPx()))
         }
     }
 }
@@ -567,6 +604,7 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
     }
 }
 @Composable private fun NcAccordion(title: String, expanded: Boolean, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val muted = NcMuted
     Column(Modifier.fillMaxWidth().background(NcSurface, RoundedCornerShape(12.dp)).padding(14.dp)) {
         Row(Modifier.fillMaxWidth().clickable(onClick = onClick), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(title, fontWeight = FontWeight.Medium)
@@ -576,11 +614,11 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
                 val dx = 4.dp.toPx()
                 val dy = 2.5.dp.toPx()
                 if (expanded) {
-                    drawLine(NcMuted, Offset(cx - dx, cy + dy), Offset(cx, cy - dy), 2.dp.toPx(), StrokeCap.Round)
-                    drawLine(NcMuted, Offset(cx, cy - dy), Offset(cx + dx, cy + dy), 2.dp.toPx(), StrokeCap.Round)
+                    drawLine(muted, Offset(cx - dx, cy + dy), Offset(cx, cy - dy), 2.dp.toPx(), StrokeCap.Round)
+                    drawLine(muted, Offset(cx, cy - dy), Offset(cx + dx, cy + dy), 2.dp.toPx(), StrokeCap.Round)
                 } else {
-                    drawLine(NcMuted, Offset(cx - dx, cy - dy), Offset(cx, cy + dy), 2.dp.toPx(), StrokeCap.Round)
-                    drawLine(NcMuted, Offset(cx, cy + dy), Offset(cx + dx, cy - dy), 2.dp.toPx(), StrokeCap.Round)
+                    drawLine(muted, Offset(cx - dx, cy - dy), Offset(cx, cy + dy), 2.dp.toPx(), StrokeCap.Round)
+                    drawLine(muted, Offset(cx, cy + dy), Offset(cx + dx, cy - dy), 2.dp.toPx(), StrokeCap.Round)
                 }
             }
         }
