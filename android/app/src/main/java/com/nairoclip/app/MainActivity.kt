@@ -260,13 +260,31 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        // Stop platform callbacks before releasing the engine they forward to.
         memoryGuard?.let { unregisterComponentCallbacks(it) }
         memoryGuard = null
-        engine?.release()
-        engine = null
+
         if (this::webView.isInitialized) {
+            // Prevent new page work from being scheduled while native resources
+            // and the JavaScript bridge are being torn down.
+            webView.stopLoading()
             webView.removeJavascriptInterface("NCEngine")
             webView.removeJavascriptInterface("NCAndroid")
+            webView.removeJavascriptInterface("NCPreview")
+        }
+
+        // SurfaceView owns an ANativeWindow reference in JNI. Detach it while
+        // the bound bridge is still alive; do not rely solely on the eventual
+        // SurfaceHolder callback, whose ordering relative to Activity teardown
+        // is not guaranteed.
+        NativeEngineBridge.detachSurface()
+        NativeEngineBridge.unregisterTextRasterizer()
+
+        // release() is terminal and synchronized with bridge calls/watchdog.
+        engine?.release()
+        engine = null
+
+        if (this::webView.isInitialized) {
             webView.destroy()
         }
         super.onDestroy()
