@@ -86,7 +86,7 @@ object NativeMediaRepository {
 
                 val cleanedName = rawName
                     .replace('/', '_')
-                    .replace('\\\\', '_')
+                    .replace('\\', '_')
                     .filterNot { it.isISOControl() }
                     .trim()
                     .trim('.')
