@@ -302,11 +302,13 @@ class MainActivity : AppCompatActivity() {
         nativeComposeView = ComposeView(this).apply {
             visibility = android.view.View.GONE
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent {
-                NativeNonEditorUi(
-                    refreshKey = nativeUiRefreshKey,
-                    onOpenEditor = ::launchNativeEditor
-                )
+            if (nativeUiPreviewEnabled) {
+                setContent {
+                    NativeNonEditorUi(
+                        refreshKey = nativeUiRefreshKey,
+                        onOpenEditor = ::launchNativeEditor
+                    )
+                }
             }
         }
         root.addView(nativeComposeView)
