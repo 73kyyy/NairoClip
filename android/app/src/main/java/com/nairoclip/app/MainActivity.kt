@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebViewAssetLoader
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.webkit.WebViewClientCompat
@@ -42,6 +43,8 @@ class MainActivity : AppCompatActivity() {
     private var nativeUiPreviewEnabled = false
     private var nativeUiShowing = false
     private var activeDraftFile: String? = null
+    private var editorHandoffInProgress = false
+    private var editorExitSaveInProgress = false
 
     /**
      * 面板层级（由 JS 通过 NCEngine.setPanelDepth 推送）。
@@ -328,8 +331,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun launchNativeEditor(request: NativeEditorLaunchRequest) {
         val coordinator = sessionCoordinator ?: return
+        if (editorHandoffInProgress) return
+        editorHandoffInProgress = true
         lifecycleScope.launch {
-            val result = coordinator.prepareForEditor(
+            try {
+                val result = coordinator.prepareForEditor(
                 request = request,
                 pauseFallback = {
                     withContext(Dispatchers.Main.immediate) {
@@ -368,34 +374,62 @@ class MainActivity : AppCompatActivity() {
                     android.widget.Toast.LENGTH_LONG
                 ).show()
             }
-            webView.loadUrl("https://appassets.androidplatform.net/assets/pages/10-editor.html")
+                webView.loadUrl("https://appassets.androidplatform.net/assets/pages/10-editor.html")
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    "打开编辑器失败：${error.message ?: "未知错误"}",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            } finally {
+                editorHandoffInProgress = false
+            }
         }
     }
 
     private fun saveEditorDraftAndShowNativeHome() {
         val fileName = activeDraftFile ?: return
+        if (editorExitSaveInProgress) return
+        editorExitSaveInProgress = true
         webView.stopLoading()
         webView.onPause()
         webView.pauseTimers()
         lifecycleScope.launch {
-            val saved = withContext(Dispatchers.IO) {
-                val text = engine?.saveProjectText() ?: return@withContext null
-                NativeProjectRepository.saveDraft(applicationContext, fileName, text)
-            }
-            if (saved == null) {
-                // Do not leave the editor if its latest state cannot be persisted.
+            try {
+                val saved = withContext(Dispatchers.IO + NonCancellable) {
+                    val text = engine?.saveProjectText() ?: return@withContext null
+                    NativeProjectRepository.saveDraft(applicationContext, fileName, text)
+                }
+                if (saved == null) {
+                    // Do not leave the editor if its latest state cannot be persisted.
+                    webView.visibility = android.view.View.VISIBLE
+                    webView.onResume()
+                    webView.resumeTimers()
+                    android.widget.Toast.makeText(
+                        this@MainActivity,
+                        "草稿保存失败，仍停留在编辑器；请重试后再退出",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    return@launch
+                }
+                activeDraftFile = saved.fileName
+                showNativeHome()
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Throwable) {
                 webView.visibility = android.view.View.VISIBLE
                 webView.onResume()
                 webView.resumeTimers()
                 android.widget.Toast.makeText(
                     this@MainActivity,
-                    "草稿保存失败，仍停留在编辑器；请重试后再退出",
+                    "草稿保存失败，仍停留在编辑器：${error.message ?: "未知错误"}",
                     android.widget.Toast.LENGTH_LONG
                 ).show()
-                return@launch
+            } finally {
+                editorExitSaveInProgress = false
             }
-            activeDraftFile = saved.fileName
-            showNativeHome()
         }
     }
 
