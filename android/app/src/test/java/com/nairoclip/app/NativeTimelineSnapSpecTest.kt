@@ -54,6 +54,15 @@ class NativeTimelineSnapSpecTest {
             2_500_000L,
             NativeTimelineSnapSpec.snapTimeUs(2_450_000L, candidates, 50_000L)
         )
+        assertEquals(
+            listOf(1_000_000L, 3_000_000L),
+            NativeTimelineSnapSpec.markerCandidates(
+                markers,
+                movingDurationUs = 500_000L,
+                projectDurationUs = 5_000_000L,
+                includeClipEndAlignment = false
+            )
+        )
     }
 
     @Test
