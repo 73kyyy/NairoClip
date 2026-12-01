@@ -238,6 +238,14 @@ class MainActivity : AppCompatActivity() {
            所以这里一处拦截即可覆盖两种入口。 */
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                // Compose BackHandler owns inner native routes. At native HOME,
+                // do not query the paused/hidden WebView; fall through to Android.
+                if (nativeUiShowing) {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
+                    return
+                }
                 /* 按层级由内到外退：三级面板 → 二级工具栏 → 系统退出。
                    一次只退一层，符合用户对「返回上一步」的预期。 */
                 if (panelDepth > 0) {
