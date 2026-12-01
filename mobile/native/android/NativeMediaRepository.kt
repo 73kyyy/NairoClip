@@ -44,6 +44,14 @@ object NativeMediaRepository {
             .toList()
     }.getOrDefault(emptyList())
 
+    /** Resolve an imported media basename without allowing directory traversal. */
+    fun resolveAsset(context: Context, fileName: String): File? = runCatching {
+        if (fileName != File(fileName).name || fileName.contains("..")) return@runCatching null
+        val root = directory(context).canonicalFile
+        val file = File(root, fileName).canonicalFile
+        if (file.parentFile == root && file.isFile) file else null
+    }.getOrNull()
+
     fun importUris(context: Context, uris: List<Uri>): NativeMediaImportResult {
         val imported = mutableListOf<NativeMediaAsset>()
         val errors = mutableListOf<String>()
