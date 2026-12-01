@@ -1400,6 +1400,7 @@ private fun NativeClipChromaKeyPanel(
                     if (rgb != null) submit(state.copy(keyColorRgb = rgb))
                 }.padding(8.dp))
         }
+        @Composable
         fun sliderRow(label: String, value: Double, onValue: (Double) -> NativeEditorCommandAdapter.ClipChromaKeyState) {
             var draft by remember(state, label) { mutableStateOf(value.toFloat().coerceIn(0f, 1f)) }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
