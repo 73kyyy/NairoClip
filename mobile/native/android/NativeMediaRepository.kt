@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 
 data class NativeMediaAsset(
     val displayName: String,
@@ -62,34 +63,63 @@ object NativeMediaRepository {
             var target: File? = null
             try {
                 val rawName = queryDisplayName(context, uri).ifBlank { "导入素材" }
-                val extensionFromName = rawName.substringAfterLast('.', "").lowercase()
-                    .takeIf { it.isNotBlank() && it.length <= 12 }
-                val mime = context.contentResolver.getType(uri).orEmpty().lowercase().ifBlank {
-                    MimeTypeMap.getSingleton().getMimeTypeFromExtension(extensionFromName.orEmpty()).orEmpty()
-                }
+                val extensionFromName = rawName.substringAfterLast('.', "")
+                    .lowercase()
+                    .takeIf { it.matches(Regex("[a-z0-9]{1,12}")) }
+                val providerMime = context.contentResolver.getType(uri)
+                    .orEmpty().lowercase().substringBefore(';')
+                val extensionMime = MimeTypeMap.getSingleton()
+                    .getMimeTypeFromExtension(extensionFromName.orEmpty()).orEmpty()
+                // Some document providers report application/octet-stream for
+                // recognizable media files. Prefer a valid extension in that case.
+                val mime = if (
+                    providerMime.startsWith("video/") ||
+                    providerMime.startsWith("image/") ||
+                    providerMime.startsWith("audio/")
+                ) providerMime else extensionMime.ifBlank { providerMime }
+
                 if (!(mime.startsWith("video/") || mime.startsWith("image/") || mime.startsWith("audio/"))) {
                     rejected++
                     errors += "不支持的文件类型：${mime.ifBlank { "未知" }}"
                     return@forEach
                 }
 
-                val displayName = rawName
+                val cleanedName = rawName
                     .replace('/', '_')
-                    .replace('\\', '_')
+                    .replace('\\\\', '_')
+                    .filterNot { it.isISOControl() }
+                    .trim()
+                    .trim('.')
                     .take(120)
-                val extension = extensionFromName
-                    ?: MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
-                    ?: "bin"
-                val safeName = if (displayName.contains('.')) displayName else "$displayName.$extension"
+                    .ifBlank { "导入素材" }
+                val mimeExtension = MimeTypeMap.getSingleton()
+                    .getExtensionFromMimeType(mime)
+                    ?.lowercase()
+                    ?.takeIf { it.matches(Regex("[a-z0-9]{1,12}")) }
+                val extension = extensionFromName ?: mimeExtension ?: "bin"
+                val safeName = if (cleanedName.substringAfterLast('.', "").isNotBlank()) {
+                    cleanedName
+                } else {
+                    "$cleanedName.$extension"
+                }
+
+                // Write to a hidden temporary file first. The library only sees
+                // the final asset after the stream has closed and the rename succeeds.
                 val outputFile = File(dir, "${UUID.randomUUID()}__${safeName}")
-                target = outputFile
+                val temporaryFile = File(dir, ".${UUID.randomUUID()}.part")
+                target = temporaryFile
                 val input = context.contentResolver.openInputStream(uri)
                     ?: throw IllegalStateException("无法读取所选文件")
-                input.use { source -> outputFile.outputStream().use { output -> source.copyTo(output) } }
-                if (outputFile.length() <= 0L) {
-                    outputFile.delete()
+                input.use { source ->
+                    temporaryFile.outputStream().use { output -> source.copyTo(output) }
+                }
+                if (temporaryFile.length() <= 0L) {
                     throw IllegalStateException("文件为空")
                 }
+                if (!temporaryFile.renameTo(outputFile)) {
+                    throw IllegalStateException("素材写入完成，但无法保存到素材库")
+                }
+                target = null
                 imported += NativeMediaAsset(
                     displayName = safeName,
                     fileName = outputFile.name,
@@ -97,7 +127,10 @@ object NativeMediaRepository {
                     bytes = outputFile.length(),
                     modifiedAt = outputFile.lastModified()
                 )
-            } catch (error: Throwable) {
+            } catch (error: CancellationException) {
+                target?.delete()
+                throw error
+            } catch (error: Exception) {
                 target?.delete()
                 rejected++
                 errors += (error.message ?: "导入失败")
