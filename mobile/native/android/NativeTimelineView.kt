@@ -277,6 +277,7 @@ class NativeTimelineView(context: Context) : View(context) {
         context,
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                if (gestureCancelled) return false
                 gestureHadMultiplePointers = true
                 draggingPlayhead = false
                 moved = true
@@ -284,6 +285,7 @@ class NativeTimelineView(context: Context) : View(context) {
             }
 
             override fun onScale(detector: ScaleGestureDetector): Boolean {
+                if (gestureCancelled) return false
                 val old = pixelsPerSecond
                 val factor = detector.scaleFactor
                 if (!old.isFinite() || old <= 0f || !factor.isFinite() || factor <= 0f) {
@@ -910,7 +912,10 @@ class NativeTimelineView(context: Context) : View(context) {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             gestureCancelled = false
         }
-        if (!gestureCancelled) scaleDetector.onTouchEvent(event)
+        // Always feed the detector terminal pointer events so its internal
+        // state is reset; callbacks themselves refuse to start/update a
+        // viewport gesture after a snapshot has cancelled this touch sequence.
+        scaleDetector.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 lastTouchX = event.x
