@@ -46,7 +46,7 @@ import org.json.JSONObject
 class NativeAuthBridge(
     private val activity: Activity,
     private val webView: WebView? = null,
-    private val onAuthResult: ((String, Result) -> Unit)? = null
+    private val onAuthResult: ((String, Boolean, String?, String?, String?, String?) -> Unit)? = null
 ) {
     private val tag = "NcAuthBridge"
 
@@ -214,7 +214,7 @@ class NativeAuthBridge(
                 "'${provider.replace("'", "")}', $payload);"
         Log.i(tag, "auth result: $provider ok=${r.ok} ${r.error ?: ""}")
         activity.runOnUiThread {
-            onAuthResult?.invoke(provider, r)
+            onAuthResult?.invoke(provider, r.ok, r.uid, r.nickname, r.avatar, r.error)
             webView?.evaluateJavascript(js, null)
         }
     }
