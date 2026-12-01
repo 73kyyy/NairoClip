@@ -63,7 +63,7 @@ fun NativeEditorHost(
     val latestSelectedClip by rememberUpdatedState(state.selectedClip)
     // A token distinguishes selection lifetimes even if the user leaves a clip
     // and returns to it before an older asynchronous command completes.
-    val selectedClipToken = remember(state.selectedClip) { Any() }
+    val selectedClipToken = remember(projectName, state.selectedClip) { Any() }
     val latestSelectedClipToken by rememberUpdatedState(selectedClipToken)
     var pendingTransform by remember(projectName, state.selectedClip) { mutableStateOf<NativeTransform?>(null) }
     var pendingAnchor by remember(projectName, state.selectedClip) { mutableStateOf<Int?>(null) }
