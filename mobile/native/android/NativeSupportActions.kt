@@ -2,6 +2,8 @@ package com.nairoclip.app
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.ContextWrapper
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
@@ -15,6 +17,15 @@ object NativeSupportActions {
     private const val TAG = "NcSupport"
     private const val CRASH_LOG = "crash.log"
 
+    private fun isActivityContext(context: Context): Boolean {
+        var current = context
+        while (current is ContextWrapper) {
+            if (current is Activity) return true
+            current = current.baseContext
+        }
+        return current is Activity
+    }
+
     fun openFeedback(context: Context, report: String, email: String): Boolean {
         if (report.isBlank() || email.isBlank()) return false
         return try {
@@ -23,7 +34,9 @@ object NativeSupportActions {
                 putExtra(Intent.EXTRA_SUBJECT, "NairoClip 意见反馈")
                 putExtra(Intent.EXTRA_TEXT, report)
             }
-            context.startActivity(Intent.createChooser(intent, "发送反馈").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK.takeIf { context !is android.app.Activity } ?: 0))
+            val chooser = Intent.createChooser(intent, "发送反馈")
+            if (!isActivityContext(context)) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(chooser)
             true
         } catch (e: ActivityNotFoundException) {
             Log.w(TAG, "No email application available", e)
@@ -61,7 +74,7 @@ object NativeSupportActions {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_SUBJECT, "NairoClip 崩溃诊断日志")
                 putExtra(Intent.EXTRA_TEXT, content)
-                if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (!isActivityContext(context)) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(Intent.createChooser(send, "导出诊断日志"))
             true
