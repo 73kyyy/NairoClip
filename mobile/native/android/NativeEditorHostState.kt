@@ -31,7 +31,7 @@ data class NativeEditorHostState(
 
     fun normalized(): NativeEditorHostState {
         val snapshot = timeline ?: return copy(selectedClip = null, playheadUs = 0L)
-        val selection = selectedClip?.takeIf(::containsVisibleEnabledSelection)
+        val selection = selectedClip?.takeIf(::containsVisibleSelectableSelection)
         return copy(
             selectedClip = selection,
             playheadUs = playheadUs.coerceIn(0L, snapshot.durationUs)
