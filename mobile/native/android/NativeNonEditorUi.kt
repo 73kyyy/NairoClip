@@ -133,17 +133,29 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) {
             mediaImportScope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    NativeMediaRepository.importUris(context, uris)
+                try {
+                    mediaImportStatus = "正在导入素材…"
+                    val result = withContext(Dispatchers.IO) {
+                        NativeMediaRepository.importUris(context, uris)
+                    }
+                    mediaAssets = withContext(Dispatchers.IO) {
+                        NativeMediaRepository.listAssets(context)
+                    }
+                    selectedMediaFiles = selectedMediaFiles + result.imported.map { it.fileName }
+                    mediaImportStatus = when {
+                        result.imported.isNotEmpty() && result.rejected == 0 ->
+                            "已导入 ${result.imported.size} 个素材"
+                        result.imported.isNotEmpty() ->
+                            "成功导入 ${result.imported.size} 个，失败 ${result.rejected} 个"
+                        else -> result.errors.firstOrNull() ?: "没有导入素材"
+                    }
+                    NcNotice(mediaImportStatus)
+                } catch (error: kotlinx.coroutines.CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    mediaImportStatus = "素材导入失败：${error.message ?: "请重试"}"
+                    NcNotice(mediaImportStatus)
                 }
-                mediaAssets = withContext(Dispatchers.IO) { NativeMediaRepository.listAssets(context) }
-                selectedMediaFiles = selectedMediaFiles + result.imported.map { it.fileName }
-                mediaImportStatus = when {
-                    result.imported.isNotEmpty() && result.rejected == 0 -> "已导入 ${result.imported.size} 个素材"
-                    result.imported.isNotEmpty() -> "成功导入 ${result.imported.size} 个，失败 ${result.rejected} 个"
-                    else -> result.errors.firstOrNull() ?: "没有导入素材"
-                }
-                NcNotice(mediaImportStatus)
             }
         }
     }
