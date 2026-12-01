@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
@@ -15,6 +16,13 @@ import android.widget.Toast
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -233,9 +241,11 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
     onSearch: (String) -> Unit, onDraft: (String?) -> Unit
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 28.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("N", Modifier.clickable(onClick = onAccount), color = NcText, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text("设置", Modifier.clickable(onClick = onSettings), color = NcMuted)
+        Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 28.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).background(NcSurface, CircleShape).clickable(onClick = onAccount), contentAlignment = Alignment.Center) {
+                Text("N", color = NcText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+            NcGearButton(onClick = onSettings)
         }
         Text("开始创作", fontSize = 28.sp, fontWeight = FontWeight.Bold)
         NcAction("开始创作") { onCreate() }
@@ -416,12 +426,42 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
 @Composable private fun SimplePage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("‹", Modifier.clickable(onClick = onBack).padding(end = 16.dp), fontSize = 28.sp, color = NcMuted)
+            NcBackButton(onClick = onBack)
             Text(title, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
         }
         content()
     }
 }
+@Composable private fun NcBackButton(onClick: () -> Unit) {
+    Box(Modifier.size(40.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(22.dp)) {
+            val x = size.width
+            val y = size.height
+            drawLine(NcMuted, Offset(x * 0.78f, y * 0.5f), Offset(x * 0.22f, y * 0.5f), 2.dp.toPx(), StrokeCap.Round)
+            drawLine(NcMuted, Offset(x * 0.48f, y * 0.22f), Offset(x * 0.20f, y * 0.5f), 2.dp.toPx(), StrokeCap.Round)
+            drawLine(NcMuted, Offset(x * 0.20f, y * 0.5f), Offset(x * 0.48f, y * 0.78f), 2.dp.toPx(), StrokeCap.Round)
+        }
+    }
+}
+
+@Composable private fun NcGearButton(onClick: () -> Unit) {
+    Box(Modifier.size(40.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(22.dp)) {
+            val c = Offset(size.width / 2f, size.height / 2f)
+            val inner = 5.dp.toPx()
+            val outer = 9.dp.toPx()
+            for (i in 0 until 8) {
+                val angle = i * PI / 4.0
+                val x = cos(angle).toFloat()
+                val y = sin(angle).toFloat()
+                drawLine(NcMuted, Offset(c.x + x * inner, c.y + y * inner),
+                    Offset(c.x + x * outer, c.y + y * outer), 2.dp.toPx(), StrokeCap.Round)
+            }
+            drawCircle(NcMuted, 5.dp.toPx(), c, style = Stroke(2.dp.toPx()))
+        }
+    }
+}
+
 @Composable private fun NcAction(label: String, onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth().background(NcSurface, RoundedCornerShape(10.dp)).padding(2.dp)) {
         Text(label, modifier = Modifier.padding(8.dp), color = NcText)
@@ -446,7 +486,19 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
     Column(Modifier.fillMaxWidth().background(NcSurface, RoundedCornerShape(12.dp)).padding(14.dp)) {
         Row(Modifier.fillMaxWidth().clickable(onClick = onClick), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(title, fontWeight = FontWeight.Medium)
-            Text(if(expanded) "⌃" else "⌄", color = NcMuted)
+            Canvas(Modifier.size(18.dp)) {
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                val dx = 4.dp.toPx()
+                val dy = 2.5.dp.toPx()
+                if (expanded) {
+                    drawLine(NcMuted, Offset(cx - dx, cy + dy), Offset(cx, cy - dy), 2.dp.toPx(), StrokeCap.Round)
+                    drawLine(NcMuted, Offset(cx, cy - dy), Offset(cx + dx, cy + dy), 2.dp.toPx(), StrokeCap.Round)
+                } else {
+                    drawLine(NcMuted, Offset(cx - dx, cy - dy), Offset(cx, cy + dy), 2.dp.toPx(), StrokeCap.Round)
+                    drawLine(NcMuted, Offset(cx, cy + dy), Offset(cx + dx, cy - dy), 2.dp.toPx(), StrokeCap.Round)
+                }
+            }
         }
         if(expanded) Column(Modifier.padding(top = 12.dp), content = content)
     }
