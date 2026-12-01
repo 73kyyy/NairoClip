@@ -62,7 +62,21 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
     var drafts by remember { mutableStateOf(emptyList<NativeDraft>()) }
     var draftSearch by remember { mutableStateOf("") }
     var diagnosticLog by remember { mutableStateOf<String?>(null) }
+    var authStatus by remember { mutableStateOf("尚未登录") }
     val context = LocalContext.current
+    val hostActivity = remember(context) { NativeSupportActions.findActivity(context) }
+    val authBridge = remember(hostActivity) {
+        hostActivity?.let { activity ->
+            NativeAuthBridge(activity, null) { provider, result ->
+                authStatus = if (result.ok) {
+                    "${provider}授权完成；服务端会话验证尚未接入，当前仍未登录"
+                } else {
+                    result.error ?: "授权失败"
+                }
+                NcNotice(authStatus)
+            }
+        }
+    }
     NcNotifier.initialize(context)
     LaunchedEffect(context) { drafts = NativeProjectRepository.listDrafts(context) }
 
@@ -104,9 +118,16 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
                 )
                 NcRoute.AUTH -> SimplePage("登录 / 注册", { route = NcRoute.SETTINGS }) {
                     NcAction("手机号登录") { route = NcRoute.PHONE }
-                    NcAction("微信登录") { NcNotice("微信授权需要认证服务配置") }
-                    NcAction("QQ 登录") { NcNotice("QQ 授权需要认证服务配置") }
-                    NcMutedText("登录前请阅读用户协议与隐私政策")
+                    NcAction("微信登录") {
+                        if (authBridge != null) authBridge.authorize("wechat")
+                        else NcNotice("无法获取当前 Android Activity，未调起授权")
+                    }
+                    NcAction("QQ 登录") {
+                        if (authBridge != null) authBridge.authorize("qq")
+                        else NcNotice("无法获取当前 Android Activity，未调起授权")
+                    }
+                    NcMutedText(authStatus)
+                    NcMutedText("第三方授权仅取得平台身份信息；服务器会话验证完成前不会标记为已登录。")
                     NcAction("用户协议") { route = NcRoute.TERMS }
                     NcAction("隐私政策") { route = NcRoute.PRIVACY }
                 }
