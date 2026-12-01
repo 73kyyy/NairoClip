@@ -10,6 +10,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -49,6 +52,11 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
     var projectName by remember { mutableStateOf("我的项目") }
     var feedback by remember { mutableStateOf("") }
     var faqExpanded by remember { mutableStateOf(-1) }
+    var drafts by remember { mutableStateOf(emptyList<NativeDraft>()) }
+    var diagnosticLog by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    NcNotifier.initialize(context)
+    LaunchedEffect(context) { drafts = NativeProjectRepository.listDrafts(context) }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -68,6 +76,7 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
                     onReference = { route = NcRoute.CREATE },
                     onBeat = { route = NcRoute.CREATE },
                     onCutout = { route = NcRoute.CREATE },
+                    drafts = drafts,
                     onDraft = { id -> onOpenEditor(id) }
                 )
                 NcRoute.CREATE -> CreateProjectScreen(projectName, { projectName = it },
@@ -127,7 +136,27 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
                         NcChoice(kind == it, it) { kind = it }
                     }
                     OutlinedTextField(feedback, { feedback = it }, label = { Text("问题描述") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
-                    NcAction("提交反馈") { NcNotice("反馈提交服务尚未连接，内容未发送") }
+                    NcAction("提交反馈") {
+                        val description = feedback.trim()
+                        if (description.length < 5) {
+                            NcNotice("请至少填写 5 个字，便于定位问题")
+                        } else {
+                            val report = buildString {
+                                appendLine("=== NairoClip 意见反馈 ===")
+                                appendLine("类型：$kind")
+                                appendLine("系统：${android.os.Build.VERSION.RELEASE} / ${android.os.Build.MODEL}")
+                                appendLine("应用版本：${BuildConfig.VERSION_NAME}")
+                                appendLine("时间：${java.time.Instant.now()}")
+                                appendLine()
+                                append(description)
+                            }
+                            if (NativeSupportActions.openFeedback(context, report, "feedback@nairoclip.app")) {
+                                NcNotice("已打开邮件编辑器，请核对后手动发送")
+                            } else {
+                                NcNotice("未找到可用邮件应用，反馈未发送")
+                            }
+                        }
+                    }
                 }
                 NcRoute.LEGAL_INDEX -> SimplePage("法律与协议", { route = NcRoute.SETTINGS }) {
                     NcAction("用户协议") { route = NcRoute.TERMS }
@@ -148,8 +177,22 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
                         onBack = { route = NcRoute.LEGAL_INDEX }
                     )
                 NcRoute.DIAGNOSTICS -> SimplePage("诊断信息", { route = NcRoute.SETTINGS }) {
-                    NcMutedText("暂无可展示的诊断记录")
-                    NcAction("导出诊断报告") { NcNotice("诊断日志读取与 SAF 导出尚未连接") }
+                    NcAction("读取崩溃日志") {
+                        diagnosticLog = NativeSupportActions.readCrashLog(context)
+                        NcNotice(if (diagnosticLog.isNullOrBlank()) "没有崩溃记录" else "已读取崩溃日志")
+                    }
+                    diagnosticLog?.let { log ->
+                        NcMutedText(if (log.isBlank()) "没有崩溃记录" else log.take(6000))
+                    }
+                    NcAction("导出诊断日志") {
+                        NcNotice(if (NativeSupportActions.shareCrashLog(context)) "已打开系统分享面板" else "没有可导出的崩溃日志或分享目标")
+                    }
+                    NcAction("清除崩溃日志") {
+                        if (NativeSupportActions.clearCrashLog(context)) {
+                            diagnosticLog = ""
+                            NcNotice("崩溃日志已清除")
+                        } else NcNotice("清除崩溃日志失败")
+                    }
                 }
             }
         }
@@ -159,7 +202,7 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
 @Composable private fun HomeScreen(
     onSettings: () -> Unit, onAccount: () -> Unit, onCreate: () -> Unit,
     onTemplates: () -> Unit, onReference: () -> Unit, onBeat: () -> Unit,
-    onCutout: () -> Unit, onDraft: (String?) -> Unit
+    onCutout: () -> Unit, drafts: List<NativeDraft>, onDraft: (String?) -> Unit
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 28.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -181,8 +224,24 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
         }
         Spacer(Modifier.height(26.dp))
         Text("我的草稿", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-        NcMutedText("暂无草稿。创建项目后会显示在这里。")
-        // Draft rows are populated from the project repository in the integration step.
+        if (drafts.isEmpty()) {
+            NcMutedText("暂无草稿。创建项目后会显示在这里。")
+        } else {
+            drafts.forEach { draft ->
+                Column(
+                    Modifier.fillMaxWidth()
+                        .background(NcSurface, RoundedCornerShape(10.dp))
+                        .clickable { onDraft(draft.fileName) }
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                ) {
+                    Text(draft.name, color = NcText, fontWeight = FontWeight.Medium)
+                    Text(
+                        "${NativeProjectRepository.formatModified(draft.modifiedAt)} · ${NativeProjectRepository.formatBytes(draft.bytes)}",
+                        color = NcMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -195,7 +254,7 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
         NcOptionRow("画面比例", listOf("9:16","16:9","1:1","4:3"), ratio) { ratio = it }
         NcOptionRow("分辨率", listOf("1080P","2K","4K"), resolution) { resolution = it }
         NcOptionRow("帧率", listOf("24","30","60"), fps) { fps = it }
-        NcAction("创建项目") { NcNotice("项目仓库尚未接入；当前不会创建虚假项目") }
+        NcAction("创建项目") { onCreate() }
     }
 
 @Composable private fun SettingsScreen(
@@ -308,4 +367,14 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
         if(expanded) Column(Modifier.padding(top = 12.dp), content = content)
     }
 }
-private fun NcNotice(message: String) { android.util.Log.i("NairoClipNativeUI", message) }
+private object NcNotifier {
+    @Volatile private var appContext: Context? = null
+    fun initialize(context: Context) { appContext = context.applicationContext }
+    fun show(message: String) {
+        val context = appContext
+        if (context != null) Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        else android.util.Log.i("NairoClipNativeUI", message)
+    }
+}
+
+private fun NcNotice(message: String) = NcNotifier.show(message)
