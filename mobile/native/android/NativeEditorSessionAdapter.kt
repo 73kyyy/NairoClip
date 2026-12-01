@@ -3,6 +3,7 @@ package com.nairoclip.app
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import org.json.JSONObject
@@ -41,12 +42,14 @@ class NativeEditorSessionAdapter(
     /**
      * Engine calls and metadata probing are synchronous/native or file I/O work.
      * Keep them off the main thread; callers should invoke this from a lifecycle
-     * coroutine. Cancellation is allowed to propagate to the caller.
+     * coroutine. Once a session mutation begins, finish its save/load boundary
+     * even if the UI lifecycle is cancelled; cancellation while waiting for the
+     * adapter lock still propagates normally.
      */
     suspend fun prepare(request: NativeEditorLaunchRequest): NativeEditorSessionResult {
         operationMutex.lock()
         try {
-            return withContext(Dispatchers.IO) {
+            return withContext(Dispatchers.IO + NonCancellable) {
                 when (request.mode) {
                     NativeEditorEntryMode.OPEN_DRAFT -> openDraft(request)
                     NativeEditorEntryMode.NEW_PROJECT -> createProject(request)
@@ -67,7 +70,7 @@ class NativeEditorSessionAdapter(
     suspend fun saveCurrentDraft(projectName: String): NativeDraft? {
         operationMutex.lock()
         try {
-            return withContext(Dispatchers.IO) { saveCurrentDraftBlocking(projectName) }
+            return withContext(Dispatchers.IO + NonCancellable) { saveCurrentDraftBlocking(projectName) }
         } finally {
             operationMutex.unlock()
         }
