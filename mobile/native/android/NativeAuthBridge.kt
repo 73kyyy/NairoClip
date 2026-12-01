@@ -221,7 +221,7 @@ class NativeAuthBridge(
     /** 打开系统邮件客户端准备反馈；true 仅表示编辑器已打开，不代表发送成功。 */
     @JavascriptInterface
     fun sendFeedback(report: String, email: String): Boolean =
-        NativeSupportActions.openFeedback(activity, report, email)
+        NativeSupportActions.openFeedback(activity, report)
 
     /** 读取应用私有崩溃日志，不会自动上传。 */
     @JavascriptInterface
