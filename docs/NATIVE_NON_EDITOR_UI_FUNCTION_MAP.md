@@ -210,21 +210,21 @@
 - 旧非编辑 HTML/JS/CSS 尚未删除；在原生页面、引用扫描、构建与验收通过前不得删除。
 - 本轮没有运行 Gradle 构建、单元测试、仪器测试或真机测试；GitHub 当前提交没有可用 CI 状态记录。
 
-## 11. 工程/素材接入审计（2026-12-01）
+## 11. 工程/素材接入审计（2026-12-01 历史基线；状态由第 12 节更新）
 
 ### 已确认的真实能力
 
 - C ABI 已声明 `nc_project_save` / `nc_project_load`，用于工程文本序列化和载入。
 - C ABI 已声明 `nc_import_asset`，JNI 的 `DispatchEdit` 已开放同名操作，参数包括素材名称、应用可访问的文件路径、媒体类型和时长。
 - 现有 Web 编辑器在调用 `nc_import_asset` 前会先探测视频/音频时长；图片默认 5 秒。JNI 只登记素材，不负责复制用户文件或探测时长。
-- `NativeMediaRepository` 当前仅负责系统文件选择后的私有目录复制、类型筛选和安全文件名解析；它没有调用引擎登记素材。
+- `NativeMediaRepository` 本身负责系统文件选择后的私有目录复制、类型筛选和安全文件名解析；后续新增的 `NativeEditorSessionAdapter` 才负责探测时长并调用引擎登记素材，二者不能混为一条已完成的端到端链路。
 
-### 当前未接通的链路（禁止标记为完成）
+### 当时未接通的链路（后续状态以第 12 节为准，仍禁止把宿主未接入项标记为完成）
 
 - Compose 的 `NativeEditorLaunchRequest` 目前只是数据契约；仓库内尚未发现消费该请求并把它送入现有编辑器宿主的实现。
 - `NativeNonEditorUi` 原先给 `onOpenEditor` 提供空默认回调，页面在没有宿主处理器时点击“创建/打开”会静默无动作。现已移除空默认值，要求任何调用方显式提供处理器，避免把未接线误当成功。
 - `NativeEngineBridge` 每个实例独立持有一个 `NcEditor` 句柄；当前 `MainActivity` 创建并绑定的是 WebView 使用的实例。不能另建一个 Compose bridge 后假设两个编辑器句柄共享工程状态。
-- 当前 JNI `DispatchEdit` 搜索确认有 `nc_import_asset` 分支，但没有确认工程 save/load 的 JNI 包装分支；不能直接把 C ABI 声明当成 Kotlin 可调用能力。
+- 当时只确认了 `nc_import_asset` 的 JNI 分发，尚无工程 save/load JNI 包装；该缺口已在第 12 节补上 `nativeProjectSave` / `nativeProjectLoad`，并由 `NativeEngineBridge` 暴露 Kotlin 方法。
 - 草稿列表扫描 `filesDir/*.nclip` 只代表文件索引，不代表这些文件已由当前引擎句柄载入、校验或成功恢复。
 
 ### 下一步接入必须满足的条件
