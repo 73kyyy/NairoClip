@@ -11,6 +11,21 @@ import kotlin.math.roundToLong
 internal object NativeTimelineSnapSpec {
     const val DEFAULT_THRESHOLD_DP = 8f
 
+    /** Marker timestamps can align either a moving clip's start or its end. */
+    fun markerCandidates(
+        markers: Iterable<NativeTimelineMarker>,
+        movingDurationUs: Long,
+        projectDurationUs: Long
+    ): List<Long> = buildList {
+        if (movingDurationUs <= 0L || projectDurationUs <= 0L) return@buildList
+        markers.forEach { marker ->
+            val timeUs = marker.timeUs
+            if (timeUs !in 0L..projectDurationUs) return@forEach
+            add(timeUs)
+            if (timeUs >= movingDurationUs) add(timeUs - movingDurationUs)
+        }
+    }
+
     fun thresholdUs(
         pixelsPerSecond: Float,
         density: Float,
