@@ -374,3 +374,10 @@ The batch acceptance matrix must include a legal gate that checks every model, s
 ### Training-data license machine gate (2026-11-30)
 
 The artifact verifier and schema-v2 manifest now require every training dataset license identifier to match this explicit allowlist: CC0-1.0, CC-BY-2.0, CC-BY-3.0, CC-BY-4.0, Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC or Zlib. CC0 remains preferred. CC-BY requires its attribution and source-specific conditions to be satisfied. CC-BY-SA, all NC/ND variants, research-only identifiers, custom terms and unrecognized licenses are rejected by default. A listed identifier is still not sufficient by itself: exact source terms, commercial training permission, derived-weight distribution permission, per-file provenance and third-party asset clearance must all be evidenced. This is a conservative machine admission list, not legal approval of a dataset.
+
+
+## 2026-12-01 source-audit follow-up
+
+The source-level follow-up is recorded in `docs/AI_MODEL_SOURCE_ARTIFACT_LOCK_2026-11-30.md` under “2026-12-01 follow-up”. Longpipe is now the priority conditional soft-alpha portrait-video-matting lead because its publisher identifies MIT code/weights, an explicit training-source ledger, official ONNX exports, alpha outputs and small model tiers. NAFNet-SIDD is a conditional still-image-denoise lead only. Track-On is not admitted: current DINOv3 releases require separately gated backbone weights, while the DINOv2 route still lacks a fully cleared Kubric MOVi-F asset ledger. COLMAP remains a separate conditional classical SfM/camera-pose pipeline reference, not a neural model.
+
+No candidate in this follow-up is production-locked. No model binaries or datasets were downloaded, no training started, and no batch validation or exact aggregate installed-footprint measurement has been performed. All catalog entries remain fail-closed pending complete legal provenance, exact artifact bytes/hashes, reproducible true-FP16 conversion, and Android/iOS parity and performance testing.
