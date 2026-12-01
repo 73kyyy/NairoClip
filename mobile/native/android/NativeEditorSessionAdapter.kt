@@ -67,6 +67,26 @@ class NativeEditorSessionAdapter(
         return NativeProjectRepository.saveDraft(context, "$safeName.nclip", text)
     }
 
+    /**
+     * New projects must never overwrite an existing draft with the same display name.
+     * Subsequent saves can target the returned savedDraftFile explicitly in the host.
+     */
+    private fun saveNewDraftBlocking(projectName: String): NativeDraft? {
+        val text = engine.saveProjectText() ?: return null
+        val baseName = projectName.removeSuffix(".nclip").removeSuffix(".NCLIP")
+            .filter { it.isLetterOrDigit() || it == ' ' || it == '_' || it == '-' }
+            .trim()
+            .take(80)
+            .ifBlank { "未命名项目" }
+        var suffix = 1
+        var candidate = "$" + "{baseName}.nclip"
+        while (NativeProjectRepository.resolveDraft(context, candidate) != null) {
+            suffix += 1
+            candidate = "$" + "{baseName}_$" + "{suffix}.nclip"
+        }
+        return NativeProjectRepository.saveDraft(context, candidate, text)
+    }
+
     private fun openDraft(request: NativeEditorLaunchRequest): NativeEditorSessionResult {
         val fileName = request.projectFile ?: return failure(request.mode, "缺少草稿文件名")
         val text = NativeProjectRepository.readDraftText(context, fileName)
@@ -124,7 +144,7 @@ class NativeEditorSessionAdapter(
         }
         // Persist immediately so a newly-created empty project or a partially
         // imported project is not lost before the editor host's first autosave.
-        val draft = saveCurrentDraftBlocking(request.projectName ?: "我的项目")
+        val draft = saveNewDraftBlocking(request.projectName ?: "我的项目")
             ?: return NativeEditorSessionResult(
                 success = false,
                 mode = request.mode,
