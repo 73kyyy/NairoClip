@@ -34,6 +34,29 @@ class NativeTimelineSnapSpecTest {
     }
 
     @Test
+    fun markerTargetsSnapBothClipStartAndClipEnd() {
+        val markers = listOf(
+            NativeTimelineMarker(1L, 1_000_000L, "A", "#FFFFFF"),
+            NativeTimelineMarker(2L, 3_000_000L, "B", "#FF8800")
+        )
+        val candidates = NativeTimelineSnapSpec.markerCandidates(
+            markers,
+            movingDurationUs = 500_000L,
+            projectDurationUs = 5_000_000L
+        )
+
+        assertEquals(listOf(1_000_000L, 500_000L, 3_000_000L, 2_500_000L), candidates)
+        assertEquals(
+            1_000_000L,
+            NativeTimelineSnapSpec.snapTimeUs(950_000L, candidates, 50_000L)
+        )
+        assertEquals(
+            2_500_000L,
+            NativeTimelineSnapSpec.snapTimeUs(2_450_000L, candidates, 50_000L)
+        )
+    }
+
+    @Test
     fun equalDistanceUsesEarlierTimelineTargetDeterministically() {
         assertEquals(
             900_000L,
