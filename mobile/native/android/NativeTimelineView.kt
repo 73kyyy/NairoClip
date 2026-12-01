@@ -1223,17 +1223,25 @@ class NativeTimelineView(context: Context) : View(context) {
     /** Build the immutable snap index once a clip drag actually begins. */
     private fun buildSnapCandidates(gesture: ActiveClipGesture): List<Long> {
         val movingDurationUs = gesture.originalEndUs - gesture.originalStartUs
+        val isMove = gesture.mode == ClipGestureMode.MOVE
         return buildList {
             add(0L)
             add(playheadUs)
-            addAll(NativeTimelineSnapSpec.markerCandidates(markers, movingDurationUs, durationUs))
+            addAll(
+                NativeTimelineSnapSpec.markerCandidates(
+                    markers,
+                    movingDurationUs,
+                    durationUs,
+                    includeClipEndAlignment = isMove
+                )
+            )
             tracks.filter { it.visible }.forEach { candidateTrack ->
                 candidateTrack.clips.filterNot { candidate ->
                     candidateTrack.id == gesture.trackId && candidate.id == gesture.clipId
                 }.forEach { candidate ->
                     if (candidate.startUs >= 0L) {
                         add(candidate.startUs)
-                        if (movingDurationUs > 0L &&
+                        if (isMove && movingDurationUs > 0L &&
                             candidate.startUs >= movingDurationUs
                         ) {
                             add(candidate.startUs - movingDurationUs)
@@ -1244,7 +1252,7 @@ class NativeTimelineView(context: Context) : View(context) {
                     ) {
                         val edge = candidate.startUs + candidate.durationUs
                         add(edge)
-                        if (movingDurationUs > 0L && edge >= movingDurationUs) {
+                        if (isMove && movingDurationUs > 0L && edge >= movingDurationUs) {
                             add(edge - movingDurationUs)
                         }
                     }
