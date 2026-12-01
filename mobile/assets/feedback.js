@@ -17,9 +17,6 @@
 
   const $ = (id) => document.getElementById(id);
 
-  /** 反馈接收邮箱（换成真实地址后即可用路径②）。 */
-  const CONTACT_EMAIL = 'feedback@nairoclip.app';
-
   const state = { type: 'bug' };
 
   /* ---------- 类型切换 ---------- */
@@ -98,16 +95,16 @@
     /* 路径①：平台层提供了反馈通道（原生邮件/分享） */
     if (window.NCAndroid && typeof window.NCAndroid.sendFeedback === 'function') {
       try {
-        const ok = window.NCAndroid.sendFeedback(report, CONTACT_EMAIL);
-        if (ok) { toast('已打开邮件应用，请确认发送'); return; }
+        const ok = window.NCAndroid.sendFeedback(report, '');
+        if (ok) { toast('已打开系统分享面板，请选择发送渠道'); return; }
       } catch (e) { /* 落到路径② */ }
     }
 
     /* 路径②：复制全文 + 告知真实去向 */
     const ok = await copyText(report);
     $('fb-note').textContent = ok
-      ? `反馈内容已复制。请发送到 ${CONTACT_EMAIL}，我们会尽快回复。`
-      : `请手动复制下方内容发送到 ${CONTACT_EMAIL}。`;
+      ? '反馈内容已复制，请通过你常用的反馈渠道发送。'
+      : '请手动复制下方内容，通过你常用的反馈渠道发送。';
     if (ok) toast('已复制反馈内容');
   });
 
