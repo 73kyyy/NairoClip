@@ -446,7 +446,7 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
     } else {
         NcMutedText("选择至少一个素材后，可将素材交给编辑器宿主继续创作。")
     }
-    NcAction("进入编辑器创建素材", onContinue)
+    NcAction("跳过导入，创建空白项目", onContinue)
 }
 
 @Composable private fun CreateProjectScreen(name: String, onName: (String) -> Unit, onBack: () -> Unit, onCreate: (NativeEditorLaunchRequest) -> Unit) =
@@ -577,14 +577,18 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
             categories.forEach { NcChoice(category == it, it) { onCategory(it) } }
         }
         Spacer(Modifier.height(20.dp))
-        Box(Modifier.fillMaxWidth().height(180.dp).background(NcSurface, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxWidth().height(180.dp)
+                .background(NcSurface, RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center
+        ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("暂无素材", fontWeight = FontWeight.SemiBold)
-                NcMutedText("当前分类没有用户素材")
-                NcMutedText("导入素材 · 创建素材 · 已制作素材")
+                Text("模板库为空", fontWeight = FontWeight.SemiBold)
+                NcMutedText("当前没有可用的用户模板")
+                NcMutedText("不会展示预置或样例素材")
             }
         }
-        NcAction("继续选择素材") { onFill() }
+        NcAction("导入自己的素材") { onFill() }
     }
 
 @Composable private fun LegalDocumentScreen(docId: String, title: String, onBack: () -> Unit) {
