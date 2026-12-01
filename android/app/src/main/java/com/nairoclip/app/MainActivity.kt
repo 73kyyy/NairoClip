@@ -4,7 +4,16 @@ import android.os.Bundle
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebViewAssetLoader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.webkit.WebViewClientCompat
 
 /**
@@ -27,6 +36,12 @@ class MainActivity : AppCompatActivity() {
     /** 正常状态下的帧缓存预算（字节）；压力兜底时按比例下调。 */
     private var cacheBudgetBase: Long = 0L
     private var engine: NativeEngineBridge? = null
+    private var sessionCoordinator: NativeNonEditorSessionCoordinator? = null
+    private lateinit var nativeComposeView: ComposeView
+    private var nativeUiRefreshKey by mutableIntStateOf(0)
+    private var nativeUiPreviewEnabled = false
+    private var nativeUiShowing = false
+    private var activeDraftFile: String? = null
 
     /**
      * 面板层级（由 JS 通过 NCEngine.setPanelDepth 推送）。
@@ -45,6 +60,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        nativeUiPreviewEnabled = intent.getBooleanExtra(EXTRA_ENABLE_NATIVE_NON_EDITOR_UI, false)
 
         // libnc_jni.so：NativeEngineBridge 里 external 方法的实现
         NativeEngineBridge.loadLibrary()
@@ -153,11 +169,35 @@ class MainActivity : AppCompatActivity() {
                 view: WebView,
                 request: android.webkit.WebResourceRequest
             ) = assetLoader.shouldInterceptRequest(request.url)
+
+            override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: android.webkit.WebResourceRequest
+            ): Boolean {
+                val url = request.url
+                val isHomeReturn = request.isForMainFrame &&
+                    url.host == "appassets.androidplatform.net" &&
+                    url.path?.endsWith("/assets/pages/01-home.html") == true
+                if (nativeUiPreviewEnabled && !nativeUiShowing &&
+                    activeDraftFile != null && isHomeReturn
+                ) {
+                    saveEditorDraftAndShowNativeHome()
+                    return true
+                }
+                return false
+            }
         }
 
         val eng = NativeEngineBridge(applicationContext, ::updatePanelDepth)
         engine = eng
+        sessionCoordinator = NativeNonEditorSessionCoordinator(applicationContext, eng)
         webView.addJavascriptInterface(eng, "NCEngine")
+        webView.addJavascriptInterface(
+            NativeConsentHostBridge(this) {
+                if (nativeUiPreviewEnabled) showNativeHome()
+            },
+            "NCNativeHost"
+        )
         /* 登记实例供 Surface 相关 companion 方法转发（P6）。
            必须在 WebView 加载页面之前 —— JS 一加载就可能请求帧。
 
@@ -183,14 +223,6 @@ class MainActivity : AppCompatActivity() {
         /* 预览区坐标桥（P6）：JS 上报预览区位置，SurfaceView 据此定位。
            独立命名空间，不与认证桥混用。 */
         webView.addJavascriptInterface(PreviewBridge(this, webView), "NCPreview")
-
-        /* 入口用**页面版**而不是静态版。
-           assets/nairoclip-home.html 是 make_static.py / make_pages_static.py
-           导出的单文件快照（数据在构建时冻结，engine_static.js 只读）。
-           页面版 pages/01-home.html 走 engine.js → window.NCEngine，
-           才有真实的编辑/预览/导出能力。
-           两者都在 assets 里：pages/ 由 Gradle 的 syncMobileUi 从 mobile/ 同步。 */
-        webView.loadUrl("https://appassets.androidplatform.net/assets/pages/01-home.html")
 
         /* 返回键 / 侧滑返回。
            语义：面板开着时先关面板（退一层），关到没有面板才让系统退出。
@@ -256,7 +288,126 @@ class MainActivity : AppCompatActivity() {
         // WebView 背景透明：让下层 Surface 的画面透出来
         webView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         root.addView(webView)
+
+        // Compose non-editor routes are opt-in preview only. The WebView remains
+        // the formal entry and first runs the existing versioned legal-consent gate.
+        nativeComposeView = ComposeView(this).apply {
+            visibility = android.view.View.GONE
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                NativeNonEditorUi(
+                    refreshKey = nativeUiRefreshKey,
+                    onOpenEditor = ::launchNativeEditor
+                )
+            }
+        }
+        root.addView(nativeComposeView)
         setContentView(root)
+
+        // Load only after the host hierarchy and NCNativeHost bridge are ready.
+        webView.loadUrl("https://appassets.androidplatform.net/assets/pages/01-home.html")
+    }
+
+    private fun showNativeHome() {
+        if (!nativeUiPreviewEnabled || !this::nativeComposeView.isInitialized) return
+        nativeUiShowing = true
+        if (this::webView.isInitialized) {
+            webView.stopLoading()
+            webView.onPause()
+            webView.pauseTimers()
+            webView.visibility = android.view.View.GONE
+        }
+        nativeUiRefreshKey += 1
+        nativeComposeView.visibility = android.view.View.VISIBLE
+    }
+
+    private fun launchNativeEditor(request: NativeEditorLaunchRequest) {
+        val coordinator = sessionCoordinator ?: return
+        lifecycleScope.launch {
+            val result = coordinator.prepareForEditor(
+                request = request,
+                pauseFallback = {
+                    withContext(Dispatchers.Main.immediate) {
+                        webView.stopLoading()
+                        webView.onPause()
+                        webView.pauseTimers()
+                        webView.visibility = android.view.View.GONE
+                        true
+                    }
+                },
+                resumeFallback = {
+                    withContext(Dispatchers.Main.immediate) {
+                        nativeUiShowing = false
+                        nativeComposeView.visibility = android.view.View.GONE
+                        webView.visibility = android.view.View.VISIBLE
+                        webView.onResume()
+                        webView.resumeTimers()
+                    }
+                }
+            )
+            if (!result.success) {
+                android.widget.Toast.makeText(this@MainActivity, result.message, android.widget.Toast.LENGTH_LONG).show()
+                return@launch
+            }
+
+            activeDraftFile = result.savedDraftFile ?: request.projectFile
+            nativeUiShowing = false
+            nativeComposeView.visibility = android.view.View.GONE
+            webView.visibility = android.view.View.VISIBLE
+            webView.onResume()
+            webView.resumeTimers()
+            if (result.hasPartialImportFailure) {
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    result.message + "；失败素材：" + result.failedMaterials.joinToString("、"),
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+            webView.loadUrl("https://appassets.androidplatform.net/assets/pages/10-editor.html")
+        }
+    }
+
+    private fun saveEditorDraftAndShowNativeHome() {
+        val fileName = activeDraftFile ?: return
+        webView.stopLoading()
+        webView.onPause()
+        webView.pauseTimers()
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                val text = engine?.saveProjectText() ?: return@withContext null
+                NativeProjectRepository.saveDraft(applicationContext, fileName, text)
+            }
+            if (saved == null) {
+                // Do not leave the editor if its latest state cannot be persisted.
+                webView.visibility = android.view.View.VISIBLE
+                webView.onResume()
+                webView.resumeTimers()
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    "草稿保存失败，仍停留在编辑器；请重试后再退出",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+                return@launch
+            }
+            activeDraftFile = saved.fileName
+            showNativeHome()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (this::webView.isInitialized && webView.visibility == android.view.View.VISIBLE) {
+            webView.onResume()
+            webView.resumeTimers()
+        }
+    }
+
+    override fun onPause() {
+        if (this::webView.isInitialized && webView.visibility == android.view.View.VISIBLE) {
+            webView.onPause()
+            webView.pauseTimers()
+        }
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -271,6 +422,7 @@ class MainActivity : AppCompatActivity() {
             webView.removeJavascriptInterface("NCEngine")
             webView.removeJavascriptInterface("NCAndroid")
             webView.removeJavascriptInterface("NCPreview")
+            webView.removeJavascriptInterface("NCNativeHost")
         }
 
         // SurfaceView owns an ANativeWindow reference in JNI. Detach it while
@@ -287,6 +439,12 @@ class MainActivity : AppCompatActivity() {
         if (this::webView.isInitialized) {
             webView.destroy()
         }
+        sessionCoordinator = null
         super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_ENABLE_NATIVE_NON_EDITOR_UI =
+            "com.nairoclip.app.extra.ENABLE_NATIVE_NON_EDITOR_UI"
     }
 }
