@@ -260,6 +260,10 @@ class NativeTimelineView(context: Context) : View(context) {
         val downY: Float,
         var previewStartUs: Long,
         var previewEndUs: Long,
+        // Snap points are immutable for the lifetime of a pointer gesture.
+        // Precompute once on ACTION_DOWN instead of allocating and scanning
+        // every clip again for every high-frequency ACTION_MOVE event.
+        val snapCandidates: List<Long>,
         var targetTrackIndex: Int? = null
     )
     private var pendingClipGesture: ActiveClipGesture? = null
@@ -1103,6 +1107,34 @@ class NativeTimelineView(context: Context) : View(context) {
                 right - left >= edgeZone * 2f && right - x <= edgeZone -> ClipGestureMode.TRIM_END
                 else -> ClipGestureMode.MOVE
             }
+            val movingDurationUs = endUs - clip.startUs
+            val snapCandidates = buildList {
+                add(0L)
+                add(playheadUs)
+                tracks.filter { it.visible }.forEach { candidateTrack ->
+                    candidateTrack.clips.filterNot { candidate ->
+                        candidateTrack.id == track.id && candidate.id == clip.id
+                    }.forEach { candidate ->
+                        if (candidate.startUs >= 0L) {
+                            add(candidate.startUs)
+                            if (movingDurationUs > 0L &&
+                                candidate.startUs >= movingDurationUs
+                            ) {
+                                add(candidate.startUs - movingDurationUs)
+                            }
+                        }
+                        if (candidate.durationUs > 0L &&
+                            candidate.startUs <= Long.MAX_VALUE - candidate.durationUs
+                        ) {
+                            val edge = candidate.startUs + candidate.durationUs
+                            add(edge)
+                            if (movingDurationUs > 0L && edge >= movingDurationUs) {
+                                add(edge - movingDurationUs)
+                            }
+                        }
+                    }
+                }
+            }
             return ActiveClipGesture(
                 trackIndex = trackIndex,
                 trackId = track.id,
@@ -1113,7 +1145,8 @@ class NativeTimelineView(context: Context) : View(context) {
                 downX = x,
                 downY = y,
                 previewStartUs = clip.startUs,
-                previewEndUs = endUs
+                previewEndUs = endUs,
+                snapCandidates = snapCandidates
             )
         }
         return null
@@ -1140,30 +1173,7 @@ class NativeTimelineView(context: Context) : View(context) {
             ?.coerceIn(-gesture.originalStartUs.toDouble(),
                 (durationUs - gesture.originalStartUs).coerceAtLeast(0L).toDouble())
             ?.toLong() ?: return
-        val candidates = buildList {
-            add(0L)
-            add(playheadUs)
-            val movingDurationUs = gesture.originalEndUs - gesture.originalStartUs
-            tracks.filter { it.visible }.forEach { track ->
-                track.clips.filterNot {
-                    track.id == gesture.trackId && it.id == gesture.clipId
-                }.forEach { clip ->
-                    if (clip.startUs >= 0L) {
-                        add(clip.startUs)
-                        if (movingDurationUs > 0L && clip.startUs >= movingDurationUs) {
-                            add(clip.startUs - movingDurationUs)
-                        }
-                    }
-                    if (clip.durationUs > 0L && clip.startUs <= Long.MAX_VALUE - clip.durationUs) {
-                        val edge = clip.startUs + clip.durationUs
-                        add(edge)
-                        if (movingDurationUs > 0L && edge >= movingDurationUs) {
-                            add(edge - movingDurationUs)
-                        }
-                    }
-                }
-            }
-        }
+        val candidates = gesture.snapCandidates
         val threshold = NativeTimelineSnapSpec.thresholdUs(
             pixelsPerSecond,
             density
