@@ -366,3 +366,10 @@
 - 会话准备失败时 finally 调用 resumeFallback()，避免 WebView fallback 被永久暂停；准备成功时保持 fallback 暂停，由宿主导航到现有 mobile/pages/10-editor.html 后再显示 WebView。
 - 调用方必须确保 pauseFallback 实际停止 WebView 页面任务并暂停 WebView timers；成功后必须在导航失败时显式恢复 fallback。该协调器目前是独立接入层，尚未挂载到 MainActivity。
 - 原生首页目前尚未复用 WebView 的法律协议版本/同意门禁；在实现并验证等效的协议同意状态迁移前，不得启用原生首页作为正式默认入口。当前正式入口仍是 WebView 页面，fallback 保留。
+
+
+### 12.14 Android Kotlin/Compose 编译门禁
+
+- 新增 `.github/workflows/android-kotlin-check.yml`，对目标为 main 且改动 Android/平台 Kotlin 源码的 Pull Request 执行 JDK 17 + Gradle 8.7 的 `:app:compileDebugKotlin`，覆盖 `mobile/native/android` 源码集中的 Kotlin 与 Compose 编译。
+- 工作流也支持 workflow_dispatch；它不需要签名密钥或第三方登录 secrets，不构建/发布 APK，不触碰 Release 资产。
+- 当前分支没有关联 Pull Request，因此该工作流尚未运行；最新提交的 workflow runs/status checks 为空，不能宣称 Kotlin 编译通过。完整 NDK/JNI/FFmpeg/APK 构建仍需单独的 Android APK 构建流程。
