@@ -366,6 +366,15 @@ class NativeTimelineView(context: Context) : View(context) {
         val safePlayheadUs = currentPlayheadUs.coerceIn(0L, safeDurationUs)
         val durationChanged = durationUs != safeDurationUs
         val playheadChanged = playheadUs != safePlayheadUs
+        // A gesture preview is derived from the timeline snapshot captured at
+        // ACTION_DOWN. If any track content or project duration changes before
+        // ACTION_UP, discard that stale preview rather than committing a move
+        // or trim calculated from obsolete clip geometry.
+        if (tracksChanged || durationChanged) {
+            pendingClipGesture = null
+            activeClipGesture = null
+            snapGuideTimeUs = null
+        }
         if (!tracksChanged && !durationChanged && !playheadChanged) return
 
         durationUs = safeDurationUs
