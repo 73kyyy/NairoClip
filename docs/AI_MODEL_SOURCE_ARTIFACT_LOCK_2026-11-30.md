@@ -517,3 +517,63 @@ Official dataset record: https://mozilladatacollective.com/datasets/cmu5lcunh00q
 - The Mainland Mandarin and English Common Voice package sizes (21.40 GB and 88.43 GB respectively) are training-data storage requirements, not app/model payloads and do not count toward the 1.8 GiB installed-app limit. Their training-data download is not authorized by this source record; exact release manifests, data-use terms and local hashes must be captured before any training job.
 - Source references: https://mozilladatacollective.com/datasets?q=Common+Voice+Corpus ; https://community.mozilladatacollective.com/commonvoice-27/ ; https://common-voice.github.io/common-voice-docs/en/datasets/
 - No English corpus has been downloaded; no training has started; no ASR weights are admitted.
+
+
+## 2026-12-01 follow-up: new primary-source model and pipeline audit
+
+This update records additional source checks. It does not approve a production model, enable downloads, or alter runtime/catalog behavior.
+
+### Longpipe portrait video matting — strongest new conditional candidate
+
+Primary sources:
+- Official ONNX model card: https://huggingface.co/Longpipe/longpipe
+- Publisher dataset/licensing ledger: https://longpipe.dev/docs/licensing/
+- Publisher weights license: https://github.com/longpipe/longpipe/blob/main/WEIGHTS_LICENSE
+
+The publisher states that both SDK source and pretrained weights are MIT-licensed and identifies weights release v0.0.5. It publishes official ONNX exports and a manifest containing tensor shapes, SHA-256 and PyTorch parity checks. The matting output is a true soft alpha tensor (not a binary object mask). Five tiers are listed from 3.6 MB (xs/small) to 29.2 MB (xl), with portrait and landscape graphs; the published inputs are NCHW float32, so this is not yet a NairoClip FP16-compute artifact. The model card reports P3M-10K validation alpha quality and documents temporal-stability support using optical flow.
+
+The publisher's data ledger names P3M-10K (MIT), AISegment Matting Human datasets (MIT), COCO (CC BY 4.0), OpenImages (CC BY 4.0), Z-Image synthetic images (Apache-2.0), a Prolific-collected webcam-video dataset with explicit informed participant consent and private/deleted raw recordings, BiRefNet (MIT) pseudo-labels, and EfficientNet-Lite (Apache-2.0) initialization. This is materially more complete than the previously reviewed matting sources and makes Longpipe the priority matting candidate for exact rights verification.
+
+**Disposition: CONDITIONAL / PRIORITY CANDIDATE; NOT LOCKED.** Remaining gates: independently pin the exact v0.0.5 ONNX files and published SHA-256 values; verify the full text/revision of every dataset and teacher license, including COCO/OpenImages attribution obligations, AISegment source asset terms and the BiRefNet teacher checkpoint/data lineage; confirm the Prolific consent scope covers commercial derivative model weights and redistribution; verify that the publisher's MIT weight grant covers all mirrored ONNX files; reproduce PyTorch parity; convert and audit true FP16-compute ONNX; then run Android/iOS identical-byte quality, latency, RAM and temporal-stability tests. Do not substitute Longpipe's browser/WebGPU speed claims for native mobile measurements. No Longpipe file has been downloaded or added to NairoClip.
+
+### NAFNet-SIDD image denoise — conditional weight-level lead
+
+Primary sources:
+- Model card and checkpoint provenance: https://huggingface.co/LibreYOLO/LibreNAFNetl-restore-sidd
+- Model NOTICE: https://huggingface.co/LibreYOLO/LibreNAFNetl-restore-sidd/blob/main/NOTICE
+- NAFNet upstream: https://github.com/megvii-research/NAFNet
+
+A published NAFNet-SIDD width-64 checkpoint is described as unchanged learned parameters repackaged with metadata only. The publisher declares MIT for the weights, identifies NAFNet code as MIT and BasicSR-derived utilities as Apache-2.0, and identifies SIDD as the training dataset under MIT. The publisher reports the upstream SIDD sRGB validation figure of PSNR 40.3045 dB / SSIM 0.9614, but this is not an independent NairoClip benchmark.
+
+**Disposition: CONDITIONAL / IMAGE-DENOISE LEAD ONLY; NOT LOCKED.** It is a still-image denoiser, not video temporal denoise. Before use, independently verify the original NAFNet checkpoint identity and weight grant, the exact SIDD release and source-file rights, the MIT/Apache notices, exact checkpoint bytes/hash, and reproducibility of the reported metric. Export to a mobile ONNX graph and verify true FP16 computation, quality parity and Android/iOS resource use. The surfaced repackaged checkpoint is not yet a verified NairoClip artifact. No file downloaded.
+
+### Track-On / Track-On2 point tracking — not admitted
+
+Primary sources:
+- Official implementation and training README: https://github.com/gorkaydemir/track_on
+- Dataset preparation record: https://github.com/gorkaydemir/track_on/blob/main/dataset/README.md
+- Track-On2 DINOv2 alternative: https://github.com/MaximilianToelle/track_on2_stream
+- Kubric MOVi dataset description: https://github.com/google-research/kubric/blob/main/challenges/movi/README.md
+
+Track-On is a technically relevant online point tracker with frame-by-frame memory and reported strong point-tracking benchmarks. However, the current official Track-On releases use a DINOv3 backbone whose pretrained weights are explicitly excluded from the released checkpoint because of licensing restrictions and require separate gated access. The Track-On2 DINOv2 variant avoids that particular backbone issue, but its training depends on Kubric MOVi-F; the exact MOVi-F asset and source-data rights ledger for the checkpoint is not established by the model repository. The available MOVi-F-derived dataset record also documents CC-BY-SA assets in its Kubric asset catalogue, which is outside NairoClip's dataset allowlist.
+
+**Disposition: NOT SELECTED / BLOCKED.** Do not use the DINOv3 variant. Do not admit the DINOv2 variant unless the exact training-data asset ledger proves that no CC-BY-SA or otherwise disallowed assets entered the checkpoint. The MIT code license alone does not clear the weights. No Track-On files downloaded.
+
+### 3D camera tracking — COLMAP remains a separate classical pipeline candidate
+
+Primary sources:
+- COLMAP source and BSD license statement: https://github.com/colmap/colmap
+- Official feature overview: https://colmap.github.io/
+- Dependency/build manifest: https://github.com/colmap/colmap/blob/main/vcpkg.json
+
+COLMAP provides incremental Structure-from-Motion that recovers camera poses and sparse 3D structure from ordered or unordered image collections. Its own library is BSD-3-Clause, but the project explicitly warns that third-party dependencies are separately licensed and may affect the resulting build. It is not a neural model and does not count as a downloaded model artifact.
+
+**Disposition: CONDITIONAL PIPELINE REFERENCE; NOT INTEGRATED.** Evaluate a minimal headless C++ build for Android arm64 and iOS arm64, pin and audit every enabled dependency and notice, and measure solve time/memory on real mobile devices. Keep 3D camera pose estimation distinct from 2D user-selected point tracking and monocular depth estimation. No COLMAP source or binary has been added to NairoClip.
+
+### Video denoise and super-resolution follow-up
+
+ViDNet's published pretrained models are trained on five-frame grayscale clips extracted from DAVIS and Vimeo-90K, and the repository currently documents Windows 10/11 plus PyTorch requirements. Its training-data commercial rights and a supported mobile FP16 export have not been established. Keep it unapproved; do not use its reported benchmark numbers as NairoClip acceptance evidence.
+
+No new video denoising or super-resolution checkpoint passed the complete commercial training-data and mobile-artifact gates in this pass. Preserve the capabilities and continue clean-room/permissively sourced research rather than accepting a code-only permissive license.
+
+**Batch status remains unchanged:** no production model set is approved; no model or corpus binary has been downloaded into NairoClip; no final FP16 artifacts, signed manifest, exact aggregate installed footprint or Android/iOS batch validation results exist.
