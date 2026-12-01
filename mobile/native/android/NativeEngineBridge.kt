@@ -120,7 +120,7 @@ class NativeEngineBridge(
     }
 
     /**
-     * 任意 C ABI 函数。fn 必须是 nc_ 开头的函数名，argsJson 为参数对象。
+     * 调用已开放的 C ABI/兼容操作。argsJson 为参数对象；非 nc_ 操作仅允许显式白名单。
      * 失败也返回结构化 JSON，绝不把异常抛给 JS。
      */
     @JavascriptInterface
