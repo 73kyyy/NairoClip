@@ -792,6 +792,24 @@ fun NativeEditorScreen(
                 }
             }
 
+            if (activeTool == "蒙版" && activeSubTool == "色度键" && selectedTarget != null) {
+                if (clipChromaKey != null && onClipChromaKeyChanged != null) {
+                    NativeClipChromaKeyPanel(
+                        state = clipChromaKey,
+                        access = clipChromaKeyAccess,
+                        onChange = { value, quality ->
+                            onClipChromaKeyChanged.invoke(selectedTarget.first, selectedTarget.second, value, quality)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Text(
+                        clipPanelReadErrors["chroma"] ?: "正在等待宿主读取色度抠像状态…",
+                        color = NcColors.secondary, fontSize = 10.sp
+                    )
+                }
+            }
+
             if (activeTool == "文字" && activeSubTool == "自动字幕") {
                 NativeAutoSubtitlePanel(
                     state = autoSubtitleState,
@@ -922,6 +940,16 @@ fun NativeEditorScreen(
                             selectedTarget != null && onClipMaskChanged != null -> {
                             activeTool = "特效"
                             activeSubTool = "蒙版"
+                        }
+                        tool == "蒙版" && subTool in setOf("形状", "羽化") &&
+                            selectedTarget != null && onClipMaskChanged != null -> {
+                            activeTool = "特效"
+                            activeSubTool = "蒙版"
+                        }
+                        tool == "蒙版" && subTool == "色度键" &&
+                            selectedTarget != null && onClipChromaKeyChanged != null -> {
+                            activeTool = "蒙版"
+                            activeSubTool = "色度键"
                         }
                         tool == "文字" && subTool == "自动字幕" -> {
                             activeTool = tool
@@ -1297,6 +1325,97 @@ private fun NativeClipTransitionPanel(
 }
 
 private data class NativeMaskShapeOption(val shape: Int, val name: String)
+
+@Composable
+private fun NativeClipChromaKeyPanel(
+    state: NativeEditorCommandAdapter.ClipChromaKeyState,
+    access: Map<Int, NativeEditorCommandAdapter.ChromaKeyAccessState>,
+    onChange: (NativeEditorCommandAdapter.ClipChromaKeyState, Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var selectedQuality by remember(state) { mutableStateOf(0) }
+    var colorText by remember(state) {
+        mutableStateOf("#%06X".format(Locale.ROOT, state.keyColorRgb))
+    }
+    val selectedAccess = access[selectedQuality]
+    fun submit(next: NativeEditorCommandAdapter.ClipChromaKeyState) {
+        if (selectedAccess?.allowed == true) onChange(next, selectedQuality)
+    }
+    Column(
+        modifier = modifier.background(NcColors.panel, RoundedCornerShape(12.dp))
+            .border(1.dp, NcColors.line, RoundedCornerShape(12.dp)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("色度抠像", color = NcColors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            if (state.parametersPersisted) "当前参数已从引擎读取" else "当前为未启用状态的显示默认值，尚未保存到片段",
+            color = NcColors.secondary, fontSize = 9.sp
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("启用色度抠像", color = NcColors.text, fontSize = 10.sp, modifier = Modifier.weight(1f))
+            Text(
+                if (state.enabled) "已开启" else "已关闭",
+                color = NcColors.secondary, fontSize = 10.sp,
+                modifier = Modifier.clickable {
+                    submit(state.copy(enabled = !state.enabled))
+                }.padding(horizontal = 10.dp, vertical = 7.dp)
+            )
+        }
+        Text("抠像质量", color = NcColors.secondary, fontSize = 9.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0 to "基础", 1 to "高精度 · Pro").forEach { (quality, label) ->
+                val selected = selectedQuality == quality
+                Text(
+                    label,
+                    color = if (selected) NcColors.background else NcColors.text,
+                    fontSize = 9.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                        .background(if (selected) NcColors.text else NcColors.stage)
+                        .clickable { selectedQuality = quality }
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                )
+            }
+        }
+        if (selectedAccess == null) {
+            Text("正在读取当前质量档位的权限状态…", color = NcColors.secondary, fontSize = 9.sp)
+        } else if (!selectedAccess.allowed) {
+            Text(
+                selectedAccess.reason.ifBlank { "当前质量档位需要 Pro 权限" },
+                color = NcColors.secondary, fontSize = 9.sp
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("取色值", color = NcColors.secondary, fontSize = 9.sp)
+            BasicTextField(
+                value = colorText,
+                onValueChange = { input -> if (input.length <= 7 && input.matches(Regex("#?[0-9A-Fa-f]*"))) colorText = input },
+                modifier = Modifier.weight(1f).background(NcColors.stage, RoundedCornerShape(6.dp)).padding(8.dp),
+                singleLine = true,
+                textStyle = TextStyle(color = NcColors.text, fontSize = 10.sp)
+            )
+            Text("应用", color = NcColors.text, fontSize = 9.sp,
+                modifier = Modifier.clickable {
+                    val hex = colorText.removePrefix("#")
+                    val rgb = if (hex.length == 6) hex.toIntOrNull(16) else null
+                    if (rgb != null) submit(state.copy(keyColorRgb = rgb))
+                }.padding(8.dp))
+        }
+        fun sliderRow(label: String, value: Double, onValue: (Double) -> NativeEditorCommandAdapter.ClipChromaKeyState) {
+            var draft by remember(state, label) { mutableStateOf(value.toFloat().coerceIn(0f, 1f)) }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, color = NcColors.text, fontSize = 9.sp, modifier = Modifier.weight(1f))
+                    Text(String.format(Locale.ROOT, "%.3f", draft), color = NcColors.secondary, fontSize = 9.sp)
+                }
+                Slider(value = draft, onValueChange = { draft = it }, valueRange = 0f..1f,
+                    onValueChangeFinished = { submit(onValue(draft.toDouble())) })
+            }
+        }
+        sliderRow("内阈值", state.innerThreshold) { state.copy(innerThreshold = it.coerceAtMost(state.outerThreshold - 0.001)) }
+        sliderRow("外阈值", state.outerThreshold) { state.copy(outerThreshold = it.coerceAtLeast(state.innerThreshold + 0.001)) }
+        sliderRow("溢色抑制", state.spillSuppression) { state.copy(spillSuppression = it) }
+    }
+}
 
 @Composable
 private fun NativeClipMaskPanel(
