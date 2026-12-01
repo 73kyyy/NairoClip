@@ -27,6 +27,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -1932,13 +1933,17 @@ extern "C" {
    为什么只有一个：本 App 的设计就是单工程单实例，
    多实例会让「撤销历史 / 素材缓存」的语义变复杂，没必要。 */
 static NcEditor* g_currentEditor = nullptr;
+static std::mutex g_currentEditorMutex;
 
 JNIEXPORT jlong JNICALL
 Java_com_nairoclip_app_NativeEngineBridge_nativeCreate(JNIEnv*, jobject) {
     NcEditor* ed = nc_editor_create();
     // Preserve the previous live editor if allocation fails. This matters when
     // startNewProjectSession() attempts to replace an existing session.
-    if (ed != nullptr) g_currentEditor = ed;
+    if (ed != nullptr) {
+        std::lock_guard<std::mutex> lock(g_currentEditorMutex);
+        g_currentEditor = ed;
+    }
     return reinterpret_cast<jlong>(ed);
 }
 
@@ -1977,7 +1982,10 @@ Java_com_nairoclip_app_NativeEngineBridge_nativeDestroy(JNIEnv*, jobject, jlong 
         NcEditor* ed = reinterpret_cast<NcEditor*>(h);
         /* 清空全局句柄 —— 否则内存回调会往已释放的句柄上写，
            那是 use-after-free，比不释放更危险。 */
+        std::lock_guard<std::mutex> lock(g_currentEditorMutex);
         if (g_currentEditor == ed) g_currentEditor = nullptr;
+        // Keep the lock through destruction so a concurrent memory callback
+        // cannot retain the pointer while its editor is being freed.
         nc_editor_destroy(ed);
     }
 }
@@ -2718,6 +2726,7 @@ Java_com_nairoclip_app_NativeEngineBridge_nativeReleaseMemory(
     /* 内存压力响应。
        注意：这里**不检查 h（引擎句柄）** —— 释放缓存不需要有效工程，
        而没有句柄时也要允许调用（比如引擎还没初始化就被系统催内存）。 */
+    std::lock_guard<std::mutex> lock(g_currentEditorMutex);
     auto* ed = g_currentEditor;
     if (ed == nullptr) return 0L;
     return static_cast<jlong>(nc_release_memory(ed, level));
@@ -2730,6 +2739,7 @@ Java_com_nairoclip_app_NativeEngineBridge_nativePreviewSetCacheBudget(
        由 MainActivity 在引擎创建后调用一次。
        注意：不检查 g_currentEditor 是否为空 —— 与 nativeReleaseMemory 同理，
        拿不到引擎时返回失败码即可，不需要额外状态。 */
+    std::lock_guard<std::mutex> lock(g_currentEditorMutex);
     auto* ed = g_currentEditor;
     if (ed == nullptr) return -1;
     if (bytes <= 0 || bytes > std::numeric_limits<jint>::max()) return -1;
@@ -2743,6 +2753,7 @@ Java_com_nairoclip_app_NativeEngineBridge_nativePreviewSetCacheScale(
        由 bindInstance 在设置预算后一并设置 —— 两者是配套策略：
        预算决定「能存多少字节」，缩放决定「每帧多大」，
        只有一起调才能真正提高缓存深度。 */
+    std::lock_guard<std::mutex> lock(g_currentEditorMutex);
     auto* ed = g_currentEditor;
     if (ed == nullptr) return -1;
     if (scale <= 0.0 || scale > 1.0) return -1;
@@ -2751,6 +2762,7 @@ Java_com_nairoclip_app_NativeEngineBridge_nativePreviewSetCacheScale(
 
 JNIEXPORT jlong JNICALL
 Java_com_nairoclip_app_NativeEngineBridge_nativePreviewGetCacheBudget(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> lock(g_currentEditorMutex);
     auto* ed = g_currentEditor;
     if (ed == nullptr) return -1L;
     return static_cast<jlong>(nc_preview_get_cache_budget(ed));
