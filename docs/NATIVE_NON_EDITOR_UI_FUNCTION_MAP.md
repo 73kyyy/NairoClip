@@ -326,3 +326,11 @@
 - NEW_PROJECT 首次持久化先检查同名 .nclip；存在时自动使用 _2、_3 等后缀，避免新工程覆盖已有草稿。
 - saveCurrentDraft(projectName) 保留显式按名称保存/覆盖的既有行为；宿主接入后应以 savedDraftFile 作为当前工程稳定身份，后续保存指向该文件名。
 - 同名检查与写入依赖单个 session adapter 串行使用；尚未增加跨进程或多 adapter 文件锁。
+
+
+### 12.9 项目初始化操作白名单与崩溃处理器注册时序（2026-12-01）
+
+- NativeEngineBridge.call() 原先只接受 nc_ 前缀；但现有 JNI DispatchEdit 中项目重命名与画布设置的实际操作名分别是 rename_project、canvas。现在仅为这两个已核验的项目初始化操作增加显式白名单，其他非 nc_ 操作仍拒绝。
+- NativeEditorSessionAdapter 的 prepare() 与 saveCurrentDraft() 使用同一个 Mutex 串行化完整会话事务，避免双击或并发调用在 reset/configure/import/persist 多步之间交错。该锁只约束同一 adapter；宿主仍必须只创建一个 session adapter 并暂停 WebView 引擎请求后再执行会话交接。
+- MainActivity 原先在创建 NativeEngineBridge 前调用 companion installCrashHandler()；此时尚无绑定实例，转发函数只能返回 false，导致崩溃处理器实际上没有安装。现在将注册移动到 bindInstance() 之后、WebView 开始加载页面之前，并对返回 false 明确记录警告。
+- 上述修改未更改 Activity 正式入口、WebView fallback、屏幕方向或编辑器/时间轴页面。尚未运行 Kotlin/Gradle、NDK 构建、自动化测试或真机验收。
