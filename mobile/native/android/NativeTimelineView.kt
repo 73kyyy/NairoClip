@@ -677,6 +677,27 @@ class NativeTimelineView(context: Context) : View(context) {
         bottom: Float
     ) {
         if (!track.visible) return
+
+        // Cull clips outside the viewport before time-to-pixel conversion,
+        // Rect allocation and Canvas work. Extend the left edge by the minimum
+        // rendered clip width so tiny clips just before the viewport are not
+        // incorrectly culled when their 5dp hit/render affordance is visible.
+        val visibleTimeRange = if (
+            width > 0 && pixelsPerSecond.isFinite() && pixelsPerSecond > 0f
+        ) {
+            val originX = NativeTimelineViewportSpec.originX(width.toFloat()).toDouble()
+            val scale = pixelsPerSecond.toDouble()
+            val visibleStartSeconds = (
+                scrollOffset.toDouble() - originX - 5.0 * density.toDouble()
+            ) / scale
+            val visibleEndSeconds = (
+                scrollOffset.toDouble() + width.toDouble() - originX
+            ) / scale
+            visibleStartSeconds.coerceAtLeast(0.0) to visibleEndSeconds.coerceAtLeast(0.0)
+        } else {
+            null
+        }
+
         track.clips.forEach clipLoop@{ clip ->
             if (clip.startUs < 0L || clip.durationUs <= 0L ||
                 clip.startUs > Long.MAX_VALUE - clip.durationUs ||
@@ -690,6 +711,10 @@ class NativeTimelineView(context: Context) : View(context) {
             val renderEndUs = gesture?.previewEndUs ?: (clip.startUs + clip.durationUs)
             if (renderStartUs < 0L || renderEndUs <= renderStartUs ||
                 renderStartUs >= durationUs
+            ) return@clipLoop
+            if (visibleTimeRange != null &&
+                (renderEndUs.toDouble() / 1_000_000.0 <= visibleTimeRange.first ||
+                    renderStartUs.toDouble() / 1_000_000.0 >= visibleTimeRange.second)
             ) return@clipLoop
             val visibleDurationUs = min(renderEndUs - renderStartUs, durationUs - renderStartUs)
             val left = NativeTimelineViewportSpec.xForTime(
