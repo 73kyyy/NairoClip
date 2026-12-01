@@ -37,23 +37,20 @@ object NativeSupportActions {
         return current as? Activity
     }
 
-    fun openFeedback(context: Context, report: String, email: String): Boolean {
-        if (report.isBlank() || email.isBlank()) return false
+    fun openFeedback(context: Context, report: String): Boolean {
+        if (report.isBlank()) return false
         return try {
-            val intent = Intent(Intent.ACTION_SENDTO).apply {
-                data = Uri.fromParts("mailto", email.trim(), null)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
                 putExtra(Intent.EXTRA_SUBJECT, "NairoClip 意见反馈")
                 putExtra(Intent.EXTRA_TEXT, report)
             }
-            val chooser = Intent.createChooser(intent, "发送反馈")
+            val chooser = Intent.createChooser(send, "选择反馈发送方式")
             if (!isActivityContext(context)) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(chooser)
             true
-        } catch (e: ActivityNotFoundException) {
-            Log.w(TAG, "No email application available", e)
-            false
         } catch (e: Throwable) {
-            Log.e(TAG, "Unable to open feedback composer", e)
+            Log.w(TAG, "Unable to open feedback share sheet", e)
             false
         }
     }
