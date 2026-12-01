@@ -47,7 +47,7 @@ class NativeEditorHostController(
             } catch (cancelled: CancellationException) {
                 completion.cancel(cancelled)
                 throw cancelled
-            } catch (error: Throwable) {
+            } catch (error: Exception) {
                 completion.complete(
                     OperationResult(false, error.message ?: error.javaClass.simpleName)
                 )
@@ -72,8 +72,8 @@ class NativeEditorHostController(
             ?: run {
                 job.join()
                 return OperationResult(
-                    ok = job.isCompleted && !job.isCancelled,
-                    error = if (job.isCancelled) "编辑操作已取消" else null
+                    ok = false,
+                    error = if (job.isCancelled) "编辑操作已取消" else "该任务未登记独立操作结果，不能确认编辑是否成功"
                 )
             }
         return completion.await()
