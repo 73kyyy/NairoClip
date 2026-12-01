@@ -190,8 +190,8 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
                                 appendLine()
                                 append(description)
                             }
-                            if (NativeSupportActions.openFeedback(context, report, "feedback@nairoclip.app")) {
-                                NcNotice("已打开邮件编辑器，请核对后手动发送")
+                            if (NativeSupportActions.openFeedback(context, report)) {
+                                NcNotice("已打开系统分享面板，请自行选择发送渠道")
                             } else {
                                 NcNotice("未找到可用邮件应用，反馈未发送")
                             }
