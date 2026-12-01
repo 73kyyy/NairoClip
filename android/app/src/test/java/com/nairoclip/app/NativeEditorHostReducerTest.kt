@@ -81,6 +81,26 @@ class NativeEditorHostReducerTest {
     }
 
     @Test
+    fun disabledClipRemainsSelectableSoItCanBeReenabled() {
+        val disabledClip = NativeTimelineClip(
+            id = 10L,
+            startUs = 0L,
+            durationUs = 500_000L,
+            label = "已禁用片段",
+            enabled = false
+        )
+        val loaded = NativeEditorHostReducer.reduce(
+            NativeEditorHostState(),
+            NativeEditorHostEvent.SnapshotLoaded(editorSnapshot(clips = listOf(disabledClip)))
+        )
+
+        val selected = NativeEditorHostReducer.reduce(loaded, NativeEditorHostEvent.SelectClip(target))
+
+        assertEquals(target, selected.selectedClip)
+        assertNull(selected.errorMessage)
+    }
+
+    @Test
     fun lockingTrackInvalidatesSelectionAndRejectsFutureSelection() {
         val loaded = NativeEditorHostReducer.reduce(
             NativeEditorHostState(),
