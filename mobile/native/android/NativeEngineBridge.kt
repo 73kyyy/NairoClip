@@ -71,18 +71,30 @@ class NativeEngineBridge(
         }
 
     init {
-        editor = nativeCreate()
-        taskWatchdog.scheduleWithFixedDelay({
-            try {
-                synchronized(this) {
-                    if (editor != 0L) {
-                        nativeTaskTick(editor, System.currentTimeMillis())
+        // JNI keeps one process-wide current editor for memory/preview forwarding.
+        // Refuse a second bridge instead of silently redirecting those callbacks.
+        if (!claimExclusiveInstance(this)) {
+            taskWatchdog.shutdownNow()
+            throw IllegalStateException("NativeEngineBridge 已有活动实例，禁止并行创建第二个引擎桥")
+        }
+        try {
+            editor = nativeCreate()
+            taskWatchdog.scheduleWithFixedDelay({
+                try {
+                    synchronized(this) {
+                        if (!released && editor != 0L) {
+                            nativeTaskTick(editor, System.currentTimeMillis())
+                        }
                     }
+                } catch (_: Throwable) {
+                    // 看门狗自身不能把进程带崩，也不能吞掉引擎状态。
                 }
-            } catch (_: Throwable) {
-                // 看门狗自身不能把进程带崩，也不能吞掉引擎状态。
-            }
-        }, 1000L, 1000L, java.util.concurrent.TimeUnit.MILLISECONDS)
+            }, 1000L, 1000L, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } catch (error: Throwable) {
+            releaseExclusiveInstance(this)
+            taskWatchdog.shutdownNow()
+            throw error
+        }
     }
 
     /** 由 Activity.onDestroy 调用。 */
@@ -97,6 +109,7 @@ class NativeEngineBridge(
         }
         // Do not leave companion forwarding methods pointing at a dead bridge.
         unbindInstance(this)
+        releaseExclusiveInstance(this)
     }
 
     @Synchronized
@@ -544,6 +557,25 @@ class NativeEngineBridge(
         @Volatile
         private var instanceForSurface: NativeEngineBridge? = null
 
+        // Mirrors the single process-wide JNI editor owner. This is deliberately
+        // separate from instanceForSurface because ownership starts at construction,
+        // before MainActivity binds Surface/memory forwarding.
+        @Volatile
+        private var activeBridge: NativeEngineBridge? = null
+
+        @Synchronized
+        private fun claimExclusiveInstance(inst: NativeEngineBridge): Boolean {
+            val current = activeBridge
+            if (current != null && current !== inst && !current.released) return false
+            activeBridge = inst
+            return true
+        }
+
+        @Synchronized
+        private fun releaseExclusiveInstance(inst: NativeEngineBridge) {
+            if (activeBridge === inst) activeBridge = null
+        }
+
         /** Engine creation may precede the first bind; retain the rasterizer request. */
         private var pendingRasterizerRegister = false
 
@@ -562,7 +594,7 @@ class NativeEngineBridge(
         ): T {
             val inst = instanceForSurface ?: return fallback
             return synchronized(inst) {
-                if (inst.released) fallback
+                if (inst.released || activeBridge !== inst) fallback
                 else try {
                     action(inst)
                 } catch (_: Throwable) {
@@ -626,7 +658,7 @@ class NativeEngineBridge(
 
         fun bindInstance(inst: NativeEngineBridge, cacheBudgetBytes: Long = 0L) {
             val registerRasterizer = synchronized(bindingLock) {
-                if (inst.released) return
+                if (inst.released || activeBridge !== inst) return
                 instanceForSurface = inst
                 pendingRasterizerRegister.also { pendingRasterizerRegister = false }
             }
