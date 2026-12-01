@@ -1675,3 +1675,11 @@ The previously identified silent partial-read gap has been addressed in the isol
 - Static contract check: all 101 named arguments at the current Host call site are accepted by the restored Screen signature; no missing named argument was found. Source inspection confirms the chroma panel/toolbar route and manual feather slider/numeric field are present.
 - Changed file: `mobile/native/android/NativeEditorScreen.kt`. Follow-up commits: `58b4951092e990044f209fc4dc7d13ec3e281908`, `68d2a9fdc33b962d3ea66532c13e69816eb4e13f`, `14d7c0382e474113f55664033e8635852b6c56f9`, `7805183de3b8e8c366b626fb9346242f2aca13f7`.
 - No Gradle/Kotlin compilation, unit/instrumentation test, Compose render, screenshot comparison, or physical-device validation was run. Chroma-key visual interaction, color entry, Pro gating and readback still require runtime verification.
+
+
+### 2026-12-01 follow-up: confirm editor branch and PR isolation
+
+- Rechecked the editor work branch against `work/v3.3.3-s5-native-editor-foundation`: `work/editor-ui-reset` is 83 commits ahead and 0 behind at this check. The compare contains the editor Screen/Host/Adapter/controller, toolbar spec/test, JNI, transition validation, and this existing audit document.
+- Rechecked PR #32 independently: it remains Open + Draft + unmerged; its head remains `work/v3.3.3-s5-native-editor-foundation`, not `work/editor-ui-reset`. No PR #32 state, base/head, or merge action was changed.
+- The restored editor Screen now accepts every named argument passed by the current Host call site (101 named arguments; no missing parameter). The remaining unpassed parameters are optional/defaulted Screen affordances.
+- The editor branch remains isolated. No `main` update, PR merge, formal Activity-entry switch, or WebView fallback deletion was performed.
