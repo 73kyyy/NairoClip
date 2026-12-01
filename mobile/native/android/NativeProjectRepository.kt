@@ -9,7 +9,7 @@ data class NativeDraft(
     val modifiedAt: Long
 )
 
-/** Read-only project index; project mutation remains in the editor/core workflow. */
+/** App-private project index and atomic persistence for engine-produced .nclip documents. */
 object NativeProjectRepository {
     fun listDrafts(context: Context): List<NativeDraft> = runCatching {
         context.filesDir.listFiles()
