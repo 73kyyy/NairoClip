@@ -5,6 +5,8 @@ import android.media.MediaMetadataRetriever
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Native editor session adapter.
@@ -67,6 +69,11 @@ class NativeEditorSessionAdapter(
         val fileName = request.projectFile ?: return failure(request.mode, "缺少草稿文件名")
         val text = NativeProjectRepository.readDraftText(context, fileName)
             ?: return failure(request.mode, "草稿不存在、为空或无法读取")
+        // Always load into a fresh handle so a failed/partial load cannot contaminate
+        // the previously active native project session.
+        if (!engine.startNewProjectSession()) {
+            return failure(request.mode, "无法创建用于恢复草稿的引擎实例")
+        }
         val result = runCatching { JSONObject(engine.loadProjectText(text)) }.getOrNull()
             ?: return failure(request.mode, "引擎返回了无法解析的载入结果")
         if (!result.optBoolean("ok", false)) {
