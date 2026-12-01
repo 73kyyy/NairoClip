@@ -178,6 +178,11 @@ class NativeTimelineView(context: Context) : View(context) {
         color = 0xFF63D8C8.toInt()
         strokeWidth = 1.25f * density
     }
+    private val markerLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1f * density
+    }
+    private val markerHeadPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val crossTrackPreviewPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0x8063D8C8.toInt()
         style = Paint.Style.STROKE
@@ -229,6 +234,8 @@ class NativeTimelineView(context: Context) : View(context) {
     // would then leave stale clips on screen. Track-control gestures only emit
     // commands; the rendered [tracks] snapshot remains engine-authoritative.
     private var sourceTracksSnapshot: List<NativeTimelineTrack>? = null
+    private var sourceMarkersSnapshot: List<NativeTimelineMarker>? = null
+    private var markers: List<NativeTimelineMarker> = emptyList()
     private var durationUs: Long = 30_000_000L
     private var playheadUs: Long = 0L
     private var pixelsPerSecond = 42f * density
@@ -339,7 +346,8 @@ class NativeTimelineView(context: Context) : View(context) {
     fun setTimeline(
         newTracks: List<NativeTimelineTrack>,
         totalDurationUs: Long,
-        currentPlayheadUs: Long
+        currentPlayheadUs: Long,
+        newMarkers: List<NativeTimelineMarker> = emptyList()
     ) {
         var tracksChanged = false
         if (sourceTracksSnapshot != newTracks) {
@@ -367,15 +375,21 @@ class NativeTimelineView(context: Context) : View(context) {
             }
         }
 
+        val detachedMarkers = newMarkers.toList()
+        val markersChanged = sourceMarkersSnapshot != detachedMarkers
+        if (markersChanged) {
+            sourceMarkersSnapshot = detachedMarkers
+            markers = detachedMarkers
+        }
+
         val safeDurationUs = totalDurationUs.coerceAtLeast(1L)
         val safePlayheadUs = currentPlayheadUs.coerceIn(0L, safeDurationUs)
         val durationChanged = durationUs != safeDurationUs
         val playheadChanged = playheadUs != safePlayheadUs
         // A gesture preview is derived from the timeline snapshot captured at
-        // ACTION_DOWN. If any track content or project duration changes before
-        // ACTION_UP, discard that stale preview rather than committing a move
-        // or trim calculated from obsolete clip geometry.
-        if (tracksChanged || durationChanged) {
+        // ACTION_DOWN. If track content, marker positions or project duration
+        // changes before ACTION_UP, discard stale previews and snap candidates.
+        if (tracksChanged || markersChanged || durationChanged) {
             pendingClipGesture = null
             activeClipGesture = null
             snapGuideTimeUs = null
@@ -386,7 +400,7 @@ class NativeTimelineView(context: Context) : View(context) {
             draggingTimelineVertically = false
             draggingTimelineHorizontally = false
         }
-        if (!tracksChanged && !durationChanged && !playheadChanged) return
+        if (!tracksChanged && !markersChanged && !durationChanged && !playheadChanged) return
 
         durationUs = safeDurationUs
         playheadUs = safePlayheadUs
@@ -520,6 +534,7 @@ class NativeTimelineView(context: Context) : View(context) {
         drawRuler(canvas)
         drawTracks(canvas)
         if (tracks.isEmpty()) drawEmptyTimeline(canvas)
+        drawTimelineMarkers(canvas)
         drawCrossTrackPreview(canvas)
 
         snapGuideTimeUs?.let { guideTimeUs ->
@@ -688,6 +703,31 @@ class NativeTimelineView(context: Context) : View(context) {
             drawTrackControls(canvas, track, top, bottom)
         }
         canvas.restore()
+    }
+
+    private fun drawTimelineMarkers(canvas: Canvas) {
+        markers.forEach { marker ->
+            if (marker.timeUs !in 0L..durationUs) return@forEach
+            val x = NativeTimelineViewportSpec.xForTime(
+                width.toFloat(),
+                marker.timeUs.toDouble() / 1_000_000.0,
+                pixelsPerSecond.toDouble(),
+                scrollOffset.toDouble()
+            ).toFloat()
+            if (!x.isFinite() || x < 0f || x > width.toFloat()) return@forEach
+            val parsed = runCatching { android.graphics.Color.parseColor(marker.color) }
+                .getOrDefault(android.graphics.Color.WHITE)
+            val tint = android.graphics.Color.argb(
+                150,
+                android.graphics.Color.red(parsed),
+                android.graphics.Color.green(parsed),
+                android.graphics.Color.blue(parsed)
+            )
+            markerLinePaint.color = tint
+            markerHeadPaint.color = tint
+            canvas.drawLine(x, rulerHeight, x, height.toFloat(), markerLinePaint)
+            canvas.drawCircle(x, rulerHeight / 2f, 3f * density, markerHeadPaint)
+        }
     }
 
     private fun drawTrackClips(
@@ -1186,6 +1226,7 @@ class NativeTimelineView(context: Context) : View(context) {
         return buildList {
             add(0L)
             add(playheadUs)
+            addAll(NativeTimelineSnapSpec.markerCandidates(markers, movingDurationUs, durationUs))
             tracks.filter { it.visible }.forEach { candidateTrack ->
                 candidateTrack.clips.filterNot { candidate ->
                     candidateTrack.id == gesture.trackId && candidate.id == gesture.clipId
