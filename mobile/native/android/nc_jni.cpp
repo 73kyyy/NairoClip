@@ -1933,6 +1933,35 @@ Java_com_nairoclip_app_NativeEngineBridge_nativeCreate(JNIEnv*, jobject) {
     return reinterpret_cast<jlong>(ed);
 }
 
+JNIEXPORT jstring JNICALL
+Java_com_nairoclip_app_NativeEngineBridge_nativeProjectSave(JNIEnv* env, jobject, jlong h) {
+    auto* ed = reinterpret_cast<NcEditor*>(h);
+    if (!ed) return nullptr;
+    char* raw = nc_project_save(ed);
+    if (!raw) return nullptr;
+    const std::string text(raw);
+    nc_free_string(raw);
+    return ToJStr(env, text);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_nairoclip_app_NativeEngineBridge_nativeProjectLoad(
+    JNIEnv* env, jobject, jlong h, jstring projectText) {
+    auto* ed = reinterpret_cast<NcEditor*>(h);
+    if (!ed) return ToJStr(env, Err("引擎未初始化"));
+    const std::string source = JStr(env, projectText);
+    if (source.empty()) return ToJStr(env, Err("工程内容为空"));
+    char* detail = nullptr;
+    const int32_t rc = nc_project_load(ed, source.c_str(), &detail);
+    if (rc != NC_OK) {
+        const std::string message = detail ? std::string(detail) : ("工程载入失败，错误码 " + std::to_string(rc));
+        if (detail) nc_free_string(detail);
+        return ToJStr(env, Err(message));
+    }
+    if (detail) nc_free_string(detail);
+    return ToJStr(env, Ok("{\\"loaded\\":true}"));
+}
+
 JNIEXPORT void JNICALL
 Java_com_nairoclip_app_NativeEngineBridge_nativeDestroy(JNIEnv*, jobject, jlong h) {
     if (h) {
