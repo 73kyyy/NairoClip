@@ -1642,3 +1642,12 @@ The previously identified silent partial-read gap has been addressed in the isol
 
 - Tighten tracked-operation failure semantics: catch recoverable Exceptions without swallowing fatal JVM Errors; if a caller passes a Job that is not in the tracked-result registry, await its completion but return an explicit unconfirmed/failure result rather than treating any non-cancelled Job as a successful edit. This prevents an untracked failed Job from being presented as a confirmed mutation.
 - Extend the text-style selection token to include project identity as well as selected clip identity, so a project switch that reuses the same track/clip numeric IDs cannot accept a late result from the previous project.
+
+
+## 2026-12-01 correction — editor parameter interaction policy
+
+- Apply the existing repository editor implementation as the source of truth for parameter interaction. The only parameter groups that may offer preset-based adjustment are speed and color grading.
+- Other adjustable editor parameters are user-adjusted directly; do not convert them into preset-only controls merely for UI simplification.
+- In particular, mask feather remains a manually adjustable parameter, following the repository's existing editor panel implementation (slider plus numeric entry). The earlier note that feather must be preset-only is superseded by this correction.
+- Keep mask shape selection as the existing shape-choice control; that is a choice of mask geometry, not a replacement for manual adjustment of feather and other supported geometry parameters.
+- When rebuilding NativeEditorScreen, retain the existing engine-backed ranges and validation, and keep slider/numeric-entry bounds synchronized. Do not invent new ranges or silently replace manual controls with presets.
