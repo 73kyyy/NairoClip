@@ -139,15 +139,20 @@ class NativeEngineBridge(
      * never call on the live WebView fallback bridge.
      */
     @Synchronized
-    fun startNewProjectSession(): Boolean = try {
-        val fresh = nativeCreate()
-        if (fresh == 0L) return false
-        val previous = editor
-        editor = fresh
-        if (previous != 0L) nativeDestroy(previous)
-        true
-    } catch (_: Throwable) {
-        false
+    fun startNewProjectSession(): Boolean {
+        return try {
+            val fresh = nativeCreate()
+            if (fresh == 0L) {
+                false
+            } else {
+                val previous = editor
+                editor = fresh
+                if (previous != 0L) nativeDestroy(previous)
+                true
+            }
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     /** Serialize the currently owned editor handle to the canonical .nclip text. */
