@@ -1959,7 +1959,7 @@ Java_com_nairoclip_app_NativeEngineBridge_nativeProjectLoad(
         return ToJStr(env, Err(message));
     }
     if (detail) nc_free_string(detail);
-    return ToJStr(env, Ok("{\\"loaded\\":true}"));
+    return ToJStr(env, Ok("{\"loaded\":true}"));
 }
 
 JNIEXPORT void JNICALL
