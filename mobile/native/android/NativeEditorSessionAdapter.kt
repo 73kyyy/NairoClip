@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.MediaMetadataRetriever
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
 import org.json.JSONObject
 
 /**
@@ -33,28 +34,44 @@ class NativeEditorSessionAdapter(
     private val context: Context,
     private val engine: NativeEngineBridge
 ) {
+    // A session transition spans multiple JNI calls (reset, configure, import,
+    // persist). Serialize the whole transaction, not just each bridge method.
+    private val operationMutex = Mutex()
+
     /**
      * Engine calls and metadata probing are synchronous/native or file I/O work.
      * Keep them off the main thread; callers should invoke this from a lifecycle
      * coroutine. Cancellation is allowed to propagate to the caller.
      */
-    suspend fun prepare(request: NativeEditorLaunchRequest): NativeEditorSessionResult =
-        withContext(Dispatchers.IO) {
-            when (request.mode) {
-                NativeEditorEntryMode.OPEN_DRAFT -> openDraft(request)
-                NativeEditorEntryMode.NEW_PROJECT -> createProject(request)
-                NativeEditorEntryMode.REFERENCE,
-                NativeEditorEntryMode.MUSIC_BEAT,
-                NativeEditorEntryMode.SMART_CUTOUT -> NativeEditorSessionResult(
-                    success = false,
-                    mode = request.mode,
-                    message = "该快捷入口尚未接入对应编辑器工作流"
-                )
+    suspend fun prepare(request: NativeEditorLaunchRequest): NativeEditorSessionResult {
+        operationMutex.lock()
+        try {
+            return withContext(Dispatchers.IO) {
+                when (request.mode) {
+                    NativeEditorEntryMode.OPEN_DRAFT -> openDraft(request)
+                    NativeEditorEntryMode.NEW_PROJECT -> createProject(request)
+                    NativeEditorEntryMode.REFERENCE,
+                    NativeEditorEntryMode.MUSIC_BEAT,
+                    NativeEditorEntryMode.SMART_CUTOUT -> NativeEditorSessionResult(
+                        success = false,
+                        mode = request.mode,
+                        message = "该快捷入口尚未接入对应编辑器工作流"
+                    )
+                }
             }
+        } finally {
+            operationMutex.unlock()
         }
+    }
 
-    suspend fun saveCurrentDraft(projectName: String): NativeDraft? =
-        withContext(Dispatchers.IO) { saveCurrentDraftBlocking(projectName) }
+    suspend fun saveCurrentDraft(projectName: String): NativeDraft? {
+        operationMutex.lock()
+        try {
+            return withContext(Dispatchers.IO) { saveCurrentDraftBlocking(projectName) }
+        } finally {
+            operationMutex.unlock()
+        }
+    }
 
     private fun saveCurrentDraftBlocking(projectName: String): NativeDraft? {
         val text = engine.saveProjectText() ?: return null
