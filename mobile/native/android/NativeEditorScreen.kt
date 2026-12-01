@@ -395,6 +395,7 @@ fun NativeEditorScreen(
 
             NativeTimelinePanel(
                 tracks = timelineTracks,
+                markers = timelineMarkers,
                 durationUs = timelineDurationUs,
                 playheadUs = playheadUs,
                 onPlayheadChanged = onPlayheadChanged,
@@ -2473,6 +2474,7 @@ private fun ClipSelectionBar(
 @Composable
 private fun NativeTimelinePanel(
     tracks: List<NativeTimelineTrack>,
+    markers: List<NativeTimelineMarker>,
     durationUs: Long,
     playheadUs: Long,
     onPlayheadChanged: (Long) -> Unit,
@@ -2502,7 +2504,7 @@ private fun NativeTimelinePanel(
             view.onTrackMuteChanged = onTrackMuteChanged
             view.onTrackLockChanged = onTrackLockChanged
             view.onPlayFromStart = onPlayFromStart
-            view.setTimeline(tracks, durationUs, playheadUs)
+            view.setTimeline(tracks, durationUs, playheadUs, markers)
         },
         modifier = modifier
     )
