@@ -72,7 +72,10 @@ private enum class NcRoute {
 }
 
 @Composable
-fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit) {
+fun NativeNonEditorUi(
+    refreshKey: Int = 0,
+    onOpenEditor: (NativeEditorLaunchRequest) -> Unit
+) {
     var route by remember { mutableStateOf(NcRoute.HOME) }
     var expandedSettingGroup by remember { mutableStateOf<String?>(null) }
     var selectedPlan by remember { mutableStateOf("monthly") }
@@ -159,7 +162,7 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit) {
             }
         }
     }
-    LaunchedEffect(context) {
+    LaunchedEffect(context, refreshKey) {
         drafts = withContext(Dispatchers.IO) { NativeProjectRepository.listDrafts(context) }
         mediaAssets = withContext(Dispatchers.IO) { NativeMediaRepository.listAssets(context) }
     }
@@ -198,7 +201,10 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit) {
                     onDraft = { id -> onOpenEditor(NativeEditorLaunchRequest(NativeEditorEntryMode.OPEN_DRAFT, projectFile = id)) }
                 )
                 NcRoute.CREATE -> CreateProjectScreen(projectName, { projectName = it },
-                    onBack = { route = NcRoute.HOME }, onCreate = { request -> onOpenEditor(request) })
+                    onBack = { route = NcRoute.HOME }, onCreate = { request ->
+                        route = NcRoute.HOME
+                        onOpenEditor(request)
+                    })
                 NcRoute.SETTINGS -> SettingsScreen(
                     expandedSettingGroup,
                     onToggleGroup = { key -> expandedSettingGroup = if (expandedSettingGroup == key) null else key },
@@ -245,6 +251,7 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit) {
                     },
                     onImport = { mediaPicker.launch(arrayOf("video/*", "image/*", "audio/*")) },
                     onContinue = {
+                        route = NcRoute.HOME
                         onOpenEditor(NativeEditorLaunchRequest(
                             mode = NativeEditorEntryMode.NEW_PROJECT,
                             projectName = projectName.trim().ifBlank { "我的项目" },
