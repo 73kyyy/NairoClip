@@ -72,7 +72,7 @@ private enum class NcRoute {
 }
 
 @Composable
-fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
+fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit) {
     var route by remember { mutableStateOf(NcRoute.HOME) }
     var expandedSettingGroup by remember { mutableStateOf<String?>(null) }
     var selectedPlan by remember { mutableStateOf("monthly") }
