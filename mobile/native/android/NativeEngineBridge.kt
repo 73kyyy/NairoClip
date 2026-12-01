@@ -133,6 +133,23 @@ class NativeEngineBridge(
         err("命令执行失败：${e.message}")
     }
 
+    /** Serialize the currently owned editor handle to the canonical .nclip text. */
+    @Synchronized
+    fun saveProjectText(): String? = try {
+        nativeProjectSave(ensure())
+    } catch (_: Throwable) {
+        null
+    }
+
+    /** Load a previously validated .nclip document into this bridge's editor handle. */
+    @Synchronized
+    fun loadProjectText(projectText: String): String = try {
+        nativeProjectLoad(ensure(), projectText.ifBlank { "" })
+            ?: err("工程载入返回空结果")
+    } catch (e: Throwable) {
+        err("工程载入失败：${e.message}")
+    }
+
     /**
      * 通用任务契约（T2.2）。
      *
@@ -430,6 +447,8 @@ class NativeEngineBridge(
     private external fun nativeDestroy(handle: Long)
     private external fun nativeCall(handle: Long, fn: String, argsJson: String): String
     private external fun nativeApplyCommand(handle: Long, requestJson: String): String?
+    private external fun nativeProjectSave(handle: Long): String?
+    private external fun nativeProjectLoad(handle: Long, projectText: String): String?
     private external fun nativeTaskBegin(handle: Long, type: String, targetId: Long, heartbeatTimeoutMs: Int, totalTimeoutMs: Long, nowMs: Long): String
     private external fun nativeTaskHeartbeat(handle: Long, taskId: String, progress: Double, stageNote: String, nowMs: Long): Int
     private external fun nativeTaskComplete(handle: Long, taskId: String, resultType: String, resultJson: String, nowMs: Long): Int
