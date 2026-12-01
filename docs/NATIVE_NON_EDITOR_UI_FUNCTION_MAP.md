@@ -276,3 +276,9 @@
 - `unbindInstance(inst)` 采用实例身份比较；旧实例释放不会清除后来绑定的新实例。
 - 该修复收敛单个 bridge 的 Activity 生命周期，不解决 JNI 的进程级单活动引擎限制；多个 bridge 仍禁止并行创建/运行。MainActivity 与 WebView 正式入口保持不变。
 - 尚待编译确认 Kotlin companion 可见性、所有调用点在 release 后的错误处理，以及 NDK/JNI 生命周期行为；没有声称通过构建或真机验证。
+
+### 12.4 部分导入结果与编辑器交接语义
+
+- 工程已创建且草稿已成功持久化时，即使个别素材登记失败，`NativeEditorSessionResult.success` 仍为 `true`：该字段表示“编辑器会话可安全打开”，而不是“每个素材都成功”。
+- `failedMaterials` 与 `hasPartialImportFailure` 单独表达素材级部分失败；宿主应允许进入工程，并显示失败文件清单/重试入口，不得把素材登记失败误判成整个工程不可用。
+- 只有引擎工程创建或首次草稿持久化失败时，才阻止宿主进入编辑器。失败时工程句柄可能仍持有未持久化状态，宿主应保留会话并提示恢复/重试保存。
