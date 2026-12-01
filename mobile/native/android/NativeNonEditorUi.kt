@@ -258,6 +258,14 @@ fun NativeNonEditorUi(
                             materialFiles = selectedMediaFiles.toList()
                         ))
                     },
+                    onCreateEmpty = {
+                        route = NcRoute.HOME
+                        onOpenEditor(NativeEditorLaunchRequest(
+                            mode = NativeEditorEntryMode.NEW_PROJECT,
+                            projectName = projectName.trim().ifBlank { "我的项目" },
+                            materialFiles = emptyList()
+                        ))
+                    },
                     onBack = { route = NcRoute.TEMPLATES }
                 )
                 NcRoute.PROGRESS -> SimplePage("生成进度", { route = NcRoute.HOME }) {
@@ -430,6 +438,7 @@ fun NativeNonEditorUi(
     onToggleAsset: (String) -> Unit,
     onImport: () -> Unit,
     onContinue: () -> Unit,
+    onCreateEmpty: () -> Unit,
     onBack: () -> Unit
 ) = SimplePage("填充素材", onBack) {
     NcMutedText("没有预置或样例素材。导入的文件仅保存在本机应用私有目录。")
@@ -465,7 +474,7 @@ fun NativeNonEditorUi(
     } else {
         NcMutedText("选择至少一个素材后，可将素材交给编辑器宿主继续创作。")
     }
-    NcAction("跳过导入，创建空白项目", onContinue)
+    NcAction("跳过导入，创建空白项目", onCreateEmpty)
 }
 
 @Composable private fun CreateProjectScreen(name: String, onName: (String) -> Unit, onBack: () -> Unit, onCreate: (NativeEditorLaunchRequest) -> Unit) =
