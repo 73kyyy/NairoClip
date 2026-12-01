@@ -30,6 +30,8 @@ object NativeLegalDocumentLoader {
         val web = WebView(context)
         web.settings.javaScriptEnabled = true
         web.settings.allowFileAccess = true
+        web.settings.allowContentAccess = false
+        web.settings.blockNetworkLoads = true
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String) {
                 val safeId = id.replace("'", "")
