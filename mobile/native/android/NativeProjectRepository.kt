@@ -28,6 +28,16 @@ object NativeProjectRepository {
             .toList()
     }.getOrDefault(emptyList())
 
+    /** Resolve a draft by basename only; never accept an arbitrary filesystem path. */
+    fun resolveDraft(context: Context, fileName: String): java.io.File? = runCatching {
+        if (fileName != java.io.File(fileName).name || !fileName.endsWith(".nclip", ignoreCase = true)) {
+            return@runCatching null
+        }
+        val root = context.filesDir.canonicalFile
+        val file = java.io.File(root, fileName).canonicalFile
+        if (file.parentFile == root && file.isFile) file else null
+    }.getOrNull()
+
     fun formatBytes(bytes: Long): String = when {
         bytes >= 1024L * 1024L -> String.format("%.1f MB", bytes / (1024.0 * 1024.0))
         bytes >= 1024L -> "${bytes / 1024L} KB"
@@ -41,7 +51,12 @@ object NativeProjectRepository {
     }
 }
 
-/** Explicit hand-off contract from non-editor Compose routes to the existing editor host. */
+/**
+ * Explicit hand-off contract from non-editor Compose routes to the existing editor host.
+ * projectFile is a .nclip basename resolved with NativeProjectRepository.resolveDraft().
+ * materialFiles are basenames inside filesDir/media_assets, resolved with
+ * NativeMediaRepository.resolveAsset(); neither field is an arbitrary path.
+ */
 enum class NativeEditorEntryMode {
     NEW_PROJECT, OPEN_DRAFT, REFERENCE, MUSIC_BEAT, SMART_CUTOUT
 }
