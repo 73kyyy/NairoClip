@@ -34,8 +34,8 @@ import androidx.compose.ui.unit.sp
  * as the launcher Activity yet: WebView remains the production fallback until
  * route/use-case integration and device acceptance are complete.
  *
- * No bundled/demo media is rendered. User media/library integration is supplied
- * by the platform adapters added in the following integration steps.
+ * No bundled/demo media is rendered. Drafts are read from the existing private
+ * project directory; editor mutations are handed back through a typed callback.
  */
 private val NcBackground = Color(0xFF101112)
 private val NcSurface = Color(0xFF1B1D1F)
@@ -289,7 +289,7 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
             label = { Text("搜索草稿名称") }
         )
         if (drafts.isEmpty()) {
-            NcMutedText("暂无草稿。创建项目后会显示在这里。")
+            NcMutedText(if (searchText.isBlank()) "暂无草稿。创建项目后会显示在这里。" else "没有匹配的草稿，请更换关键词。")
         } else {
             drafts.forEach { draft ->
                 Column(
