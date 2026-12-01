@@ -52,5 +52,6 @@ data class NativeEditorLaunchRequest(
     val projectName: String? = null,
     val aspectRatio: String? = null,
     val resolution: String? = null,
-    val frameRate: String? = null
+    val frameRate: String? = null,
+    val materialFiles: List<String> = emptyList()
 )
