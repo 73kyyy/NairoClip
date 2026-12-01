@@ -79,10 +79,10 @@ class NativeEditorSessionAdapter(
             .take(80)
             .ifBlank { "未命名项目" }
         var suffix = 1
-        var candidate = "$" + "{baseName}.nclip"
+        var candidate = "${baseName}.nclip"
         while (NativeProjectRepository.resolveDraft(context, candidate) != null) {
             suffix += 1
-            candidate = "$" + "{baseName}_$" + "{suffix}.nclip"
+            candidate = "${baseName}_${suffix}.nclip"
         }
         return NativeProjectRepository.saveDraft(context, candidate, text)
     }
