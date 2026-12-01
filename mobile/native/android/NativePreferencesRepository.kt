@@ -13,7 +13,6 @@ private val Context.nairoclipPreferences by preferencesDataStore(name = "nairocl
 data class NativeAppPreferences(
     val language: String = "简体中文",
     val appearance: String = "跟随系统",
-    val launchPage: String = "首页",
     val showGuide: Boolean = true,
     val draftNotifications: Boolean = false,
     val exportNotifications: Boolean = true,
@@ -24,7 +23,6 @@ data class NativeAppPreferences(
 object NativePreferencesRepository {
     private val LANGUAGE = stringPreferencesKey("language")
     private val APPEARANCE = stringPreferencesKey("appearance")
-    private val LAUNCH_PAGE = stringPreferencesKey("launch_page")
     private val SHOW_GUIDE = booleanPreferencesKey("show_guide")
     private val DRAFT_NOTIFICATIONS = booleanPreferencesKey("draft_notifications")
     private val EXPORT_NOTIFICATIONS = booleanPreferencesKey("export_notifications")
@@ -35,7 +33,6 @@ object NativePreferencesRepository {
             NativeAppPreferences(
                 language = values[LANGUAGE] ?: "简体中文",
                 appearance = values[APPEARANCE] ?: "跟随系统",
-                launchPage = values[LAUNCH_PAGE] ?: "首页",
                 showGuide = values[SHOW_GUIDE] ?: true,
                 draftNotifications = values[DRAFT_NOTIFICATIONS] ?: false,
                 exportNotifications = values[EXPORT_NOTIFICATIONS] ?: true,
@@ -49,10 +46,6 @@ object NativePreferencesRepository {
 
     suspend fun setAppearance(context: Context, value: String) {
         context.nairoclipPreferences.edit { it[APPEARANCE] = value }
-    }
-
-    suspend fun setLaunchPage(context: Context, value: String) {
-        context.nairoclipPreferences.edit { it[LAUNCH_PAGE] = value }
     }
 
     suspend fun setShowGuide(context: Context, value: Boolean) {
