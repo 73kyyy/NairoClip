@@ -845,6 +845,13 @@ bool DispatchEdit(NcEditor* ed, const std::string& op, const std::string& a,
         *out = rc == NC_OK ? Ok("") : Err("设置画布失败，错误码 " + std::to_string(rc));
         return true;
     }
+    if (op == "nc_set_project_frame_rate") {
+        const int64_t num = JInt(a, "num", 30);
+        const int64_t den = JInt(a, "den", 1);
+        const int32_t rc = nc_set_project_frame_rate(ed, num, den);
+        *out = rc == NC_OK ? Ok("") : Err("设置工程帧率失败，错误码 " + std::to_string(rc));
+        return true;
+    }
     // ---- 画布能力（B1-02）----
     // op 名与 capi.h 声明**逐一对应**：nc-api.js 由 tools/gen_ncapi.py 从
     // capi.h 自动生成，名字一致才能自动接通，无需手改生成物。
