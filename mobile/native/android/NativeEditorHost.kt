@@ -61,6 +61,10 @@ fun NativeEditorHost(
     }
     val state by controller.state.collectAsState()
     val latestSelectedClip by rememberUpdatedState(state.selectedClip)
+    // A token distinguishes selection lifetimes even if the user leaves a clip
+    // and returns to it before an older asynchronous command completes.
+    val selectedClipToken = remember(state.selectedClip) { Any() }
+    val latestSelectedClipToken by rememberUpdatedState(selectedClipToken)
     var pendingTransform by remember(projectName, state.selectedClip) { mutableStateOf<NativeTransform?>(null) }
     var pendingAnchor by remember(projectName, state.selectedClip) { mutableStateOf<Int?>(null) }
     var transformIntentRevision by remember(projectName, state.selectedClip) { mutableStateOf(0L) }
@@ -872,12 +876,18 @@ fun NativeEditorHost(
             }
         },
         onTextStyleChanged = { track, clipId, update ->
-            val job = controller.setTextStyle(
-                NativeEditorCommandAdapter.ClipTarget(track, clipId),
-                update
-            )
+            val target = NativeEditorCommandAdapter.ClipTarget(track, clipId)
+            val targetSelectionToken = selectedClipToken
+            val revision = (panelMutationRevisions["textStyle"] ?: 0L) + 1L
+            panelMutationRevisions = panelMutationRevisions + ("textStyle" to revision)
+            val job = controller.setTextStyle(target, update)
             scope.launch {
                 val operation = controller.awaitOperationResult(job)
+                currentCoroutineContext().ensureActive()
+                if (latestSelectedClip != target ||
+                    latestSelectedClipToken !== targetSelectionToken ||
+                    panelMutationRevisions["textStyle"] != revision
+                ) return@launch
                 textCommandError = operation.error.takeUnless { operation.ok }
                 keyframeRevision += 1
             }
