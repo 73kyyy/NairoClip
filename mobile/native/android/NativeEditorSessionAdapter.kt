@@ -23,7 +23,11 @@ data class NativeEditorSessionResult(
     val importedCount: Int = 0,
     val failedMaterials: List<String> = emptyList(),
     val savedDraftFile: String? = null
-)
+) {
+    /** The editor session is usable even when individual imports failed. */
+    val hasPartialImportFailure: Boolean
+        get() = failedMaterials.isNotEmpty()
+}
 
 class NativeEditorSessionAdapter(
     private val context: Context,
@@ -131,7 +135,9 @@ class NativeEditorSessionAdapter(
 
         if (failed.isNotEmpty()) {
             return NativeEditorSessionResult(
-                success = false,
+                // The core project is valid and saved; let the host open it so
+                // the user can continue with successful imports and retry failed ones.
+                success = true,
                 mode = request.mode,
                 message = "工程已创建并保存；${imported.size} 个素材登记成功，${failed.size} 个失败",
                 importedCount = imported.size,
