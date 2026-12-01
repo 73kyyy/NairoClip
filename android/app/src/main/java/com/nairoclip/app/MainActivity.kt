@@ -194,7 +194,12 @@ class MainActivity : AppCompatActivity() {
         webView.addJavascriptInterface(eng, "NCEngine")
         webView.addJavascriptInterface(
             NativeConsentHostBridge(this) {
-                if (nativeUiPreviewEnabled) showNativeHome()
+                val current = webView.url
+                if (nativeUiPreviewEnabled &&
+                    current?.startsWith("https://appassets.androidplatform.net/assets/pages/01-home.html") == true
+                ) {
+                    showNativeHome()
+                }
             },
             "NCNativeHost"
         )
