@@ -335,28 +335,63 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
     expandedGroup: String?, onToggleGroup: (String) -> Unit, onLogin: () -> Unit,
     onMembership: () -> Unit, onFeedback: () -> Unit, onFaq: () -> Unit,
     onLegal: () -> Unit, onDiagnostics: () -> Unit, onBack: () -> Unit
-) = SimplePage("设置", onBack) {
-    NcAccordion("账号与安全", expandedGroup == "account", { onToggleGroup("account") }) {
-        NcAction("登录 / 账号管理", onLogin)
-    }
-    NcAccordion("会员与权益", expandedGroup == "membership", { onToggleGroup("membership") }) {
-        NcAction("查看会员方案", onMembership)
-    }
-    NcAccordion("通用设置", expandedGroup == "general", { onToggleGroup("general") }) {
-        NcMutedText("语言、外观、通知和启动偏好；本地偏好持久化接口仍待接入。")
-    }
-    NcAccordion("剪辑偏好", expandedGroup == "editing", { onToggleGroup("editing") }) {
-        NcMutedText("默认画幅、帧率与导出偏好；这些设置不会修改当前编辑工作台。")
-    }
-    NcAccordion("存储与支持", expandedGroup == "storage", { onToggleGroup("storage") }) {
-        NcAction("诊断信息", onDiagnostics)
-    }
-    NcAccordion("帮助与反馈", expandedGroup == "help", { onToggleGroup("help") }) {
-        NcAction("常见问题", onFaq)
-        NcAction("反馈与帮助", onFeedback)
-    }
-    NcAccordion("关于与法律", expandedGroup == "legal", { onToggleGroup("legal") }) {
-        NcAction("法律与协议", onLegal)
+) {
+    val context = LocalContext.current
+    val preferences by NativePreferencesRepository.observe(context)
+        .collectAsState(initial = NativeAppPreferences())
+    val scope = rememberCoroutineScope()
+
+    SimplePage("设置", onBack) {
+        NcAccordion("账号与安全", expandedGroup == "account", { onToggleGroup("account") }) {
+            NcMutedText("账号状态以服务端会话验证结果为准。")
+            NcAction("登录 / 账号管理", onLogin)
+        }
+        NcAccordion("会员与权益", expandedGroup == "membership", { onToggleGroup("membership") }) {
+            NcAction("查看会员方案", onMembership)
+        }
+        NcAccordion("通用设置", expandedGroup == "general", { onToggleGroup("general") }) {
+            NcOptionRow("语言", listOf("简体中文", "繁體中文", "English"), preferences.language) {
+                scope.launch { NativePreferencesRepository.setLanguage(context, it) }
+            }
+            NcOptionRow("外观", listOf("跟随系统", "深色", "浅色"), preferences.appearance) {
+                scope.launch { NativePreferencesRepository.setAppearance(context, it) }
+            }
+            NcOptionRow("启动时打开", listOf("首页", "上次的工程"), preferences.launchPage) {
+                scope.launch { NativePreferencesRepository.setLaunchPage(context, it) }
+            }
+            NcToggleRow("显示新手引导", preferences.showGuide) {
+                scope.launch { NativePreferencesRepository.setShowGuide(context, it) }
+            }
+        }
+        NcAccordion("通知", expandedGroup == "notifications", { onToggleGroup("notifications") }) {
+            NcToggleRow("草稿提醒", preferences.draftNotifications) {
+                scope.launch { NativePreferencesRepository.setDraftNotifications(context, it) }
+            }
+            NcToggleRow("导出完成提醒", preferences.exportNotifications) {
+                scope.launch { NativePreferencesRepository.setExportNotifications(context, it) }
+            }
+            NcToggleRow("会员与活动", preferences.membershipNotifications) {
+                scope.launch { NativePreferencesRepository.setMembershipNotifications(context, it) }
+            }
+            NcMutedText("应用内开关只控制通知偏好；系统通知权限仍由 Android 系统管理。")
+            NcAction("打开系统权限设置") { NativeSupportActions.openAppSettings(context) }
+        }
+        NcAccordion("剪辑偏好", expandedGroup == "editing", { onToggleGroup("editing") }) {
+            NcMutedText("默认画幅、帧率与导出偏好将在编辑器配置接口接通后生效；当前不修改编辑工作台。")
+        }
+        NcAccordion("存储与支持", expandedGroup == "storage", { onToggleGroup("storage") }) {
+            NcMutedText("草稿和崩溃日志位于应用私有目录。")
+            NcAction("诊断信息", onDiagnostics)
+            NcAction("应用权限管理") { NativeSupportActions.openAppSettings(context) }
+        }
+        NcAccordion("帮助与反馈", expandedGroup == "help", { onToggleGroup("help") }) {
+            NcAction("常见问题", onFaq)
+            NcAction("反馈与帮助", onFeedback)
+        }
+        NcAccordion("关于与法律", expandedGroup == "legal", { onToggleGroup("legal") }) {
+            NcMutedText("NairoClip 版本：${BuildConfig.VERSION_NAME}")
+            NcAction("法律与协议", onLegal)
+        }
     }
 }
 
@@ -513,6 +548,17 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
 @Composable private fun NcChoice(selected: Boolean, label: String, onClick: () -> Unit) {
     Text(label, Modifier.background(if(selected) NcSurface2 else NcSurface, RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp), color = if(selected) NcText else NcMuted, fontSize = 12.sp)
 }
+@Composable private fun NcToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, color = NcText, fontSize = 14.sp)
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
 @Composable private fun NcOptionRow(title: String, options: List<String>, value: String, onSelect: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, color = NcMuted, fontSize = 12.sp)
