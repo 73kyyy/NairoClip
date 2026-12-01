@@ -539,178 +539,111 @@ class NativeEngineBridge(
          * 实际编译结果一致（object 的 @JvmStatic 才是静态方法，
          * 这里刻意不加，避免签名对不上）。
          */
-        fun registerTextRasterizer() {
-            /* 关键：nativeRegisterTextRasterizer 是**实例** external 成员
-               （JNI 签名带 jobject self）。挪进 companion 会让符号变成
-               Java_..._NativeEngineBridge_00024Companion_...，
-               与 nc_jni.cpp 的实现对不上 —— 编译能过，运行期
-               UnsatisfiedLinkError。所以只能经实例转发。
-
-               但 MainActivity 在引擎实例创建**之前**就调本方法，
-               此时 instanceForSurface 还是 null。直接 return 会让
-               文本栅格化器永远注册不上（文本片段静默不渲染）。
-               因此这里记一个待注册标记，由 bindInstance() 补注册。 */
-            val inst = instanceForSurface
-            if (inst == null) {
-                pendingRasterizerRegister = true
-                return
-            }
-            try {
-                synchronized(inst) {
-                    if (!inst.released) inst.nativeRegisterTextRasterizer(AndroidTextRasterizer)
-                }
-            } catch (e: Throwable) {
-                // 老 so 可能没有这个符号 —— 不让它影响启动
-            }
-        }
-
-        fun unregisterTextRasterizer() {
-            pendingRasterizerRegister = false
-            val inst = instanceForSurface
-            try {
-                if (inst != null) synchronized(inst) {
-                    if (!inst.released) inst.nativeRegisterTextRasterizer(null)
-                }
-            } catch (e: Throwable) {
-            }
-        }
-
-        /* ---- SurfaceView 零拷贝（P6）----
-           这些是 companion 方法，供 MainActivity 调用；
-           内部转发到实例 external（external 必须是非静态的，
-           因为 JNI 签名带 jobject self）。 */
+        private val bindingLock = Any()
 
         @Volatile
         private var instanceForSurface: NativeEngineBridge? = null
 
-        /** 引擎实例尚未创建时收到的「注册文本栅格化器」请求。 */
+        /** Engine creation may precede the first bind; retain the rasterizer request. */
         private var pendingRasterizerRegister = false
 
-        /** 当前绑定实例（MainActivity 在内存回调里要用）。 */
+        /** Current bridge for diagnostics only; callers must not retain it past teardown. */
         val instance: NativeEngineBridge?
-            get() = instanceForSurface
+            get() = instanceForSurface?.takeUnless { it.released }
 
-        fun attachSurface(surface: android.view.Surface?, width: Int, height: Int): Boolean {
-            val inst = instanceForSurface ?: return false
-            return try {
-                synchronized(inst) { !inst.released && inst.nativeAttachSurface(surface, width, height) }
-            } catch (e: Throwable) {
-                false
+        /**
+         * Serialize every static forwarder against release() on the bridge monitor.
+         * A callback that captured the old instance before unbind will wait for
+         * release and then observe released=true instead of calling a dead JNI handle.
+         */
+        private inline fun <T> withBoundInstance(
+            fallback: T,
+            action: (NativeEngineBridge) -> T
+        ): T {
+            val inst = instanceForSurface ?: return fallback
+            return synchronized(inst) {
+                if (inst.released) fallback
+                else try {
+                    action(inst)
+                } catch (_: Throwable) {
+                    fallback
+                }
             }
         }
+
+        fun registerTextRasterizer() {
+            val shouldRegister = synchronized(bindingLock) {
+                val inst = instanceForSurface
+                if (inst == null || inst.released) {
+                    pendingRasterizerRegister = true
+                    false
+                } else {
+                    true
+                }
+            }
+            if (shouldRegister) {
+                withBoundInstance(Unit) { it.nativeRegisterTextRasterizer(AndroidTextRasterizer) }
+            }
+        }
+
+        fun unregisterTextRasterizer() {
+            synchronized(bindingLock) { pendingRasterizerRegister = false }
+            withBoundInstance(Unit) { it.nativeRegisterTextRasterizer(null) }
+        }
+
+        /* ---- SurfaceView zero-copy forwarding ---- */
+
+        fun attachSurface(surface: android.view.Surface?, width: Int, height: Int): Boolean =
+            withBoundInstance(false) { it.nativeAttachSurface(surface, width, height) }
 
         fun detachSurface() {
-            val inst = instanceForSurface
-            try {
-                if (inst != null) synchronized(inst) {
-                    if (!inst.released) inst.nativeDetachSurface()
-                }
-            } catch (e: Throwable) {
-            }
+            withBoundInstance(Unit) { it.nativeDetachSurface(); Unit }
         }
 
-        fun blitFrame(handle: Long, timeUs: Long): Boolean {
-            val inst = instanceForSurface ?: return false
-            return try {
-                synchronized(inst) { !inst.released && inst.nativeBlitFrame(handle, timeUs) }
-            } catch (e: Throwable) {
-                false
-            }
-        }
+        fun blitFrame(handle: Long, timeUs: Long): Boolean =
+            withBoundInstance(false) { it.nativeBlitFrame(handle, timeUs) }
 
-        /** 安装崩溃处理器（§8.1）。用单例实例转发。 */
-        fun installCrashHandler(dir: String): Boolean {
-            val inst = instanceForSurface ?: return false
-            return try {
-                synchronized(inst) { !inst.released && inst.nativeInstallCrashHandler(dir) }
-            } catch (e: Throwable) {
-                false
-            }
-        }
+        fun installCrashHandler(dir: String): Boolean =
+            withBoundInstance(false) { it.nativeInstallCrashHandler(dir) }
 
-        /**
-         * 设置帧缓存预算（§8.2 第 9 条：按设备内存分级）。
-         *
-         * 由 MainActivity 在引擎创建后调用。返回 true 表示生效；
-         * 引擎未就绪返回 false（调用方可在引擎就绪后重试）。
-         *
-         * 为什么不在这里读 Context 自己算：计算逻辑属于平台层策略
-         * （MemoryGuard.frameCacheBudgetBytes），而这里只负责跨 JNI 传递。
-         * 分开的好处是预算算法可以单测，不必起引擎。
-         */
-        fun setPreviewCacheBudget(bytes: Long): Boolean {
-            val inst = instanceForSurface ?: return false
-            return try {
-                synchronized(inst) { !inst.released && inst.nativePreviewSetCacheBudget(bytes) == 0 }
-            } catch (e: Throwable) {
-                false
-            }
-        }
+        fun setPreviewCacheBudget(bytes: Long): Boolean =
+            withBoundInstance(false) { it.nativePreviewSetCacheBudget(bytes) == 0 }
 
-        /** 读取引擎当前的帧缓存预算（字节；引擎未就绪返回 -1）。 */
-        fun previewCacheBudget(): Long {
-            val inst = instanceForSurface ?: return -1L
-            return try {
-                synchronized(inst) { if (inst.released) -1L else inst.nativePreviewGetCacheBudget() }
-            } catch (e: Throwable) {
-                -1L
-            }
-        }
+        fun previewCacheBudget(): Long =
+            withBoundInstance(-1L) { it.nativePreviewGetCacheBudget() }
 
-        /** 释放内存（§8.2 第 11 条）。返回估算释放字节数。 */
-        fun releaseMemory(level: Int): Long {
-            val inst = instanceForSurface ?: return 0L
-            return try {
-                synchronized(inst) { if (inst.released) 0L else inst.nativeReleaseMemory(level) }
-            } catch (e: Throwable) {
-                0L
-            }
-        }
+        fun releaseMemory(level: Int): Long =
+            withBoundInstance(0L) { it.nativeReleaseMemory(level) }
 
-        fun surfaceReady(): Boolean {
-            val inst = instanceForSurface ?: return false
-            return try {
-                synchronized(inst) { !inst.released && inst.nativeSurfaceReady() }
-            } catch (e: Throwable) {
-                false
-            }
-        }
+        fun surfaceReady(): Boolean =
+            withBoundInstance(false) { it.nativeSurfaceReady() }
 
-        /**
-         * 由实例构造时登记（Activity 创建后调用一次）。
-         *
-         * 同时在这里**把帧缓存预算推给引擎**（§8.2 第 9 条）。
-         *
-         * 为什么放在这里而不是 MainActivity：
-         *   · 这是「引擎已就绪」唯一可靠的时机点（nativeCreate 刚跑完）；
-         *   · 放在 Activity 里要额外管生命周期，容易漏调或重复调；
-         *   · 预算算法在 MemoryGuard（需要 Context），而 bindInstance
-         *     拿不到 Context —— 所以由 Activity 把算好的值传进来。
-         *
-         * 失败不影响任何功能：core 侧有 96MB 的保守默认值兜底。
-         */
-        /** Clear static JNI forwarding only when the released instance is still bound. */
         fun unbindInstance(inst: NativeEngineBridge) {
-            synchronized(inst) {
+            synchronized(bindingLock) {
                 if (instanceForSurface === inst) instanceForSurface = null
             }
         }
 
         fun bindInstance(inst: NativeEngineBridge, cacheBudgetBytes: Long = 0L) {
-            synchronized(inst) {
+            val registerRasterizer = synchronized(bindingLock) {
                 if (inst.released) return
                 instanceForSurface = inst
-                /* 引擎就绪 —— 补注册启动阶段排队的文本栅格化器。 */
-                if (pendingRasterizerRegister) {
-                    pendingRasterizerRegister = false
-                    registerTextRasterizer()
+                pendingRasterizerRegister.also { pendingRasterizerRegister = false }
+            }
+
+            // Never hold bindingLock while acquiring the bridge monitor. release()
+            // takes the bridge monitor first and then unbinds under bindingLock.
+            synchronized(inst) {
+                if (inst.released || instanceForSurface !== inst) return
+                if (registerRasterizer) {
+                    try {
+                        inst.nativeRegisterTextRasterizer(AndroidTextRasterizer)
+                    } catch (_: Throwable) {
+                    }
                 }
-                if (cacheBudgetBytes > 0) {
+                if (cacheBudgetBytes > 0L) {
                     try {
                         inst.nativePreviewSetCacheBudget(cacheBudgetBytes)
-                        /* 降采样缓存（P2）：与预算配套。
-                           预算决定「能存多少字节」，缩放决定「每帧多大」——
-                           只有一起调才能真正提高缓存深度。 */
                         inst.nativePreviewSetCacheScale(0.5)
                     } catch (e: Throwable) {
                         android.util.Log.w("NcMemory", "帧缓存策略设置失败（用默认值）", e)
