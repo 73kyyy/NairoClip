@@ -261,7 +261,8 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
     onCutout: () -> Unit, drafts: List<NativeDraft>, searchText: String,
     onSearch: (String) -> Unit, onDraft: (String) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+      Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 28.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).background(NcSurface, CircleShape).clickable(onClick = onAccount), contentAlignment = Alignment.Center) {
                 Text("N", color = NcText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -306,6 +307,7 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
                 }
             }
         }
+      }
     }
 }
 
@@ -453,12 +455,18 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
 }
 
 @Composable private fun SimplePage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            NcBackButton(onClick = onBack)
-            Text(title, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                NcBackButton(onClick = onBack)
+                Text(title, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+            }
+            content()
         }
-        content()
     }
 }
 @Composable private fun NcBackButton(onClick: () -> Unit) {
