@@ -427,7 +427,12 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
         }
     }
     NcMutedText("已选择 ${selectedFiles.size} 个素材。选择的文件会随新建项目请求交给编辑器宿主。")
-    NcAction("继续创作（${selectedFiles.size}）", onContinue)
+    if (selectedFiles.isNotEmpty()) {
+        NcAction("使用所选素材继续创作（${selectedFiles.size}）", onContinue)
+    } else {
+        NcMutedText("选择至少一个素材后，可将素材交给编辑器宿主继续创作。")
+    }
+    NcAction("进入编辑器创建素材", onContinue)
 }
 
 @Composable private fun CreateProjectScreen(name: String, onName: (String) -> Unit, onBack: () -> Unit, onCreate: (NativeEditorLaunchRequest) -> Unit) =
