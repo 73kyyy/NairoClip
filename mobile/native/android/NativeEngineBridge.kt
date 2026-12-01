@@ -39,6 +39,10 @@ class NativeEngineBridge(
     /** C ABI 句柄。0 表示尚未创建。 */
     private var editor: Long = 0L
 
+    /** Terminal lifecycle flag: a released bridge must never silently recreate an engine. */
+    @Volatile
+    private var released: Boolean = false
+
     /**
      * 面板层级。0 = 无面板；>0 = 面板开着。
      * 由 JS 主动推送：evaluateJavascript 是异步的，
@@ -84,15 +88,20 @@ class NativeEngineBridge(
     /** 由 Activity.onDestroy 调用。 */
     @Synchronized
     fun release() {
+        if (released) return
+        released = true
         taskWatchdog.shutdownNow()
         if (editor != 0L) {
             nativeDestroy(editor)
             editor = 0L
         }
+        // Do not leave companion forwarding methods pointing at a dead bridge.
+        if (instanceForSurface === this) instanceForSurface = null
     }
 
     @Synchronized
     private fun ensure(): Long {
+        if (released) return 0L
         if (editor == 0L) editor = nativeCreate()
         return editor
     }
@@ -140,6 +149,7 @@ class NativeEngineBridge(
      */
     @Synchronized
     fun startNewProjectSession(): Boolean {
+        if (released) return false
         return try {
             val fresh = nativeCreate()
             if (fresh == 0L) {
