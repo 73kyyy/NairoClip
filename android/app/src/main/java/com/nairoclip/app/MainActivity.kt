@@ -48,17 +48,8 @@ class MainActivity : AppCompatActivity() {
 
         // libnc_jni.so：NativeEngineBridge 里 external 方法的实现
         NativeEngineBridge.loadLibrary()
-        /* ---- 崩溃捕获（§8.1 第 3 条）----
-           在 loadLibrary 之后立刻装 —— 越早越好，
-           晚装的这段时间里崩了就抓不到。
-           日志目录用 filesDir：应用私有，不需要存储权限。 */
-        try {
-            val crashDir = filesDir.absolutePath
-            val ok = NativeEngineBridge.installCrashHandler(crashDir)
-            if (ok) android.util.Log.i("NcCrash", "崩溃处理器已安装: $crashDir/crash.log")
-        } catch (e: Throwable) {
-            android.util.Log.w("NcCrash", "安装失败（不影响启动）", e)
-        }
+        // Crash handler registration is deferred until the bridge has been
+        // created and bound below; the companion forwarder has no instance yet.
 
         /* ---- 先算基准预算（内存压力回调要用它算下调比例）----
            必须早于 memoryGuard 创建：否则在 66~170 行之间若收到
@@ -179,6 +170,15 @@ class MainActivity : AppCompatActivity() {
             "帧缓存预算 ${cacheBudget / (1024 * 1024)} MB " +
             "（memoryClass=${(getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).memoryClass}MB）")
         NativeEngineBridge.bindInstance(eng, cacheBudget)
+        /* 崩溃处理器依赖已绑定的 bridge 实例；不能在 nativeCreate/bind 前调用。 */
+        try {
+            val crashDir = filesDir.absolutePath
+            val ok = NativeEngineBridge.installCrashHandler(crashDir)
+            if (ok) android.util.Log.i("NcCrash", "崩溃处理器已安装: $crashDir/crash.log")
+            else android.util.Log.w("NcCrash", "崩溃处理器未安装（不影响启动）")
+        } catch (e: Throwable) {
+            android.util.Log.w("NcCrash", "安装失败（不影响启动）", e)
+        }
         webView.addJavascriptInterface(NativeAuthBridge(this, webView), "NCAndroid")
         /* 预览区坐标桥（P6）：JS 上报预览区位置，SurfaceView 据此定位。
            独立命名空间，不与认证桥混用。 */
