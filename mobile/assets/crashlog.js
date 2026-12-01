@@ -88,9 +88,13 @@
     clearBtn.addEventListener('click', () => {
       try {
         if (window.NCAndroid && typeof window.NCAndroid.clearCrashLog === 'function') {
-          window.NCAndroid.clearCrashLog();
-          toast('已清除');
-          paint();
+          const cleared = window.NCAndroid.clearCrashLog();
+          if (cleared === true) {
+            toast('已清除');
+            paint();
+          } else {
+            toast('清除失败');
+          }
           return;
         }
       } catch (e) { /* 忽略 */ }
