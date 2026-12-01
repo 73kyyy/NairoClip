@@ -564,6 +564,22 @@ fun NativeEditorScreen(
                 }
             }
 
+            if (selectedTarget != null && clipPanelLoading) {
+                Text("正在读取当前片段的编辑参数…", color = NcColors.secondary, fontSize = 9.sp)
+            }
+            if (selectedTarget != null && clipPanelReadErrors.isNotEmpty()) {
+                clipPanelReadErrors.values.distinct().forEach { message ->
+                    Text(message, color = NcColors.secondary, fontSize = 9.sp)
+                }
+            }
+            if (selectedTarget != null && clipEffectSpecReadErrors.isNotEmpty() &&
+                activeTool in setOf("调节", "特效")
+            ) {
+                clipEffectSpecReadErrors.values.distinct().forEach { message ->
+                    Text(message, color = NcColors.secondary, fontSize = 9.sp)
+                }
+            }
+
             if (activeTool == "剪辑" && activeSubTool == "变速" && selectedTarget != null) {
                 val selectedSpeed = timelineTracks
                     .firstOrNull { it.engineIndex == selectedTarget.first }
@@ -766,6 +782,8 @@ fun NativeEditorScreen(
                             sorted.firstOrNull { it.startUs == clip.startUs + clip.durationUs }?.id
                         }
                     }
+                clipTransitionReadError?.let { Text(it, color = NcColors.secondary, fontSize = 9.sp) }
+                transitionTypesReadError?.let { Text(it, color = NcColors.secondary, fontSize = 9.sp) }
                 NativeClipTransitionPanel(
                     transitions = clipTransitions,
                     types = transitionTypes,
@@ -804,7 +822,7 @@ fun NativeEditorScreen(
                     )
                 } else {
                     Text(
-                        clipPanelReadErrors["chroma"] ?: "正在等待宿主读取色度抠像状态…",
+                        clipPanelReadErrors["chromaKey"] ?: "正在等待宿主读取色度抠像状态…",
                         color = NcColors.secondary, fontSize = 10.sp
                     )
                 }
@@ -820,6 +838,8 @@ fun NativeEditorScreen(
             }
             if (activeTool == "文字" && activeSubTool == "字幕") {
                 if (onCreateSubtitle != null) {
+                    subtitleCuesReadError?.let { Text(it, color = NcColors.secondary, fontSize = 9.sp) }
+                    subtitleCommandError?.let { Text(it, color = NcColors.secondary, fontSize = 9.sp) }
                     NativeSubtitleCreationPanel(
                         playheadUs = playheadUs,
                         cues = subtitleCues,
@@ -833,6 +853,7 @@ fun NativeEditorScreen(
             }
             if (activeTool == "文字" && activeSubTool == "样式" && selectedTarget != null) {
                 if (onTextStyleChanged != null) {
+                    textCommandError?.let { Text(it, color = NcColors.secondary, fontSize = 9.sp) }
                     NativeTextStylePanel(
                         onChange = { update -> onTextStyleChanged.invoke(selectedTarget.first, selectedTarget.second, update) },
                         modifier = Modifier.fillMaxWidth()
@@ -843,6 +864,7 @@ fun NativeEditorScreen(
             }
             if (activeTool == "文字" && activeSubTool == "添加文本") {
                 if (onCreateTextClip != null) {
+                    textCommandError?.let { Text(it, color = NcColors.secondary, fontSize = 9.sp) }
                     NativeTextCreationPanel(
                         playheadUs = playheadUs,
                         onCreate = { value -> onCreateTextClip.invoke(value, playheadUs.coerceAtLeast(0L), 3_000_000L) },
