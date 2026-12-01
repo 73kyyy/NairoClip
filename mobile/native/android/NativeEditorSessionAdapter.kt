@@ -108,6 +108,37 @@ class NativeEditorSessionAdapter(
         if (!engine.startNewProjectSession()) {
             return failure(request.mode, "无法创建新的引擎工程实例")
         }
+
+        // Apply the options selected on the native create-project screen to the
+        // core project itself; they must not remain UI-only state.
+        val projectName = request.projectName?.trim()?.takeIf { it.isNotEmpty() } ?: "我的项目"
+        val renameResult = engineResult(
+            "rename_project",
+            JSONObject().put("name", projectName)
+        )
+        if (renameResult == null) {
+            return failure(request.mode, "项目名称写入引擎失败")
+        }
+
+        val (canvasWidth, canvasHeight) = canvasDimensions(
+            request.aspectRatio ?: "9:16",
+            request.resolution ?: "1080P"
+        )
+        if (engineResult("canvas", JSONObject()
+                .put("width", canvasWidth)
+                .put("height", canvasHeight)) == null
+        ) {
+            return failure(request.mode, "项目画布设置失败")
+        }
+
+        val frameRate = request.frameRate?.toLongOrNull()?.takeIf { it in setOf(24L, 30L, 60L) } ?: 30L
+        if (engineResult("nc_set_project_frame_rate", JSONObject()
+                .put("num", frameRate)
+                .put("den", 1L)) == null
+        ) {
+            return failure(request.mode, "项目帧率设置失败")
+        }
+
         val imported = mutableListOf<String>()
         val failed = mutableListOf<String>()
         val library = NativeMediaRepository.listAssets(context).associateBy { it.fileName }
@@ -172,6 +203,32 @@ class NativeEditorSessionAdapter(
             importedCount = imported.size,
             savedDraftFile = draft.fileName
         )
+    }
+
+    /** Return a successful engine response, or null for any rejected/invalid call. */
+    private fun engineResult(operation: String, args: JSONObject): JSONObject? =
+        runCatching { JSONObject(engine.call(operation, args.toString())) }
+            .getOrNull()
+            ?.takeIf { it.optBoolean("ok", false) }
+
+    /**
+     * Resolution presets define the short edge: 1080P = 1080 px,
+     * 2K = 1440 px, 4K = 2160 px. Aspect ratio determines the long edge.
+     */
+    private fun canvasDimensions(aspectRatio: String, resolution: String): Pair<Int, Int> {
+        val parts = aspectRatio.split(":")
+        val numerator = parts.getOrNull(0)?.toIntOrNull()?.takeIf { it > 0 } ?: 9
+        val denominator = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 } ?: 16
+        val shortEdge = when (resolution) {
+            "2K" -> 1440
+            "4K" -> 2160
+            else -> 1080
+        }
+        return if (numerator >= denominator) {
+            (shortEdge * numerator / denominator) to shortEdge
+        } else {
+            shortEdge to (shortEdge * denominator / numerator)
+        }
     }
 
     private fun probeDurationUs(path: String, mediaType: Int): Long {
