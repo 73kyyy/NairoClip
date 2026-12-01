@@ -46,7 +46,7 @@ private enum class NcRoute {
 @Composable
 fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
     var route by remember { mutableStateOf(NcRoute.HOME) }
-    var accountExpanded by remember { mutableStateOf(false) }
+    var expandedSettingGroup by remember { mutableStateOf<String?>(null) }
     var selectedPlan by remember { mutableStateOf("monthly") }
     var selectedCategory by remember { mutableStateOf("全部") }
     var projectName by remember { mutableStateOf("我的项目") }
@@ -70,7 +70,7 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
             when (route) {
                 NcRoute.HOME -> HomeScreen(
                     onSettings = { route = NcRoute.SETTINGS },
-                    onAccount = { route = NcRoute.SETTINGS; accountExpanded = true },
+                    onAccount = { route = NcRoute.SETTINGS; expandedSettingGroup = "account" },
                     onCreate = { route = NcRoute.CREATE },
                     onTemplates = { route = NcRoute.TEMPLATES; selectedCategory = "全部" },
                     onReference = { route = NcRoute.CREATE },
@@ -82,8 +82,8 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
                 NcRoute.CREATE -> CreateProjectScreen(projectName, { projectName = it },
                     onBack = { route = NcRoute.HOME }, onCreate = { onOpenEditor(null) })
                 NcRoute.SETTINGS -> SettingsScreen(
-                    accountExpanded,
-                    onAccountToggle = { accountExpanded = !accountExpanded },
+                    expandedSettingGroup,
+                    onToggleGroup = { key -> expandedSettingGroup = if (expandedSettingGroup == key) null else key },
                     onLogin = { route = NcRoute.AUTH },
                     onMembership = { route = NcRoute.MEMBERSHIP },
                     onFeedback = { route = NcRoute.FEEDBACK },
@@ -123,10 +123,19 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
                     NcAction("取消任务") { NcNotice("没有活动任务") }
                 }
                 NcRoute.FAQ -> SimplePage("常见问题", { route = NcRoute.SETTINGS }) {
-                    val questions = listOf("账号与会员", "联网与会员验证", "AI 模型下载", "导入与导出", "项目与草稿", "故障排查")
-                    questions.forEachIndexed { i, q ->
-                        NcAccordion(q, faqExpanded == i, { faqExpanded = if (faqExpanded == i) -1 else i }) {
-                            NcMutedText("请查看对应帮助说明。正式 FAQ 内容源待迁移接入。")
+                    val questions = listOf(
+                        "导入的视频没有画面 / 提示引擎未连接" to "当前构建若不包含 FFmpeg 解码器，导入真实视频会失败。正式安装包应完整支持；如果正式版仍如此，请通过意见反馈告知设备型号。",
+                        "预览画面比我导出的成片模糊" to "这是预期行为。预览会按屏幕像素降采样以换取流畅度；导出使用全分辨率。暂停时预览会自动恢复更高画质。",
+                        "为什么拖动时间轴时画面变模糊了" to "拖动期间会降低渲染分辨率，松手后恢复。该处理只影响预览，不影响最终导出质量。",
+                        "工程数据会上传吗" to "不会。剪辑、AI 推理和导出默认在本机完成。只有主动使用模型下载等联网功能时才会使用网络。",
+                        "AI 功能显示模型未下载" to "模型需要下载后才能使用。请在网络可用时完成模型下载；模型缺失时应用应明确提示，不会伪造处理成功。",
+                        "删除的素材还能恢复吗" to "素材删除不可撤销。工程快照是否可恢复取决于对应版本的快照机制和保留状态。",
+                        "导出中断 / 切到后台导出失败" to "请保持应用在前台直至导出完成。长时间导出建议连接电源，并避免系统省电策略中断任务。",
+                        "素材在相册里有，但应用里找不到" to "如果素材被移动或重命名，工程可能提示素材离线。应通过编辑器的重新链接功能指向素材的新位置。"
+                    )
+                    questions.forEachIndexed { i, item ->
+                        NcAccordion(item.first, faqExpanded == i, { faqExpanded = if (faqExpanded == i) -1 else i }) {
+                            NcMutedText(item.second)
                         }
                     }
                 }
@@ -146,7 +155,7 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
                                 appendLine("类型：$kind")
                                 appendLine("系统：${android.os.Build.VERSION.RELEASE} / ${android.os.Build.MODEL}")
                                 appendLine("应用版本：${BuildConfig.VERSION_NAME}")
-                                appendLine("时间：${java.time.Instant.now()}")
+                                appendLine("时间戳：${System.currentTimeMillis()}")
                                 appendLine()
                                 append(description)
                             }
@@ -258,19 +267,32 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
     }
 
 @Composable private fun SettingsScreen(
-    accountExpanded: Boolean, onAccountToggle: () -> Unit, onLogin: () -> Unit,
+    expandedGroup: String?, onToggleGroup: (String) -> Unit, onLogin: () -> Unit,
     onMembership: () -> Unit, onFeedback: () -> Unit, onFaq: () -> Unit,
     onLegal: () -> Unit, onDiagnostics: () -> Unit, onBack: () -> Unit
 ) = SimplePage("设置", onBack) {
-    NcAccordion("账号与安全", accountExpanded, onAccountToggle) {
+    NcAccordion("账号与安全", expandedGroup == "account", { onToggleGroup("account") }) {
         NcAction("登录 / 账号管理", onLogin)
     }
-    NcAccordion("会员与权益", false, onMembership) { NcAction("查看会员方案", onMembership) }
-    NcAccordion("通用设置", false, { NcNotice("偏好设置 DataStore 尚未接入") }) { NcMutedText("预览、通知与通用偏好") }
-    NcAccordion("剪辑偏好", false, { NcNotice("项目偏好存储尚未接入") }) { NcMutedText("默认画幅、帧率与导出偏好") }
-    NcAccordion("存储与支持", false, onDiagnostics) { NcAction("诊断信息", onDiagnostics) }
-    NcAccordion("帮助与反馈", false, onFaq) { NcAction("常见问题", onFaq); NcAction("反馈与帮助", onFeedback) }
-    NcAccordion("关于与法律", false, onLegal) { NcAction("法律与协议", onLegal) }
+    NcAccordion("会员与权益", expandedGroup == "membership", { onToggleGroup("membership") }) {
+        NcAction("查看会员方案", onMembership)
+    }
+    NcAccordion("通用设置", expandedGroup == "general", { onToggleGroup("general") }) {
+        NcMutedText("语言、外观、通知和启动偏好；本地偏好持久化接口仍待接入。")
+    }
+    NcAccordion("剪辑偏好", expandedGroup == "editing", { onToggleGroup("editing") }) {
+        NcMutedText("默认画幅、帧率与导出偏好；这些设置不会修改当前编辑工作台。")
+    }
+    NcAccordion("存储与支持", expandedGroup == "storage", { onToggleGroup("storage") }) {
+        NcAction("诊断信息", onDiagnostics)
+    }
+    NcAccordion("帮助与反馈", expandedGroup == "help", { onToggleGroup("help") }) {
+        NcAction("常见问题", onFaq)
+        NcAction("反馈与帮助", onFeedback)
+    }
+    NcAccordion("关于与法律", expandedGroup == "legal", { onToggleGroup("legal") }) {
+        NcAction("法律与协议", onLegal)
+    }
 }
 
 @Composable private fun MembershipScreen(selected: String, onSelect: (String) -> Unit, onBack: () -> Unit) =
