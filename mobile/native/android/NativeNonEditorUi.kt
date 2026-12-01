@@ -47,12 +47,18 @@ private val LocalNcPalette = staticCompositionLocalOf {
     NcPalette(Color(0xFF101112), Color(0xFF1B1D1F), Color(0xFF24272A),
         Color(0xFFF4F5F6), Color(0xFF9A9FA5), Color(0xFF383C40))
 }
-private val NcBackground: Color @Composable get() = LocalNcPalette.current.background
-private val NcSurface: Color @Composable get() = LocalNcPalette.current.surface
-private val NcSurface2: Color @Composable get() = LocalNcPalette.current.surfaceVariant
-private val NcText: Color @Composable get() = LocalNcPalette.current.text
-private val NcMuted: Color @Composable get() = LocalNcPalette.current.muted
-private val NcStroke: Color @Composable get() = LocalNcPalette.current.stroke
+private val NcBackground: Color
+    @Composable get() = LocalNcPalette.current.background
+private val NcSurface: Color
+    @Composable get() = LocalNcPalette.current.surface
+private val NcSurface2: Color
+    @Composable get() = LocalNcPalette.current.surfaceVariant
+private val NcText: Color
+    @Composable get() = LocalNcPalette.current.text
+private val NcMuted: Color
+    @Composable get() = LocalNcPalette.current.muted
+private val NcStroke: Color
+    @Composable get() = LocalNcPalette.current.stroke
 
 private enum class NcRoute {
     HOME, CREATE, SETTINGS, AUTH, PHONE, MEMBERSHIP, TEMPLATES, FILL,
