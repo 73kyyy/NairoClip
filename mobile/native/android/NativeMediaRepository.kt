@@ -63,7 +63,7 @@ object NativeMediaRepository {
                 val displayName = queryDisplayName(context, uri)
                     .ifBlank { "导入素材" }
                     .replace('/', '_')
-                    .replace('\\\\', '_')
+                    .replace('\\', '_')
                     .take(120)
                 val extensionFromName = displayName.substringAfterLast('.', "")
                     .takeIf { it.isNotBlank() && it.length <= 12 }
