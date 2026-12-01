@@ -397,9 +397,6 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
             NcOptionRow("外观", listOf("跟随系统", "深色", "浅色"), preferences.appearance) {
                 scope.launch { NativePreferencesRepository.setAppearance(context, it) }
             }
-            NcOptionRow("启动时打开", listOf("首页", "上次的工程"), preferences.launchPage) {
-                scope.launch { NativePreferencesRepository.setLaunchPage(context, it) }
-            }
             NcToggleRow("显示新手引导", preferences.showGuide) {
                 scope.launch { NativePreferencesRepository.setShowGuide(context, it) }
             }
