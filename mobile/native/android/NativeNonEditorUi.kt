@@ -1,5 +1,7 @@
 package com.nairoclip.app
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
@@ -13,6 +15,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.widget.Toast
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
@@ -76,6 +80,9 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
     var feedback by remember { mutableStateOf("") }
     var faqExpanded by remember { mutableStateOf(-1) }
     var drafts by remember { mutableStateOf(emptyList<NativeDraft>()) }
+    var mediaAssets by remember { mutableStateOf(emptyList<NativeMediaAsset>()) }
+    var selectedMediaFiles by remember { mutableStateOf(setOf<String>()) }
+    var mediaImportStatus by remember { mutableStateOf("") }
     var draftSearch by remember { mutableStateOf("") }
     var diagnosticLog by remember { mutableStateOf<String?>(null) }
     var authStatus by remember { mutableStateOf("尚未登录") }
@@ -108,7 +115,28 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
         }
     }
     NcNotifier.initialize(context)
-    LaunchedEffect(context) { drafts = NativeProjectRepository.listDrafts(context) }
+    val mediaImportScope = rememberCoroutineScope()
+    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
+            mediaImportScope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    NativeMediaRepository.importUris(context, uris)
+                }
+                mediaAssets = withContext(Dispatchers.IO) { NativeMediaRepository.listAssets(context) }
+                selectedMediaFiles = selectedMediaFiles + result.imported.map { it.fileName }
+                mediaImportStatus = when {
+                    result.imported.isNotEmpty() && result.rejected == 0 -> "已导入 ${result.imported.size} 个素材"
+                    result.imported.isNotEmpty() -> "成功导入 ${result.imported.size} 个，失败 ${result.rejected} 个"
+                    else -> result.errors.firstOrNull() ?: "没有导入素材"
+                }
+                NcNotice(mediaImportStatus)
+            }
+        }
+    }
+    LaunchedEffect(context) {
+        drafts = withContext(Dispatchers.IO) { NativeProjectRepository.listDrafts(context) }
+        mediaAssets = withContext(Dispatchers.IO) { NativeMediaRepository.listAssets(context) }
+    }
 
     CompositionLocalProvider(LocalNcPalette provides palette) {
       MaterialTheme(
@@ -182,13 +210,23 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
                 NcRoute.MEMBERSHIP -> MembershipScreen(selectedPlan, { selectedPlan = it }, { route = NcRoute.SETTINGS })
                 NcRoute.TEMPLATES -> TemplatesScreen(selectedCategory, { selectedCategory = it },
                     onBack = { route = NcRoute.HOME }, onFill = { route = NcRoute.FILL })
-                NcRoute.FILL -> SimplePage("填充素材", { route = NcRoute.TEMPLATES }) {
-                    NcMutedText("当前没有预置素材。请导入、创建或从已制作素材中选择。")
-                    NcAction("导入素材") { NcNotice("素材选择器尚未连接") }
-                    NcAction("创建素材") { NcNotice("素材创建流程尚未连接") }
-                    NcAction("已制作素材") { NcNotice("个人素材库尚未连接") }
-                    NcAction("开始生成") { NcNotice("请先接入真实模板任务和素材槽位") }
-                }
+                NcRoute.FILL -> FillScreen(
+                    assets = mediaAssets,
+                    selectedFiles = selectedMediaFiles,
+                    importStatus = mediaImportStatus,
+                    onToggleAsset = { file ->
+                        selectedMediaFiles = if (file in selectedMediaFiles) selectedMediaFiles - file else selectedMediaFiles + file
+                    },
+                    onImport = { mediaPicker.launch(arrayOf("video/*", "image/*", "audio/*")) },
+                    onContinue = {
+                        onOpenEditor(NativeEditorLaunchRequest(
+                            mode = NativeEditorEntryMode.NEW_PROJECT,
+                            projectName = projectName.trim().ifBlank { "我的项目" },
+                            materialFiles = selectedMediaFiles.toList()
+                        ))
+                    },
+                    onBack = { route = NcRoute.TEMPLATES }
+                )
                 NcRoute.PROGRESS -> SimplePage("生成进度", { route = NcRoute.HOME }) {
                     NcMutedText("暂无正在运行的任务")
                     NcAction("取消任务") { NcNotice("没有活动任务") }
@@ -350,6 +388,46 @@ fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
         }
       }
     }
+}
+
+@Composable private fun FillScreen(
+    assets: List<NativeMediaAsset>,
+    selectedFiles: Set<String>,
+    importStatus: String,
+    onToggleAsset: (String) -> Unit,
+    onImport: () -> Unit,
+    onContinue: () -> Unit,
+    onBack: () -> Unit
+) = SimplePage("填充素材", onBack) {
+    NcMutedText("没有预置或样例素材。导入的文件仅保存在本机应用私有目录。")
+    NcAction("从设备导入视频、图片或音频", onImport)
+    if (importStatus.isNotBlank()) NcMutedText(importStatus)
+    Text("本机素材库（${assets.size}）", color = NcText, fontWeight = FontWeight.SemiBold)
+    if (assets.isEmpty()) {
+        NcMutedText("素材库为空。导入素材后会显示在这里。")
+    } else {
+        assets.forEach { asset ->
+            val selected = asset.fileName in selectedFiles
+            Row(
+                Modifier.fillMaxWidth()
+                    .background(if (selected) NcSurface2 else NcSurface, RoundedCornerShape(10.dp))
+                    .clickable { onToggleAsset(asset.fileName) }
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Checkbox(checked = selected, onCheckedChange = { onToggleAsset(asset.fileName) })
+                Column(Modifier.weight(1f)) {
+                    Text(asset.displayName, color = NcText, fontSize = 13.sp)
+                    Text(
+                        "${asset.mimeType} · ${NativeProjectRepository.formatBytes(asset.bytes)}",
+                        color = NcMuted, fontSize = 11.sp
+                    )
+                }
+            }
+        }
+    }
+    NcMutedText("已选择 ${selectedFiles.size} 个素材。选择的文件会随新建项目请求交给编辑器宿主。")
+    NcAction("继续创作（${selectedFiles.size}）", onContinue)
 }
 
 @Composable private fun CreateProjectScreen(name: String, onName: (String) -> Unit, onBack: () -> Unit, onCreate: (NativeEditorLaunchRequest) -> Unit) =
