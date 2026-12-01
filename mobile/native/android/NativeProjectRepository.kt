@@ -28,6 +28,42 @@ object NativeProjectRepository {
             .toList()
     }.getOrDefault(emptyList())
 
+    /**
+     * Persist an engine-produced .nclip document atomically in the app-private draft root.
+     * fileName must be a basename; callers cannot select an arbitrary path.
+     */
+    fun saveDraft(context: Context, fileName: String, projectText: String): NativeDraft? = runCatching {
+        if (fileName != java.io.File(fileName).name ||
+            !fileName.endsWith(".nclip", ignoreCase = true) ||
+            fileName.length !in 7..160 || projectText.isBlank()
+        ) return@runCatching null
+        val root = context.filesDir.canonicalFile
+        val target = java.io.File(root, fileName).canonicalFile
+        if (target.parentFile != root) return@runCatching null
+        val atomic = android.util.AtomicFile(target)
+        val stream = atomic.startWrite()
+        try {
+            stream.write(projectText.toByteArray(Charsets.UTF_8))
+            stream.fd.sync()
+            atomic.finishWrite(stream)
+        } catch (error: Throwable) {
+            atomic.failWrite(stream)
+            throw error
+        }
+        NativeDraft(
+            name = target.nameWithoutExtension.ifBlank { "未命名草稿" },
+            fileName = target.name,
+            bytes = target.length(),
+            modifiedAt = target.lastModified()
+        )
+    }.getOrNull()
+
+    /** Read only a draft resolved by the same basename/canonical-root policy as listDrafts. */
+    fun readDraftText(context: Context, fileName: String): String? = runCatching {
+        val file = resolveDraft(context, fileName) ?: return@runCatching null
+        file.readText(Charsets.UTF_8).takeIf { it.isNotBlank() }
+    }.getOrNull()
+
     /** Resolve a draft by basename only; never accept an arbitrary filesystem path. */
     fun resolveDraft(context: Context, fileName: String): java.io.File? = runCatching {
         if (fileName != java.io.File(fileName).name || !fileName.endsWith(".nclip", ignoreCase = true)) {
