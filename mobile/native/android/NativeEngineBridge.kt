@@ -79,6 +79,7 @@ class NativeEngineBridge(
         }
         try {
             editor = nativeCreate()
+            check(editor != 0L) { "NativeEngineBridge 无法创建有效的原生引擎句柄" }
             taskWatchdog.scheduleWithFixedDelay({
                 try {
                     synchronized(this) {
