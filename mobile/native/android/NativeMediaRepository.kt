@@ -62,7 +62,7 @@ object NativeMediaRepository {
             var target: File? = null
             try {
                 val rawName = queryDisplayName(context, uri).ifBlank { "导入素材" }
-                val extensionFromName = rawName.substringAfterLast('.', "")
+                val extensionFromName = rawName.substringAfterLast('.', "").lowercase()
                     .takeIf { it.isNotBlank() && it.length <= 12 }
                 val mime = context.contentResolver.getType(uri).orEmpty().lowercase().ifBlank {
                     MimeTypeMap.getSingleton().getMimeTypeFromExtension(extensionFromName.orEmpty()).orEmpty()
