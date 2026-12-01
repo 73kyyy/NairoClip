@@ -238,6 +238,9 @@ class NativeTimelineView(context: Context) : View(context) {
     private var lastTouchX = 0f
     private var lastTouchY = 0f
     private var moved = false
+    // A snapshot replacement invalidates the complete in-flight pointer
+    // gesture, including taps whose original hit target may no longer exist.
+    private var gestureCancelled = false
     private var draggingPlayhead = false
     private var draggingTimelineVertically = false
     private var draggingTimelineHorizontally = false
@@ -374,6 +377,12 @@ class NativeTimelineView(context: Context) : View(context) {
             pendingClipGesture = null
             activeClipGesture = null
             snapGuideTimeUs = null
+            // Do not let the remaining UP/MOVE events from an old touch
+            // select or seek against the replacement snapshot.
+            gestureCancelled = true
+            draggingPlayhead = false
+            draggingTimelineVertically = false
+            draggingTimelineHorizontally = false
         }
         if (!tracksChanged && !durationChanged && !playheadChanged) return
 
@@ -898,7 +907,10 @@ class NativeTimelineView(context: Context) : View(context) {
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        scaleDetector.onTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            gestureCancelled = false
+        }
+        if (!gestureCancelled) scaleDetector.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 lastTouchX = event.x
@@ -919,7 +931,8 @@ class NativeTimelineView(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
-                if (!scaleDetector.isInProgress &&
+                if (!gestureCancelled &&
+                    !scaleDetector.isInProgress &&
                     !gestureHadMultiplePointers &&
                     event.pointerCount == 1
                 ) {
@@ -1014,7 +1027,7 @@ class NativeTimelineView(context: Context) : View(context) {
             MotionEvent.ACTION_UP -> {
                 activeClipGesture?.let { updateActiveClipGesture(event.x, event.y) }
                 val completedClipGesture = activeClipGesture
-                if (completedClipGesture != null && !gestureHadMultiplePointers) {
+                if (completedClipGesture != null && !gestureCancelled && !gestureHadMultiplePointers) {
                     when (completedClipGesture.mode) {
                         ClipGestureMode.MOVE -> if (
                             completedClipGesture.previewStartUs != completedClipGesture.originalStartUs ||
@@ -1052,7 +1065,7 @@ class NativeTimelineView(context: Context) : View(context) {
                         )
                     }
                 }
-                if (completedClipGesture == null &&
+                if (!gestureCancelled && completedClipGesture == null &&
                     !moved && !gestureHadMultiplePointers && !scaleDetector.isInProgress
                 ) {
                     if (draggingPlayhead) {
@@ -1083,6 +1096,7 @@ class NativeTimelineView(context: Context) : View(context) {
                 activeClipGesture = null
                 snapGuideTimeUs = null
                 gestureHadMultiplePointers = false
+                gestureCancelled = false
                 parent?.requestDisallowInterceptTouchEvent(false)
                 return true
             }
@@ -1095,6 +1109,7 @@ class NativeTimelineView(context: Context) : View(context) {
                 draggingTimelineHorizontally = false
                 moved = false
                 gestureHadMultiplePointers = false
+                gestureCancelled = false
                 parent?.requestDisallowInterceptTouchEvent(false)
                 return true
             }
