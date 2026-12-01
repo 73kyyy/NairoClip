@@ -290,3 +290,9 @@
 - 代码审计确认 JNI g_currentEditor 仍是进程级裸指针；nativeCreate / nativeDestroy、无句柄内存回调和 Surface 全局状态没有统一的 native mutex。Kotlin 单实例 @Synchronized 不覆盖 companion 回调、JNI 全局指针或多个 bridge，因此本次没有宣称解决并发释放/Surface blit 竞态，也没有创建第二个 bridge。
 - 当前 MainActivity 仍是正式 WebView 宿主；没有改 Activity 入口、屏幕方向或 fallback。Compose 宿主接入仍须先完成单一引擎所有权与 WebView/Compose 受控移交设计。
 - 本次为源码级生命周期清理；未运行 Gradle/NDK 构建、自动化测试或真机验证。JNI 全局状态并发保护仍列为接入阻断项。
+### 12.6 Companion JNI 转发与 release 串行化（2026-12-01）
+
+- NativeEngineBridge 的 companion 转发入口（Surface attach/detach/blit、内存释放、缓存预算、Surface 状态、崩溃处理器、文本栅格化器注册）现在统一通过同一个 bridge 实例 monitor 执行，并在调用前检查 released 状态。
+- instanceForSurface 改为 volatile；bindInstance 在实例 monitor 内完成存活检查、绑定、待处理栅格化器注册和缓存策略设置；unbindInstance 也在同一 monitor 内执行。这样单 bridge 的 companion 回调不会与 release() 或实例同步的 JNI 操作并发销毁同一引擎。
+- 该串行化依赖“进程内只有一个活动 NativeEngineBridge”的既有约束；它不是 JNI 层的跨实例互斥，也没有让多个 bridge 变安全。nativeCreate/nativeDestroy 和 g_currentEditor 仍没有独立的 native mutex，因此禁止并行创建第二个 bridge 的限制继续有效。
+- 该修改是源码级并发收口，尚未由 Kotlin/NDK 编译器验证；需重点验证 Kotlin inline synchronized 的非局部 return、Compose/Activity 生命周期调用顺序和 JNI 线程行为。没有声称构建或设备验收通过。
