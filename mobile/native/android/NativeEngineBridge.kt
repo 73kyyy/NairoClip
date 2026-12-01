@@ -697,31 +697,24 @@ class NativeEngineBridge(
         }
 
         fun bindInstance(inst: NativeEngineBridge, cacheBudgetBytes: Long = 0L) {
-            if (inst.released) return
-            instanceForSurface = inst
-            /* 引擎就绪 —— 补注册启动阶段排队的文本栅格化器。 */
-            if (pendingRasterizerRegister) {
-                pendingRasterizerRegister = false
-                registerTextRasterizer()
-            }
-            if (cacheBudgetBytes > 0) {
-                try {
-                    synchronized(inst) {
-                        if (inst.released) return
+            synchronized(inst) {
+                if (inst.released) return
+                instanceForSurface = inst
+                /* 引擎就绪 —— 补注册启动阶段排队的文本栅格化器。 */
+                if (pendingRasterizerRegister) {
+                    pendingRasterizerRegister = false
+                    registerTextRasterizer()
+                }
+                if (cacheBudgetBytes > 0) {
+                    try {
                         inst.nativePreviewSetCacheBudget(cacheBudgetBytes)
+                        /* 降采样缓存（P2）：与预算配套。
+                           预算决定「能存多少字节」，缩放决定「每帧多大」——
+                           只有一起调才能真正提高缓存深度。 */
+                        inst.nativePreviewSetCacheScale(0.5)
+                    } catch (e: Throwable) {
+                        android.util.Log.w("NcMemory", "帧缓存策略设置失败（用默认值）", e)
                     }
-                    /* 降采样缓存（P2）：与预算配套。
-                       预算决定「能存多少字节」，缩放决定「每帧多大」——
-                       只有一起调才能真正提高缓存深度：
-                         1080p 全尺寸 8.3MB/帧，128MB → 15 帧
-                         1080p 半尺寸 2.1MB/帧，128MB → 60 帧
-                       代价是命中缓存时放大显示（略糊），暂停后
-                       下一帧全质量渲染会替换掉。 */
-                    synchronized(inst) {
-                        if (!inst.released) inst.nativePreviewSetCacheScale(0.5)
-                    }
-                } catch (e: Throwable) {
-                    android.util.Log.w("NcMemory", "帧缓存策略设置失败（用默认值）", e)
                 }
             }
         }
