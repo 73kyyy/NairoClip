@@ -26,6 +26,10 @@ on:
       - 'ffmpeg-build/**'   # 构建脚本/版本变了必须重跑，否则改了也不生效
       - '.github/workflows/android-apk.yml'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
