@@ -1936,7 +1936,9 @@ static NcEditor* g_currentEditor = nullptr;
 JNIEXPORT jlong JNICALL
 Java_com_nairoclip_app_NativeEngineBridge_nativeCreate(JNIEnv*, jobject) {
     NcEditor* ed = nc_editor_create();
-    g_currentEditor = ed;
+    // Preserve the previous live editor if allocation fails. This matters when
+    // startNewProjectSession() attempts to replace an existing session.
+    if (ed != nullptr) g_currentEditor = ed;
     return reinterpret_cast<jlong>(ed);
 }
 
