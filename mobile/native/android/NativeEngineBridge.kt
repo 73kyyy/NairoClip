@@ -133,6 +133,23 @@ class NativeEngineBridge(
         err("命令执行失败：${e.message}")
     }
 
+    /**
+     * Replace this bridge's editor with a fresh blank-project handle.
+     * Only call when this bridge is exclusively owned by the native editor session;
+     * never call on the live WebView fallback bridge.
+     */
+    @Synchronized
+    fun startNewProjectSession(): Boolean = try {
+        val fresh = nativeCreate()
+        if (fresh == 0L) return false
+        val previous = editor
+        editor = fresh
+        if (previous != 0L) nativeDestroy(previous)
+        true
+    } catch (_: Throwable) {
+        false
+    }
+
     /** Serialize the currently owned editor handle to the canonical .nclip text. */
     @Synchronized
     fun saveProjectText(): String? = try {
