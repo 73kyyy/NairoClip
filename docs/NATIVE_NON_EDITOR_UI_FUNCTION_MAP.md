@@ -341,3 +341,10 @@
 - NativeEditorSessionAdapter 在取得 operationMutex 后，将工程创建/草稿恢复与显式保存放入 IO + NonCancellable 边界。这样 Activity/Compose 生命周期取消不会在引擎句柄已重置、部分素材已登记但首次草稿尚未落盘时中断事务；等待互斥锁期间的取消仍正常传播。
 - 该策略不等于进程被系统强杀时仍可保证写入，也不替代 AtomicFile；它只保证协程取消不会主动截断正在进行的会话状态转换与首次持久化。
 - 该修改尚未通过 Kotlin 编译和取消竞态测试；后续需覆盖“会话开始后立即取消”“导入中取消”“首次保存失败”等场景。
+
+
+### 12.11 草稿稳定文件身份贯通
+
+- OPEN_DRAFT 成功结果现在返回原始 savedDraftFile；宿主无需再从显示名称推导文件路径。
+- saveCurrentDraft() 参数语义改为现有草稿的 basename 文件名，并直接交给 NativeProjectRepository.saveDraft() 的 basename/canonical-root 校验；不再通过项目显示名称重新生成文件名，避免重名覆盖或保存到另一份草稿。
+- NEW_PROJECT 首次创建仍使用唯一名称分配，宿主必须保存返回的 savedDraftFile，并将其作为后续保存的稳定身份。
