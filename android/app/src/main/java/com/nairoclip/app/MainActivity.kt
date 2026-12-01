@@ -414,10 +414,7 @@ class MainActivity : AppCompatActivity() {
         webView.pauseTimers()
         lifecycleScope.launch {
             try {
-                val saved = withContext(Dispatchers.IO + NonCancellable) {
-                    val text = engine?.saveProjectText() ?: return@withContext null
-                    NativeProjectRepository.saveDraft(applicationContext, fileName, text)
-                }
+                val saved = sessionCoordinator?.saveCurrentDraft(fileName)
                 if (saved == null) {
                     // Do not leave the editor if its latest state cannot be persisted.
                     webView.visibility = android.view.View.VISIBLE
@@ -461,6 +458,16 @@ class MainActivity : AppCompatActivity() {
         if (this::webView.isInitialized && webView.visibility == android.view.View.VISIBLE) {
             webView.onPause()
             webView.pauseTimers()
+            // Persist the active editor project when the app backgrounds. The
+            // coordinator serializes this with handoff/save operations.
+            val fileName = activeDraftFile
+            val coordinator = sessionCoordinator
+            if (nativeUiPreviewEnabled && fileName != null && coordinator != null) {
+                lifecycleScope.launch {
+                    runCatching { coordinator.saveCurrentDraft(fileName) }
+                        .onFailure { android.util.Log.w("NcDraft", "后台保存草稿失败", it) }
+                }
+            }
         }
         super.onPause()
     }
