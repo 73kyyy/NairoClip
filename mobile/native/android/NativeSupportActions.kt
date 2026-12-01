@@ -28,6 +28,15 @@ object NativeSupportActions {
         return current is Activity
     }
 
+    fun findActivity(context: Context): Activity? {
+        var current = context
+        while (current is ContextWrapper) {
+            if (current is Activity) return current
+            current = current.baseContext
+        }
+        return current as? Activity
+    }
+
     fun openFeedback(context: Context, report: String, email: String): Boolean {
         if (report.isBlank() || email.isBlank()) return false
         return try {
