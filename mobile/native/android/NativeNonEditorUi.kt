@@ -51,7 +51,7 @@ private enum class NcRoute {
 }
 
 @Composable
-fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
+fun NativeNonEditorUi(onOpenEditor: (NativeEditorLaunchRequest) -> Unit = {}) {
     var route by remember { mutableStateOf(NcRoute.HOME) }
     var expandedSettingGroup by remember { mutableStateOf<String?>(null) }
     var selectedPlan by remember { mutableStateOf("monthly") }
@@ -95,16 +95,16 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
                     onAccount = { route = NcRoute.SETTINGS; expandedSettingGroup = "account" },
                     onCreate = { route = NcRoute.CREATE },
                     onTemplates = { route = NcRoute.TEMPLATES; selectedCategory = "全部" },
-                    onReference = { route = NcRoute.CREATE },
-                    onBeat = { route = NcRoute.CREATE },
-                    onCutout = { route = NcRoute.CREATE },
+                    onReference = { onOpenEditor(NativeEditorLaunchRequest(NativeEditorEntryMode.REFERENCE)) },
+                    onBeat = { onOpenEditor(NativeEditorLaunchRequest(NativeEditorEntryMode.MUSIC_BEAT)) },
+                    onCutout = { onOpenEditor(NativeEditorLaunchRequest(NativeEditorEntryMode.SMART_CUTOUT)) },
                     drafts = drafts.filter { it.name.contains(draftSearch.trim(), ignoreCase = true) },
                     searchText = draftSearch,
                     onSearch = { draftSearch = it },
-                    onDraft = { id -> onOpenEditor(id) }
+                    onDraft = { id -> onOpenEditor(NativeEditorLaunchRequest(NativeEditorEntryMode.OPEN_DRAFT, projectFile = id)) }
                 )
                 NcRoute.CREATE -> CreateProjectScreen(projectName, { projectName = it },
-                    onBack = { route = NcRoute.HOME }, onCreate = { onOpenEditor(null) })
+                    onBack = { route = NcRoute.HOME }, onCreate = { request -> onOpenEditor(request) })
                 NcRoute.SETTINGS -> SettingsScreen(
                     expandedSettingGroup,
                     onToggleGroup = { key -> expandedSettingGroup = if (expandedSettingGroup == key) null else key },
@@ -259,7 +259,7 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
     onSettings: () -> Unit, onAccount: () -> Unit, onCreate: () -> Unit,
     onTemplates: () -> Unit, onReference: () -> Unit, onBeat: () -> Unit,
     onCutout: () -> Unit, drafts: List<NativeDraft>, searchText: String,
-    onSearch: (String) -> Unit, onDraft: (String?) -> Unit
+    onSearch: (String) -> Unit, onDraft: (String) -> Unit
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 28.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -309,7 +309,7 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
     }
 }
 
-@Composable private fun CreateProjectScreen(name: String, onName: (String) -> Unit, onBack: () -> Unit, onCreate: () -> Unit) =
+@Composable private fun CreateProjectScreen(name: String, onName: (String) -> Unit, onBack: () -> Unit, onCreate: (NativeEditorLaunchRequest) -> Unit) =
     SimplePage("新建项目", onBack) {
         OutlinedTextField(name, onName, label = { Text("项目名称") }, modifier = Modifier.fillMaxWidth())
         var ratio by remember { mutableStateOf("9:16") }
@@ -318,7 +318,15 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
         NcOptionRow("画面比例", listOf("9:16","16:9","1:1","4:3"), ratio) { ratio = it }
         NcOptionRow("分辨率", listOf("1080P","2K","4K"), resolution) { resolution = it }
         NcOptionRow("帧率", listOf("24","30","60"), fps) { fps = it }
-        NcAction("创建项目") { onCreate() }
+        NcAction("创建项目") {
+            onCreate(NativeEditorLaunchRequest(
+                mode = NativeEditorEntryMode.NEW_PROJECT,
+                projectName = name.trim().ifBlank { "我的项目" },
+                aspectRatio = ratio,
+                resolution = resolution,
+                frameRate = fps
+            ))
+        }
     }
 
 @Composable private fun SettingsScreen(
