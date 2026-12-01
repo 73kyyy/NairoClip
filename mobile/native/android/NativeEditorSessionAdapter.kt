@@ -67,24 +67,19 @@ class NativeEditorSessionAdapter(
         }
     }
 
-    suspend fun saveCurrentDraft(projectName: String): NativeDraft? {
+    suspend fun saveCurrentDraft(fileName: String): NativeDraft? {
         operationMutex.lock()
         try {
-            return withContext(Dispatchers.IO + NonCancellable) { saveCurrentDraftBlocking(projectName) }
+            return withContext(Dispatchers.IO + NonCancellable) { saveCurrentDraftBlocking(fileName) }
         } finally {
             operationMutex.unlock()
         }
     }
 
-    private fun saveCurrentDraftBlocking(projectName: String): NativeDraft? {
+    /** Save back to the exact .nclip identity returned by prepare(), never a display-name guess. */
+    private fun saveCurrentDraftBlocking(fileName: String): NativeDraft? {
         val text = engine.saveProjectText() ?: return null
-        val baseName = projectName.removeSuffix(".nclip").removeSuffix(".NCLIP")
-        val safeName = baseName
-            .filter { it.isLetterOrDigit() || it == ' ' || it == '_' || it == '-' }
-            .trim()
-            .take(80)
-            .ifBlank { "未命名项目" }
-        return NativeProjectRepository.saveDraft(context, "$safeName.nclip", text)
+        return NativeProjectRepository.saveDraft(context, fileName, text)
     }
 
     /**
@@ -121,7 +116,12 @@ class NativeEditorSessionAdapter(
         if (!result.optBoolean("ok", false)) {
             return failure(request.mode, result.optString("message").ifBlank { "工程载入失败" })
         }
-        return NativeEditorSessionResult(true, request.mode, "工程已载入")
+        return NativeEditorSessionResult(
+            success = true,
+            mode = request.mode,
+            message = "工程已载入",
+            savedDraftFile = fileName
+        )
     }
 
     private fun createProject(request: NativeEditorLaunchRequest): NativeEditorSessionResult {
