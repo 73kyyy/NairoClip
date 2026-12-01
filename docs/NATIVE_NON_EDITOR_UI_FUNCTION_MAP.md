@@ -235,3 +235,22 @@
 4. 在建立 JNI 的保存/载入桥接、生命周期和句柄所有权之前，不得宣称草稿打开/保存链路已完成。
 5. 本轮仅完成源码审计和防静默回调修正；未运行 Gradle 编译、自动化测试或真机验收。
 
+## 12. 工程会话适配层（本轮新增）
+
+- JNI 已增加 `nativeProjectSave` / `nativeProjectLoad`，分别调用现有 `nc_project_save` / `nc_project_load`；返回字符串在 JNI 侧按 C ABI 约定释放。
+- `NativeEngineBridge` 增加同步的 `saveProjectText()`、`loadProjectText()` 和 `startNewProjectSession()`。新建会话会创建新句柄后再销毁旧句柄，避免先销毁旧工程后新句柄创建失败。
+- `NativeProjectRepository.saveDraft()` 使用 Android `AtomicFile` 写入应用私有目录；`readDraftText()` 只读取经过 basename 与 canonical-root 校验的草稿。
+- 新增 `NativeEditorSessionAdapter`：可准备打开草稿、创建空白工程、探测视频/音频时长、按图片 5 秒默认时长登记素材，并返回每个失败素材的文件名。素材登记调用既有 `nc_import_asset` JNI 分发，不新增 C ABI。
+- 该适配器只负责准备内核会话，不负责启动编辑器页面；Activity/Compose 宿主仍需在成功后导航到编辑器。
+
+### 重要所有权限制
+
+`startNewProjectSession()` 会替换当前 bridge 的 `NcEditor` 句柄。**只能对由原生编辑器会话独占持有的 bridge 调用，严禁传入当前 MainActivity 正在供 WebView 使用的 bridge**，否则会使 WebView 正在使用的编辑器句柄失效。当前正式 Activity 仍由 WebView 持有自己的 bridge；本分支尚未把 Compose 页面安装为正式宿主，因此该适配器目前是已实现的接入层，不是已启用的生产导航链路。
+
+### 仍未完成 / 未验证
+
+- `NativeNonEditorUi` 的 `onOpenEditor` 仍由宿主注入；当前 MainActivity 没有消费该请求的 Compose 宿主，不能声称首页按钮已进入原生编辑器。
+- 参考仿剪、音乐卡点、智能抠像入口目前由适配器明确返回“尚未接入对应工作流”，不伪造成功。
+- 尚未补充引擎句柄级自动保存生命周期（暂停/退出/崩溃恢复）与保存冲突策略。
+- 尚未运行 Gradle/NDK 构建、自动化测试或真机测试。本轮提交仅完成源码接入层，需构建后再进入宿主集成和验收。
+
