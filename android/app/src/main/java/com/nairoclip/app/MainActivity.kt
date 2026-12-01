@@ -359,6 +359,9 @@ class MainActivity : AppCompatActivity() {
                 resumeFallback = {
                     withContext(Dispatchers.Main.immediate) {
                         nativeUiShowing = false
+                        // A failed handoff may have reset/replaced the engine.
+                        // Never let WebView fallback save into a stale draft identity.
+                        activeDraftFile = null
                         nativeComposeView.visibility = android.view.View.GONE
                         webView.visibility = android.view.View.VISIBLE
                         webView.onResume()
