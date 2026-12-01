@@ -566,7 +566,9 @@ class NativeEngineBridge(
         @Synchronized
         private fun claimExclusiveInstance(inst: NativeEngineBridge): Boolean {
             val current = activeBridge
-            if (current != null && current !== inst && !current.released) return false
+            // Keep the slot occupied until release() has completed nativeDestroy().
+            // released=true is set at the start of teardown, not its completion.
+            if (current != null && current !== inst) return false
             activeBridge = inst
             return true
         }
