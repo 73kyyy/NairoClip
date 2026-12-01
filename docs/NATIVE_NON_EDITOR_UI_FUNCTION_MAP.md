@@ -282,3 +282,11 @@
 - 工程已创建且草稿已成功持久化时，即使个别素材登记失败，`NativeEditorSessionResult.success` 仍为 `true`：该字段表示“编辑器会话可安全打开”，而不是“每个素材都成功”。
 - `failedMaterials` 与 `hasPartialImportFailure` 单独表达素材级部分失败；宿主应允许进入工程，并显示失败文件清单/重试入口，不得把素材登记失败误判成整个工程不可用。
 - 只有引擎工程创建或首次草稿持久化失败时，才阻止宿主进入编辑器。失败时工程句柄可能仍持有未持久化状态，宿主应保留会话并提示恢复/重试保存。
+### 12.5 Activity 销毁与预览资源释放审计（2026-12-01）
+
+- MainActivity.onDestroy() 已调整为先注销 MemoryGuard，停止 WebView 加载并移除 NCEngine / NCAndroid / NCPreview JavaScript 接口，再显式调用 NativeEngineBridge.detachSurface() 和 unregisterTextRasterizer()，最后释放 bridge 并销毁 WebView。
+- 这补上了此前 Activity 销毁路径没有显式 detach ANativeWindow 的问题。SurfaceHolder 的 surfaceDestroyed 回调仍保留原有 detach 行为；显式销毁清理作为兜底，避免依赖系统回调与 Activity onDestroy 的先后顺序。
+- NativeEngineBridge.release() 仍负责终止 watchdog、销毁当前 bridge 句柄和解除 companion forwarding 绑定。移除 JS 接口在前、release 在后，降低销毁阶段新页面调用进入 JNI 的机会。
+- 代码审计确认 JNI g_currentEditor 仍是进程级裸指针；nativeCreate / nativeDestroy、无句柄内存回调和 Surface 全局状态没有统一的 native mutex。Kotlin 单实例 @Synchronized 不覆盖 companion 回调、JNI 全局指针或多个 bridge，因此本次没有宣称解决并发释放/Surface blit 竞态，也没有创建第二个 bridge。
+- 当前 MainActivity 仍是正式 WebView 宿主；没有改 Activity 入口、屏幕方向或 fallback。Compose 宿主接入仍须先完成单一引擎所有权与 WebView/Compose 受控移交设计。
+- 本次为源码级生命周期清理；未运行 Gradle/NDK 构建、自动化测试或真机验证。JNI 全局状态并发保护仍列为接入阻断项。
