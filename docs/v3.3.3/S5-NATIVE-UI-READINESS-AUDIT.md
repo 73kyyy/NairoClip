@@ -1651,3 +1651,15 @@ The previously identified silent partial-read gap has been addressed in the isol
 - In particular, mask feather remains a manually adjustable parameter, following the repository's existing editor panel implementation (slider plus numeric entry). The earlier note that feather must be preset-only is superseded by this correction.
 - Keep mask shape selection as the existing shape-choice control; that is a choice of mask geometry, not a replacement for manual adjustment of feather and other supported geometry parameters.
 - When rebuilding NativeEditorScreen, retain the existing engine-backed ranges and validation, and keep slider/numeric-entry bounds synchronized. Do not invent new ranges or silently replace manual controls with presets.
+
+
+## 2026-12-01 follow-up: restore the native editor presentation layer
+
+- Restored `mobile/native/android/NativeEditorScreen.kt` from the audited Compose editor implementation on `work/v3.3.3-s5-native-editor-foundation`, rather than leaving the editor as an empty presentation shell.
+- Reconciled the restored screen function contract with the current Host additions: effect-spec read errors, chroma-key state/access/callback, panel loading/read errors, transition catalogue/read errors, subtitle read errors, and text/subtitle command errors are accepted as named parameters. This preserves source compatibility with the current Host call site.
+- Kept the repository's existing editor controls and layout as the restoration baseline, including speed-curve presets and manual speed adjustment, color grading controls, filter/LUT workflows, transform/keyframe controls, audio, denoise, opacity, effects, transitions, text/subtitles, image/background controls, and the mask geometry panel.
+- Verified by source inspection that mask feather has both a manual slider (0..0.5) and a numeric-entry field; the slider updates the numeric draft. This follows the corrected interaction policy: only speed and color grading may offer parameter presets; other adjustable values remain manually adjustable.
+- The restored source includes the prior timeline panel integration from the same audited baseline. No separate `NativeTimelineView` implementation file, independent timeline-window task, or timeline-specific branch was edited in this commit; timeline rendering and gesture behavior have not been revalidated.
+- Important remaining UI wiring: the newly accepted chroma-key state/access fields and the newly accepted panel/read-error fields are not yet fully surfaced as visible status/control UI in the restored screen. Chroma-key is not to be marked visually complete until its manual controls, Pro access states, disabled/default-not-persisted state, and errors are presented accurately.
+- Changed file: `mobile/native/android/NativeEditorScreen.kt`. Commit: `40c2b382272ca823ce00c4fd4e1360235a07242e`.
+- No Gradle/Kotlin compilation, unit/instrumentation test, Compose render, screenshot comparison, or physical-device validation was run. The screen restoration is a source change, not a verified build or delivered runtime screen.
