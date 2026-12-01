@@ -1631,3 +1631,11 @@ The previously identified silent partial-read gap has been addressed in the isol
 - These are state and command contracts only. The Screen remains intentionally empty; no visible paywall, text editor, subtitle panel, or chroma controls are claimed as complete.
 - Changed files: `nc_jni.cpp`, `NativeEditorCommandAdapter.kt`, `NativeEditorHost.kt`, `NativeEditorScreen.kt`, and this audit document. No C ABI signature/ABI version, timeline drawing/layout/gesture, formal Activity entry, WebView fallback, other UI page, AI model, PR #32, main branch, activity-development branch, or separate timeline-window task was changed.
 - No Gradle/CMake build, Kotlin/C++ test, Compose render, screenshot comparison, or real-device verification was run.
+
+
+## 2026-12-01 editor host async result follow-up
+
+- Bind text-style completion/error publication to the exact selected clip lifetime, not only the clip ID currently visible when the coroutine finishes. The host captures a selection token and a per-field operation revision; a late completion is ignored after selection changes, including the leave-and-return-to-the-same-clip case.
+- The text-style callback awaits the controller's per-Job result and checks coroutine cancellation before publishing UI state.
+- Controller audit: tracked mutations register their completion before starting the lazy Job; normal success/failure paths complete the operation result, and Job completion supplies a cancellation/fallback completion for early termination. Awaiting an operation result propagates cancellation to the waiting host coroutine. The weak-key result map avoids retaining completed Job keys after callers release them; callers awaiting a result keep the Job strongly reachable during lookup.
+- Remaining limitation: refresh() is not a tracked mutation and should not be used where a caller needs an operation-scoped result. No editor screen rendering, Gradle/CMake build, automated test, screenshot, or device validation was performed in this pass.
