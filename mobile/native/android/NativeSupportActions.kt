@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.app.Activity
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.net.Uri
 import android.util.Log
 import android.widget.Toast
@@ -63,6 +65,15 @@ object NativeSupportActions {
         }
     } catch (e: Throwable) {
         Log.w(TAG, "Unable to clear crash log", e)
+        false
+    }
+
+    fun copyText(context: Context, text: String): Boolean = try {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("NairoClip", text))
+        true
+    } catch (e: Throwable) {
+        Log.w(TAG, "Unable to copy text", e)
         false
     }
 
