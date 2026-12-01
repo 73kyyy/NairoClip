@@ -282,6 +282,15 @@
 - 工程已创建且草稿已成功持久化时，即使个别素材登记失败，`NativeEditorSessionResult.success` 仍为 `true`：该字段表示“编辑器会话可安全打开”，而不是“每个素材都成功”。
 - `failedMaterials` 与 `hasPartialImportFailure` 单独表达素材级部分失败；宿主应允许进入工程，并显示失败文件清单/重试入口，不得把素材登记失败误判成整个工程不可用。
 - 只有引擎工程创建或首次草稿持久化失败时，才阻止宿主进入编辑器。失败时工程句柄可能仍持有未持久化状态，宿主应保留会话并提示恢复/重试保存。
+### 12.6 Companion JNI 转发与 bridge 销毁串行化（2026-12-01）
+
+- 源码审计确认，Activity 的 `onDestroy()` 会先显式 detach Surface，再调用 `NativeEngineBridge.release()`；但 SurfaceHolder 回调、MemoryGuard 回调和其他 companion 转发可能与销毁路径并发。此前这些 companion 方法只读取 `instanceForSurface` 后直接调用实例 JNI 方法，没有与 `release()` 共用 bridge monitor。
+- 本次修改 `NativeEngineBridge`：`instanceForSurface` 改为 volatile 发布；所有 companion 转发（Surface attach/detach/blit、崩溃处理器、缓存预算、缓存查询、内存释放、Surface 状态和文本栅格化器注册/注销）统一通过 `withBoundInstance()` 在目标 bridge monitor 内执行，并在 JNI 调用前检查终态 `released`。
+- `unbindInstance()` 与 `bindInstance()` 对绑定槽位使用独立锁；绑定过程不持有绑定锁再等待 bridge monitor，避免与 `release()` 的“bridge monitor → unbind 锁”顺序形成锁反转。已释放实例不能重新绑定；旧实例释放仍只会解除自身绑定。
+- 这收敛了 Kotlin companion 转发与单实例释放之间的竞态窗口，**不等于解决 JNI 层进程级裸指针的并发保护**：`nc_jni.cpp` 的 `g_currentEditor`、`nativeCreate/nativeDestroy` 与无句柄内存回调仍未由统一 native mutex 管理；JNI 层多 bridge 仍然不安全，禁止创建并行活动引擎。
+- MainActivity、正式入口、portrait 配置、WebView fallback、SurfaceView 布局及编辑器/时间轴文件均未修改。
+- 本次仅完成源码级同步保护；尚未运行 Kotlin/Gradle 编译、NDK 构建、自动化测试或真机并发/销毁测试，不得视为通过验收。
+
 ### 12.5 Activity 销毁与预览资源释放审计（2026-12-01）
 
 - MainActivity.onDestroy() 已调整为先注销 MemoryGuard，停止 WebView 加载并移除 NCEngine / NCAndroid / NCPreview JavaScript 接口，再显式调用 NativeEngineBridge.detachSurface() 和 unregisterTextRasterizer()，最后释放 bridge 并销毁 WebView。
