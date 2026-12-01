@@ -53,38 +53,41 @@ object NativeMediaRepository {
         uris.forEach { uri ->
             var target: File? = null
             try {
-                val mime = context.contentResolver.getType(uri).orEmpty().lowercase()
+                val rawName = queryDisplayName(context, uri).ifBlank { "导入素材" }
+                val extensionFromName = rawName.substringAfterLast('.', "")
+                    .takeIf { it.isNotBlank() && it.length <= 12 }
+                val mime = context.contentResolver.getType(uri).orEmpty().lowercase().ifBlank {
+                    MimeTypeMap.getSingleton().getMimeTypeFromExtension(extensionFromName.orEmpty()).orEmpty()
+                }
                 if (!(mime.startsWith("video/") || mime.startsWith("image/") || mime.startsWith("audio/"))) {
                     rejected++
-                    errors += "不支持的文件类型：$mime"
+                    errors += "不支持的文件类型：${mime.ifBlank { "未知" }}"
                     return@forEach
                 }
 
-                val displayName = queryDisplayName(context, uri)
-                    .ifBlank { "导入素材" }
+                val displayName = rawName
                     .replace('/', '_')
                     .replace('\\', '_')
                     .take(120)
-                val extensionFromName = displayName.substringAfterLast('.', "")
-                    .takeIf { it.isNotBlank() && it.length <= 12 }
                 val extension = extensionFromName
                     ?: MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
                     ?: "bin"
                 val safeName = if (displayName.contains('.')) displayName else "$displayName.$extension"
-                target = File(dir, "${UUID.randomUUID()}__${safeName}")
+                val outputFile = File(dir, "${UUID.randomUUID()}__${safeName}")
+                target = outputFile
                 val input = context.contentResolver.openInputStream(uri)
                     ?: throw IllegalStateException("无法读取所选文件")
-                input.use { source -> target.outputStream().use(source::copyTo) }
-                if (target.length() <= 0L) {
-                    target.delete()
+                input.use { source -> outputFile.outputStream().use { output -> source.copyTo(output) } }
+                if (outputFile.length() <= 0L) {
+                    outputFile.delete()
                     throw IllegalStateException("文件为空")
                 }
                 imported += NativeMediaAsset(
                     displayName = safeName,
-                    fileName = target.name,
+                    fileName = outputFile.name,
                     mimeType = mime,
-                    bytes = target.length(),
-                    modifiedAt = target.lastModified()
+                    bytes = outputFile.length(),
+                    modifiedAt = outputFile.lastModified()
                 )
             } catch (error: Throwable) {
                 target?.delete()
