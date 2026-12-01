@@ -74,6 +74,19 @@ object NativeSupportActions {
         false
     }
 
+    fun openAppSettings(context: Context): Boolean = try {
+        val intent = Intent(
+            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null)
+        )
+        if (!isActivityContext(context)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        true
+    } catch (e: Throwable) {
+        Log.w(TAG, "Unable to open application settings", e)
+        false
+    }
+
     fun copyText(context: Context, text: String): Boolean = try {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("NairoClip", text))
