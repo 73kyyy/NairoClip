@@ -306,3 +306,9 @@
 - instanceForSurface 改为 volatile；bindInstance 在实例 monitor 内完成存活检查、绑定、待处理栅格化器注册和缓存策略设置；unbindInstance 也在同一 monitor 内执行。这样单 bridge 的 companion 回调不会与 release() 或实例同步的 JNI 操作并发销毁同一引擎。
 - 该串行化依赖“进程内只有一个活动 NativeEngineBridge”的既有约束；它不是 JNI 层的跨实例互斥，也没有让多个 bridge 变安全。nativeCreate/nativeDestroy 和 g_currentEditor 仍没有独立的 native mutex，因此禁止并行创建第二个 bridge 的限制继续有效。
 - 该修改是源码级并发收口，尚未由 Kotlin/NDK 编译器验证；需重点验证 Kotlin inline synchronized 的非局部 return、Compose/Activity 生命周期调用顺序和 JNI 线程行为。没有声称构建或设备验收通过。
+### 12.7 新建项目参数真实写入引擎（2026-12-01）
+
+- 检查发现原生“新建项目”页收集了项目名称、画面比例、分辨率和帧率，但 NativeEditorSessionAdapter 之前只使用项目名称生成草稿文件名，没有把画布与帧率写入核心工程；这些选择会停留在 UI 层。
+- 现已在创建新会话后依次调用真实引擎操作：rename_project 写入工程名称、canvas 写入像素尺寸、nc_set_project_frame_rate 写入帧率。新增 JNI DispatchEdit 对 nc_set_project_frame_rate 的分发，调用现有 C ABI，不新增或修改公共 C ABI。
+- 画布短边按预设映射：1080P=1080 px、2K=1440 px、4K=2160 px，再按 9:16、16:9、1:1、4:3 计算另一边；帧率限定为 24/30/60 fps，非法或缺失值回退到 30 fps。任何名称/画布/帧率写入失败都会阻止后续素材导入和草稿保存，并返回明确错误，不再静默忽略设置。
+- 该链路目前只在 NativeEditorSessionAdapter 中实现；由于 Compose 宿主尚未接入 MainActivity，用户正式入口还不能触发此流程。C++/Kotlin 构建和设备实测尚未执行，需确认核心画布验证规则接受全部预设尺寸。
