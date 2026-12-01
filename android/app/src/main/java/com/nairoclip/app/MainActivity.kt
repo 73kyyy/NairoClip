@@ -42,6 +42,7 @@ class MainActivity : AppCompatActivity() {
     private var nativeUiRefreshKey by mutableIntStateOf(0)
     private var nativeUiPreviewEnabled = false
     private var nativeUiShowing = false
+    private var nativeConsentGatePassed = false
     private var activeDraftFile: String? = null
     private var editorHandoffInProgress = false
     private var editorExitSaveInProgress = false
@@ -199,8 +200,10 @@ class MainActivity : AppCompatActivity() {
             NativeConsentHostBridge(this) {
                 val current = webView.url
                 if (nativeUiPreviewEnabled &&
+                    !nativeConsentGatePassed &&
                     current?.startsWith("https://appassets.androidplatform.net/assets/pages/01-home.html") == true
                 ) {
+                    nativeConsentGatePassed = true
                     showNativeHome()
                 }
             },
