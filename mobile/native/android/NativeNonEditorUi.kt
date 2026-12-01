@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,6 +52,7 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
     var feedback by remember { mutableStateOf("") }
     var faqExpanded by remember { mutableStateOf(-1) }
     var drafts by remember { mutableStateOf(emptyList<NativeDraft>()) }
+    var draftSearch by remember { mutableStateOf("") }
     var diagnosticLog by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     NcNotifier.initialize(context)
@@ -76,7 +76,9 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
                     onReference = { route = NcRoute.CREATE },
                     onBeat = { route = NcRoute.CREATE },
                     onCutout = { route = NcRoute.CREATE },
-                    drafts = drafts,
+                    drafts = drafts.filter { it.name.contains(draftSearch.trim(), ignoreCase = true) },
+                    searchText = draftSearch,
+                    onSearch = { draftSearch = it },
                     onDraft = { id -> onOpenEditor(id) }
                 )
                 NcRoute.CREATE -> CreateProjectScreen(projectName, { projectName = it },
@@ -211,7 +213,8 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
 @Composable private fun HomeScreen(
     onSettings: () -> Unit, onAccount: () -> Unit, onCreate: () -> Unit,
     onTemplates: () -> Unit, onReference: () -> Unit, onBeat: () -> Unit,
-    onCutout: () -> Unit, drafts: List<NativeDraft>, onDraft: (String?) -> Unit
+    onCutout: () -> Unit, drafts: List<NativeDraft>, searchText: String,
+    onSearch: (String) -> Unit, onDraft: (String?) -> Unit
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 28.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -233,6 +236,11 @@ fun NativeNonEditorUi(onOpenEditor: (String?) -> Unit = {}) {
         }
         Spacer(Modifier.height(26.dp))
         Text("我的草稿", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+        OutlinedTextField(
+            value = searchText, onValueChange = onSearch,
+            modifier = Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text("搜索草稿名称") }
+        )
         if (drafts.isEmpty()) {
             NcMutedText("暂无草稿。创建项目后会显示在这里。")
         } else {
