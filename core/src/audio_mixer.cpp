@@ -48,19 +48,28 @@ Time audioTimelineTimeAtSource(const Time& sourceIn, const Time& sourceOut,
                                const Time& timelineDuration, const Time& sourceTime,
                                const Rational& speed, const SpeedCurve& speedCurve,
                                bool reversed) {
-    Time offset;
-    if (reversed) {
-        offset = timelineDuration - Time{(sourceTime - sourceIn) / speed};
-    } else if (!speedCurve.empty()) {
-        offset = speedCurve.timelineDuration(sourceIn, sourceTime, speed);
-    } else {
-        offset = Time{(sourceTime - sourceIn) / speed};
+    if (sourceTime <= sourceIn) return reversed ? timelineDuration : Time{};
+    if (sourceTime >= sourceOut) return reversed ? Time{} : timelineDuration;
+    // 反解与导出端完全相同的 source(t) 函数，而不是另用 Simpson 积分；
+    // 这样自动闪避时间戳与导出/播放采样映射一致。
+    if (speedCurve.empty()) {
+        const Time linear = Time{(sourceTime - sourceIn) / speed};
+        return reversed ? timelineDuration - linear : linear;
     }
-    if (sourceTime < sourceIn) return Time{};
-    if (sourceTime > sourceOut) return timelineDuration;
-    if (offset.isNegative()) return Time{};
-    if (offset > timelineDuration) return timelineDuration;
-    return offset;
+    double low = 0.0;
+    double high = timelineDuration.toDouble();
+    for (int i = 0; i < 32; ++i) {
+        const double middle = (low + high) * 0.5;
+        const Time local = fromMicroseconds(
+            static_cast<std::int64_t>(std::llround(middle * 1000000.0)));
+        const Time mapped = audioSourceTimeAtLocal(
+            sourceIn, local, timelineDuration, speed, speedCurve, reversed);
+        const bool moveLow = reversed ? mapped > sourceTime : mapped < sourceTime;
+        if (moveLow) low = middle;
+        else high = middle;
+    }
+    return fromMicroseconds(static_cast<std::int64_t>(
+        std::llround(((low + high) * 0.5) * 1000000.0)));
 }
 
 }  // namespace
@@ -251,16 +260,12 @@ void AudioMixer::buildDuckPlans(const ExportPlan& plan, const Project& project) 
                 continue;
             }
             // 按源区间读取；10x 变速时源时长可能远大于时间轴时长。
-            const double sourceSeconds =
-                (renderClip.sourceOut - renderClip.sourceIn).toDouble();
-            const double sampleRate =
-                reader->probe().sampleRate > 0 ? reader->probe().sampleRate : 48000.0;
-            const int readBlockFrames = std::max(1, reader->probe().sampleRate > 0 ? 1024 : 1024);
-            const std::int64_t maxBlocks = static_cast<std::int64_t>(
-                std::ceil(sourceSeconds * sampleRate / readBlockFrames)) + 1;
-            for (std::int64_t b = 0; b < maxBlocks; ++b) {
+            for (std::int64_t b = 0; b < 100000; ++b) {
                 AudioBlock block;
                 if (!reader->readAudioBlock(block)) {
+                    break;
+                }
+                if (block.start >= renderClip.sourceOut) {
                     break;
                 }
                 // 将触发音频按片段时间映射重采样到时间轴。小块映射可跟随
