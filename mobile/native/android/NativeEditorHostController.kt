@@ -533,11 +533,28 @@ class NativeEditorHostController(
             dispatch(NativeEditorHostEvent.RefreshStarted)
             val changed = withContext(ioDispatcher) { executeNativeEditorOperationSafely(operation) }
             if (!changed.ok || changed.value == null) {
-                dispatch(
-                    NativeEditorHostEvent.MutationFailed(
-                        changed.error ?: "原生编辑命令执行失败"
+                // A command can commit before its adapter readback fails. Refresh
+                // even on a failed result so panels never keep stale engine state.
+                val recovered = withContext(ioDispatcher) {
+                    executeNativeEditorOperationSafely { adapter.editorStateSnapshot() }
+                }
+                val snapshot = recovered.value
+                if (recovered.ok && snapshot != null) {
+                    dispatch(NativeEditorHostEvent.SnapshotLoaded(snapshot))
+                    dispatch(
+                        NativeEditorHostEvent.MutationFailed(
+                            changed.error ?: "原生编辑命令失败，工程状态已重新读取"
+                        )
                     )
-                )
+                } else {
+                    dispatch(
+                        NativeEditorHostEvent.SnapshotLoadFailed(
+                            (changed.error ?: "原生编辑命令执行失败") +
+                                "；重新读取工程状态失败：" +
+                                (recovered.error ?: "未知错误")
+                        )
+                    )
+                }
                 return@withLock
             }
             val refreshed = withContext(ioDispatcher) { executeNativeEditorOperationSafely { adapter.editorStateSnapshot() } }
@@ -561,11 +578,28 @@ class NativeEditorHostController(
             dispatch(NativeEditorHostEvent.RefreshStarted)
             val changed = withContext(ioDispatcher) { executeNativeEditorOperationSafely(operation) }
             if (!changed.ok) {
-                dispatch(
-                    NativeEditorHostEvent.MutationFailed(
-                        changed.error ?: "原生编辑命令执行失败"
+                // Unit mutations also refresh after an error: JNI may have
+                // applied a command before a transport/response failure surfaced.
+                val recovered = withContext(ioDispatcher) {
+                    executeNativeEditorOperationSafely { adapter.editorStateSnapshot() }
+                }
+                val snapshot = recovered.value
+                if (recovered.ok && snapshot != null) {
+                    dispatch(NativeEditorHostEvent.SnapshotLoaded(snapshot))
+                    dispatch(
+                        NativeEditorHostEvent.MutationFailed(
+                            changed.error ?: "原生编辑命令失败，工程状态已重新读取"
+                        )
                     )
-                )
+                } else {
+                    dispatch(
+                        NativeEditorHostEvent.SnapshotLoadFailed(
+                            (changed.error ?: "原生编辑命令执行失败") +
+                                "；重新读取工程状态失败：" +
+                                (recovered.error ?: "未知错误")
+                        )
+                    )
+                }
                 return@withLock
             }
             val refreshed = withContext(ioDispatcher) { executeNativeEditorOperationSafely { adapter.editorStateSnapshot() } }
