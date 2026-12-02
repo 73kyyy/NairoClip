@@ -53,6 +53,9 @@ class MainActivity : AppCompatActivity() {
 
     /** Keep the fallback page paused until the newly requested editor document finishes loading. */
     private var pendingEditorPageLoad = false
+    private lateinit var relinkPickerLauncher: ActivityResultLauncher<Array<String>>
+    private var pendingRelinkMaterials: List<NativeMissingMaterial> = emptyList()
+    private var pendingRelinkIndex = 0
 
     /**
      * 面板层级（由 JS 通过 NCEngine.setPanelDepth 推送）。
@@ -233,6 +236,7 @@ class MainActivity : AppCompatActivity() {
                     view.visibility = android.view.View.VISIBLE
                     view.onResume()
                     view.resumeTimers()
+                    promptNextMissingMaterialRelink()
                 }
             }
 
@@ -542,6 +546,120 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Ask for each missing source through Android's system document picker.
+     * The selected file is copied into app-private storage before the existing
+     * C ABI relink command updates the original asset ID/path in the project.
+     */
+    private fun promptNextMissingMaterialRelink() {
+        if (!this::relinkPickerLauncher.isInitialized ||
+            pendingRelinkIndex !in pendingRelinkMaterials.indices
+        ) return
+        val missing = pendingRelinkMaterials[pendingRelinkIndex]
+        val typeLabel = when (missing.expectedType) {
+            "video" -> "视频"
+            "audio" -> "音频"
+            "image" -> "图片"
+            else -> "素材"
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("重新链接$typeLabel")
+            .setMessage("找不到「${missing.name}」。请选择原素材文件；重新链接会保留工程中的素材 ID 和时间轴引用。")
+            .setPositiveButton("选择文件") { _, _ ->
+                val mime = when (missing.expectedType) {
+                    "video" -> "video/*"
+                    "audio" -> "audio/*"
+                    "image" -> "image/*"
+                    else -> "*/*"
+                }
+                relinkPickerLauncher.launch(arrayOf(mime))
+            }
+            .setNegativeButton("稍后") { _, _ ->
+                pendingRelinkIndex += 1
+                promptNextMissingMaterialRelink()
+            }
+            .setOnCancelListener {
+                pendingRelinkIndex += 1
+                promptNextMissingMaterialRelink()
+            }
+            .show()
+    }
+
+    private fun handleMissingMaterialSelection(uri: android.net.Uri?) {
+        if (pendingRelinkIndex !in pendingRelinkMaterials.indices) return
+        val missing = pendingRelinkMaterials[pendingRelinkIndex]
+        if (uri == null) {
+            pendingRelinkIndex += 1
+            promptNextMissingMaterialRelink()
+            return
+        }
+        lifecycleScope.launch {
+            try {
+                val imported = withContext(Dispatchers.IO) {
+                    NativeMediaRepository.importUris(this@MainActivity, listOf(uri))
+                }.imported.singleOrNull()
+                val importedFile = imported?.let {
+                    NativeMediaRepository.resolveAsset(this@MainActivity, it.fileName)
+                }
+                val expectedPrefix = missing.expectedType
+                if (imported == null || importedFile == null ||
+                    (expectedPrefix in setOf("video", "audio", "image") &&
+                        !imported.mimeType.startsWith("$expectedPrefix/"))
+                ) {
+                    imported?.let { NativeMediaRepository.deleteImportedAsset(this@MainActivity, it.fileName) }
+                    android.widget.Toast.makeText(
+                        this@MainActivity,
+                        "所选文件无法读取或类型不匹配，原素材引用未更改",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    val response = withContext(Dispatchers.IO) {
+                        engine?.call(
+                            "nc_media_relink",
+                            JSONObject()
+                                .put("asset_id", missing.assetId)
+                                .put("new_path", importedFile.absolutePath)
+                                .put("verify_digest", 1)
+                                .toString()
+                        )
+                    }
+                    val relinked = runCatching {
+                        response?.let { JSONObject(it).optBoolean("ok", false) } == true
+                    }.getOrDefault(false)
+                    if (relinked) {
+                        val draftName = activeDraftFile
+                        val saved = if (draftName != null) {
+                            sessionCoordinator?.saveCurrentDraft(draftName)
+                        } else null
+                        android.widget.Toast.makeText(
+                            this@MainActivity,
+                            if (saved != null) "「${missing.name}」已重新链接并保存工程"
+                            else "「${missing.name}」路径已更新，但草稿保存失败；请留在当前工程并立即重试保存",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    } else {
+                        NativeMediaRepository.deleteImportedAsset(this@MainActivity, imported.fileName)
+                        android.widget.Toast.makeText(
+                            this@MainActivity,
+                            "「${missing.name}」重新链接失败；原素材路径和时间轴引用保持不变",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    "重新链接失败：${error.message ?: "未知错误"}",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            } finally {
+                pendingRelinkIndex += 1
+                promptNextMissingMaterialRelink()
+            }
+        }
+    }
     private fun saveEditorDraftAndShowNativeHome() {
         val fileName = activeDraftFile ?: return
         if (editorExitSaveInProgress) return
