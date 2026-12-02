@@ -279,6 +279,19 @@ NC_TEST(MediaOffline, RelinkSingleWithDigestVerify) {
     const std::string stableName = fx.asset()->name;
     const MediaType stableType = fx.asset()->type;
     const Time stableDuration = fx.asset()->duration;
+    const std::string stableDigest = fx.asset()->contentSha256;
+    // 增加一个真实片段引用，确认重链不会改写 clip.asset。
+    Sequence sequence;
+    sequence.id = SequenceId{fx.project.ids.next()};
+    Track track;
+    track.id = TrackId{fx.project.ids.next()};
+    Clip clip;
+    clip.id = ClipId{fx.project.ids.next()};
+    clip.asset = stableAssetId;
+    clip.duration = Rational::make(10);
+    track.clips.push_back(clip);
+    sequence.tracks.push_back(track);
+    fx.project.sequences.push_back(sequence);
     // 摘要一致 → 更新路径，但不能删除/重建素材实体。
     const RelinkResult r = relinkAsset(*fx.editor, fx.project, stableAssetId, "/new/a.mp4", &probe,
                                        fx.asset()->contentSha256);
@@ -290,7 +303,9 @@ NC_TEST(MediaOffline, RelinkSingleWithDigestVerify) {
     NC_CHECK_EQ(relinked->name, stableName);
     NC_CHECK_EQ(relinked->type, stableType);
     NC_CHECK_EQ(relinked->duration, stableDuration);
+    NC_CHECK_EQ(relinked->contentSha256, stableDigest);
     NC_CHECK_EQ(relinked->path, std::string("/new/a.mp4"));
+    NC_CHECK_EQ(fx.project.sequences[0].tracks[0].clips[0].asset.value, stableAssetId.value);
     NC_CHECK(!relinked->offline);
 }
 
