@@ -155,6 +155,100 @@ NC_TEST(AudioMixer, SeekNegativeRejected) {
     NC_CHECK(!mixer.seek(Rational::make(-1)).isOk());
 }
 
+namespace {
+double expectedMockAudio(double seconds) {
+    return 0.25 * std::sin(2.0 * 3.141592653589793 * 440.0 * seconds);
+}
+
+double mixedLeftAt(const OutputAudioBlock& block, std::size_t frame) {
+    return frame * 2 < block.samples.size() ? block.samples[frame * 2] : 0.0;
+}
+}  // namespace
+
+NC_TEST(AudioMixer, ScalarDoubleSpeedAdvancesSourceTwiceAsFast) {
+    Fixture f;
+    const ClipId id = f.addClip(Rational::make(0), Rational::make(1));
+    Track* track = f.project.mainSequence()->findTrack(f.audioTrack);
+    Clip* clip = track != nullptr ? track->findClip(id) : nullptr;
+    NC_CHECK(clip != nullptr);
+    if (clip == nullptr) return;
+    clip->speed = Rational::make(2);
+
+    const ExportPlan plan = compileExportPlan(f.project, *f.project.mainSequence());
+    MixMockFactory factory;
+    AudioMixer mixer(MixFormat{48000, 2}, factory);
+    NC_CHECK(mixer.prepare(plan, f.project));
+    OutputAudioBlock block;
+    NC_CHECK(mixer.readBlock(block));
+
+    const double expected = expectedMockAudio(2.0 * 1000.0 / 48000.0);
+    NC_CHECK(std::abs(mixedLeftAt(block, 1000) - expected) < 0.002);
+}
+
+NC_TEST(AudioMixer, ScalarHalfSpeedAdvancesSourceHalfAsFast) {
+    Fixture f;
+    const ClipId id = f.addClip(Rational::make(0), Rational::make(1));
+    Track* track = f.project.mainSequence()->findTrack(f.audioTrack);
+    Clip* clip = track != nullptr ? track->findClip(id) : nullptr;
+    NC_CHECK(clip != nullptr);
+    if (clip == nullptr) return;
+    clip->speed = Rational::make(1, 2);
+
+    const ExportPlan plan = compileExportPlan(f.project, *f.project.mainSequence());
+    MixMockFactory factory;
+    AudioMixer mixer(MixFormat{48000, 2}, factory);
+    NC_CHECK(mixer.prepare(plan, f.project));
+    OutputAudioBlock block;
+    NC_CHECK(mixer.readBlock(block));
+
+    const double expected = expectedMockAudio(0.5 * 1000.0 / 48000.0);
+    NC_CHECK(std::abs(mixedLeftAt(block, 1000) - expected) < 0.002);
+}
+
+NC_TEST(AudioMixer, ReverseReadsSourceFramesInDescendingOrder) {
+    Fixture f;
+    const ClipId id = f.addClip(Rational::make(0), Rational::make(1));
+    Track* track = f.project.mainSequence()->findTrack(f.audioTrack);
+    Clip* clip = track != nullptr ? track->findClip(id) : nullptr;
+    NC_CHECK(clip != nullptr);
+    if (clip == nullptr) return;
+    clip->reversed = true;
+
+    const ExportPlan plan = compileExportPlan(f.project, *f.project.mainSequence());
+    MixMockFactory factory;
+    AudioMixer mixer(MixFormat{48000, 2}, factory);
+    NC_CHECK(mixer.prepare(plan, f.project));
+    OutputAudioBlock block;
+    NC_CHECK(mixer.readBlock(block));
+
+    const double firstSourceTime = 1.0 - 1.0 / 48000.0;
+    const double laterSourceTime = 1.0 - 100.0 / 48000.0;
+    NC_CHECK(std::abs(mixedLeftAt(block, 0) -
+                      expectedMockAudio(firstSourceTime)) < 0.002);
+    NC_CHECK(std::abs(mixedLeftAt(block, 99) -
+                      expectedMockAudio(laterSourceTime)) < 0.002);
+}
+
+NC_TEST(AudioMixer, SpeedCurveControlsPerSampleSourceMapping) {
+    Fixture f;
+    const ClipId id = f.addClip(Rational::make(0), Rational::make(1));
+    Track* track = f.project.mainSequence()->findTrack(f.audioTrack);
+    Clip* clip = track != nullptr ? track->findClip(id) : nullptr;
+    NC_CHECK(clip != nullptr);
+    if (clip == nullptr) return;
+    clip->speedCurve = SpeedCurve::constant(Rational::make(2));
+
+    const ExportPlan plan = compileExportPlan(f.project, *f.project.mainSequence());
+    MixMockFactory factory;
+    AudioMixer mixer(MixFormat{48000, 2}, factory);
+    NC_CHECK(mixer.prepare(plan, f.project));
+    OutputAudioBlock block;
+    NC_CHECK(mixer.readBlock(block));
+
+    const double expected = expectedMockAudio(2.0 * 1000.0 / 48000.0);
+    NC_CHECK(std::abs(mixedLeftAt(block, 1000) - expected) < 0.002);
+}
+
 NC_TEST(AudioMixer, DenoisePreservesSamplesAcrossVariableReaderBlockSizes) {
     auto render = [](int sourceBlockFrames) {
         Fixture f;
