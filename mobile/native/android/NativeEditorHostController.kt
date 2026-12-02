@@ -47,6 +47,12 @@ class NativeEditorHostController(
         }
     }
 
+    fun setCanvasSize(width: Int, height: Int, adaptMode: Int = 0): Job =
+        runEditorMutation(
+            operation = { adapter.setCanvasSizeAndReadEditorState(width, height, adaptMode) },
+            onSuccess = { NativeEditorHostEvent.MutationCommitted(it) }
+        )
+
     fun setPlayhead(timeUs: Long) {
         dispatch(NativeEditorHostEvent.SetPlayhead(timeUs))
     }
