@@ -96,11 +96,16 @@ object NativeMediaRepository {
                     .getExtensionFromMimeType(mime)
                     ?.lowercase()
                     ?.takeIf { it.matches(Regex("[a-z0-9]{1,12}")) }
-                val extension = extensionFromName ?: mimeExtension ?: "bin"
-                val safeName = if (cleanedName.substringAfterLast('.', "").isNotBlank()) {
+                // Keep the on-disk extension consistent with the MIME type used
+                // for validation. The library reconstructs MIME from the stored
+                // extension, so retaining a contradictory provider filename here
+                // would silently reclassify the imported asset on the next scan.
+                val safeName = if (mimeExtension != null) {
+                    "${cleanedName.substringBeforeLast('.', cleanedName)}.$mimeExtension"
+                } else if (cleanedName.substringAfterLast('.', "").isNotBlank()) {
                     cleanedName
                 } else {
-                    "$cleanedName.$extension"
+                    "$cleanedName.${extensionFromName ?: "bin"}"
                 }
 
                 // Write to a hidden temporary file first. The library only sees
