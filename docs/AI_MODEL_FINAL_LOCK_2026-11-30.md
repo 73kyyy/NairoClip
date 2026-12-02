@@ -180,3 +180,11 @@ To prevent a permissive top-level dataset label from masking third-party terms, 
 - Ship an artefact-level LICENSE and NOTICE alongside each model package. The NOTICE must preserve required CC-BY-4.0 attributions (FLEURS, LibriSpeech, TartanAir V2, Spring), MIT notices (SIDD and any MIT reference-code portions actually reused), and any other applicable notices. CC0 sources remain listed in the source manifest for provenance.
 - Noto font files remain training-tool assets under OFL-1.1 and are not copied into the NairoClip app or model packages. Their font licence and reserved-name conditions remain in the training-source ledger.
 - Apache-2.0 model artefacts do not erase source-dataset obligations: keep the complete source-to-sample manifest and all attribution/consent records with the model release.
+
+
+## 16. CC0 synthetic-asset source handling
+
+- Poly Haven's official FAQ explicitly permits AI training on its CC0 HDRIs, textures and 3D models, including commercial use. Admit only the asset files themselves with their asset IDs, original download URLs and SHA-256 hashes. Primary evidence: https://docs.polyhaven.com/en/faq?q=commercial
+- Do not copy or bundle Poly Haven's hosted API implementation: its API code is AGPL. Do not scrape or bulk-mine the website contrary to its ToS. Use official individual asset downloads or a separately agreed bulk snapshot; the CC0 asset licence is independent of the API implementation licence.
+- MakeHuman's official split licence confirms that its bundled graphical assets (base mesh, proxies, targets, textures, clothes, poses and expressions) are CC0, while the MakeHuman source code is AGPL and MPFB source code is GPL. Admit only the exact core asset files; never include the applications, plugins or community add-ons in the training generator.
+- Noto fonts remain OFL-1.1 training-only assets. Their rendered document/scene images are generated data, not redistributed font software; retain the exact font version and notice.
