@@ -11,9 +11,9 @@ import org.junit.Test
 class NativeEditorOperationExecutorTest {
     @Test
     fun ordinaryExceptionBecomesTypedFailure() {
-        val result = executeNativeEditorOperationSafely<Int> {
+        val result = executeNativeEditorOperationSafely<Int>(operation = {
             throw IllegalStateException("bridge unavailable")
-        }
+        })
 
         assertFalse(result.ok)
         assertNull(result.value)
@@ -36,7 +36,7 @@ class NativeEditorOperationExecutorTest {
     fun readOnlyExceptionDoesNotClaimEngineStateChanged() {
         val result = executeNativeEditorOperationSafely<Int> {
             throw IllegalStateException("snapshot unavailable")
-        }
+        })
 
         assertFalse(result.ok)
         assertFalse(result.stateMayHaveChanged)
@@ -44,9 +44,9 @@ class NativeEditorOperationExecutorTest {
 
     @Test
     fun blankExceptionMessageFallsBackToExceptionType() {
-        val result = executeNativeEditorOperationSafely<String> {
+        val result = executeNativeEditorOperationSafely<String>(operation = {
             throw IllegalArgumentException("  ")
-        }
+        })
 
         assertFalse(result.ok)
         assertEquals("原生编辑操作异常：IllegalArgumentException", result.error)
@@ -54,9 +54,9 @@ class NativeEditorOperationExecutorTest {
 
     @Test
     fun successfulOperationPreservesItsResult() {
-        val result = executeNativeEditorOperationSafely {
+        val result = executeNativeEditorOperationSafely(operation = {
             NativeEditorCommandAdapter.Result(ok = true, value = 42)
-        }
+        })
 
         assertTrue(result.ok)
         assertEquals(42, result.value)
@@ -69,7 +69,7 @@ class NativeEditorOperationExecutorTest {
         var caught: CancellationException? = null
 
         try {
-            executeNativeEditorOperationSafely<Unit> { throw cancellation }
+            executeNativeEditorOperationSafely<Unit>(operation = { throw cancellation })
         } catch (error: CancellationException) {
             caught = error
         }
