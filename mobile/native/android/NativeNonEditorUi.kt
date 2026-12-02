@@ -288,7 +288,7 @@ fun NativeNonEditorUi(
                         NcChoice(kind == it, it) { kind = it }
                     }
                     OutlinedTextField(feedback, { feedback = it }, label = { Text("问题描述") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
-                    NcAction("提交反馈") {
+                    NcAction("准备反馈内容") {
                         val description = feedback.trim()
                         if (description.length < 5) {
                             NcNotice("请至少填写 5 个字，便于定位问题")
