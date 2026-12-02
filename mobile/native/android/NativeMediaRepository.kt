@@ -31,7 +31,7 @@ data class NativeMediaImportResult(
  */
 object NativeMediaRepository {
     private const val DIRECTORY = "media_assets"
-    private val supportedMimePattern = Regex("^(video|image|audio)/[a-z0-9!#\$&^_.+-]+$")
+    private val supportedMimePattern = Regex("^(video|image|audio)/[a-z0-9!#\\x24&^_.+-]+$")
 
     private fun isSupportedMime(value: String): Boolean =
         supportedMimePattern.matches(value)
@@ -41,22 +41,17 @@ object NativeMediaRepository {
             .asSequence()
             .filter { it.isFile && !it.name.startsWith(".") && !it.name.endsWith(".part") }
             .map { file ->
-                // New imports persist the provider-confirmed MIME type in an
-                // opaque filename token. Legacy UUID__name files remain readable.
                 val parts = file.name.split("__", limit = 3)
                 val storedMime = if (parts.size == 3) decodeMimeToken(parts[1]) else null
-                // A legacy display name may itself contain "__"; only a valid
-                // encoded MIME token activates the new filename format.
-                val originalName = if (storedMime != null) {
-                    parts[2]
-                } else {
-                    file.name.substringAfter("__", file.name)
-                }
+                val originalName = if (storedMime != null) parts[2]
+                    else file.name.substringAfter("__", file.name)
                 val extension = originalName.substringAfterLast('.', "").lowercase()
                 val inferredMime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
                     ?: "application/octet-stream"
-                val mime = storedMime ?: inferredMime
-                NativeMediaAsset(originalName, file.name, mime, file.length(), file.lastModified())
+                NativeMediaAsset(
+                    originalName, file.name, storedMime ?: inferredMime,
+                    file.length(), file.lastModified()
+                )
             }
             .sortedByDescending { it.modifiedAt }
             .toList()
@@ -103,17 +98,9 @@ object NativeMediaRepository {
                     .lowercase()
                     .takeIf { it.matches(Regex("[a-z0-9]{1,12}")) }
                 val providerMime = context.contentResolver.getType(uri)
-                    .orEmpty()
-                    .substringBefore(';')
-                    .trim()
-                    .lowercase()
+                    .orEmpty().substringBefore(';').trim().lowercase()
                 val extensionMime = MimeTypeMap.getSingleton()
-                    .getMimeTypeFromExtension(extensionFromName.orEmpty())
-                    .orEmpty()
-                    .lowercase()
-
-                // Prefer a valid provider MIME. Some providers return a generic
-                // or malformed type, in which case use a recognized filename extension.
+                    .getMimeTypeFromExtension(extensionFromName.orEmpty()).orEmpty().lowercase()
                 val mime = when {
                     isSupportedMime(providerMime) -> providerMime
                     isSupportedMime(extensionMime) -> extensionMime
@@ -129,9 +116,7 @@ object NativeMediaRepository {
                     .replace('/', '_')
                     .replace('\\', '_')
                     .filterNot { it.isISOControl() }
-                    .trim()
-                    .trim('.')
-                    .take(120)
+                    .trim().trim('.').take(120)
                     .ifBlank { "导入素材" }
                 val mimeExtension = MimeTypeMap.getSingleton()
                     .getExtensionFromMimeType(mime)
@@ -166,19 +151,13 @@ object NativeMediaRepository {
                     }
                 }
                 coroutineContext.ensureActive()
-                if (temp.length() <= 0L) {
-                    throw IllegalStateException("文件为空")
-                }
+                if (temp.length() <= 0L) throw IllegalStateException("文件为空")
                 if (!temp.renameTo(outputFile)) {
                     throw IllegalStateException("素材写入完成，但无法保存到素材库")
                 }
                 temporaryFile = null
                 imported += NativeMediaAsset(
-                    displayName = safeName,
-                    fileName = outputFile.name,
-                    mimeType = mime,
-                    bytes = outputFile.length(),
-                    modifiedAt = outputFile.lastModified()
+                    safeName, outputFile.name, mime, outputFile.length(), outputFile.lastModified()
                 )
             } catch (error: CancellationException) {
                 temporaryFile?.delete()
