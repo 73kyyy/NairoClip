@@ -493,6 +493,31 @@ fun NativeNonEditorUi(
         }
     }
 
+private data class NativeStorageSummary(
+    val draftCount: Int,
+    val draftBytes: Long,
+    val mediaCount: Int,
+    val mediaBytes: Long,
+    val crashLogBytes: Long
+) {
+    companion object {
+        fun read(context: Context): NativeStorageSummary {
+            val draftFiles = context.filesDir.listFiles().orEmpty()
+                .filter { it.isFile && it.extension.equals("nclip", ignoreCase = true) }
+            val mediaFiles = java.io.File(context.filesDir, "media_assets").listFiles().orEmpty()
+                .filter { it.isFile && !it.name.startsWith(".") && !it.name.endsWith(".part") }
+            val crashLog = java.io.File(context.filesDir, "crash.log")
+            return NativeStorageSummary(
+                draftCount = draftFiles.size,
+                draftBytes = draftFiles.sumOf { it.length() },
+                mediaCount = mediaFiles.size,
+                mediaBytes = mediaFiles.sumOf { it.length() },
+                crashLogBytes = if (crashLog.isFile) crashLog.length() else 0L
+            )
+        }
+    }
+}
+
 @Composable private fun SettingsScreen(
     expandedGroup: String?, onToggleGroup: (String) -> Unit, onLogin: () -> Unit,
     onMembership: () -> Unit, onFeedback: () -> Unit, onFaq: () -> Unit,
@@ -502,6 +527,10 @@ fun NativeNonEditorUi(
     val preferences by NativePreferencesRepository.observe(context)
         .collectAsState(initial = NativeAppPreferences())
     val scope = rememberCoroutineScope()
+    var storageSummary by remember { mutableStateOf<NativeStorageSummary?>(null) }
+    LaunchedEffect(context) {
+        storageSummary = withContext(Dispatchers.IO) { NativeStorageSummary.read(context) }
+    }
 
     SimplePage("设置", onBack) {
         NcAccordion("账号与安全", expandedGroup == "account", { onToggleGroup("account") }) {
@@ -534,7 +563,15 @@ fun NativeNonEditorUi(
             NcMutedText("默认画幅、帧率与导出偏好将在编辑器配置接口接通后生效；当前不修改编辑工作台。")
         }
         NcAccordion("存储与支持", expandedGroup == "storage", { onToggleGroup("storage") }) {
-            NcMutedText("草稿和崩溃日志位于应用私有目录。")
+            val usage = storageSummary
+            if (usage == null) {
+                NcMutedText("正在统计本机草稿、素材与崩溃日志…")
+            } else {
+                NcMutedText("草稿：${usage.draftCount} 个 · ${NativeProjectRepository.formatBytes(usage.draftBytes)}")
+                NcMutedText("素材：${usage.mediaCount} 个 · ${NativeProjectRepository.formatBytes(usage.mediaBytes)}")
+                NcMutedText("崩溃日志：${NativeProjectRepository.formatBytes(usage.crashLogBytes)}")
+                NcMutedText("以上仅统计 NairoClip 原生页面管理的本地文件，不包含模型、缓存及 Android 系统数据。")
+            }
             NcAction("诊断信息", onDiagnostics)
             NcAction("应用权限管理") { NativeSupportActions.openAppSettings(context) }
         }
