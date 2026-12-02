@@ -105,7 +105,7 @@ if PATH="$TMP/bin:$PATH" CURL_MARKER="$TMP/curl-called" \
   echo "Expected GPL-3.0-only model license to be rejected." >&2
   exit 1
 fi
-grep -q "签名清单含有未通过商业使用/训练数据/权重再分发审核的模型" "$TMP/license-run.log" || { cat "$TMP/license-run.log" >&2; exit 1; }
+grep -q "model-weight license is not on the commercial-use allowlist" "$TMP/license-run.log" || { cat "$TMP/license-run.log" >&2; exit 1; }
 [[ ! -e "$TMP/curl-called" ]] || { echo "curl ran before forbidden-license rejection." >&2; exit 1; }
 [[ ! -e "$TMP/forbidden-license-models" ]] || { echo "Output directory was created for forbidden model license." >&2; exit 1; }
 
