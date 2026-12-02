@@ -639,11 +639,12 @@ private data class NativeStorageSummary(
     val context = LocalContext.current
     var document by remember(docId) { mutableStateOf<NativeLegalDocument?>(null) }
     var loaded by remember(docId) { mutableStateOf(false) }
-    LaunchedEffect(docId) {
-        NativeLegalDocumentLoader.load(context, docId) {
+    DisposableEffect(context, docId) {
+        val dispose = NativeLegalDocumentLoader.load(context, docId) {
             document = it
             loaded = true
         }
+        onDispose { dispose() }
     }
     SimplePage(title, onBack) {
         val doc = document
