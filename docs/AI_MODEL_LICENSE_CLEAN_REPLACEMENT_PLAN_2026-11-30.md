@@ -184,3 +184,12 @@ This section records newly checked primary-source terms and corrects one depende
 ### Model scope boundary
 
 The currently machine-locked required AI model set remains the 10 model IDs in config/ai-models/final-model-lock.json. Frame interpolation, vocal/instrumental separation, and object-detection model additions are not silently added by this audit; only add them if the user has an explicit approved feature-scope record. This prevents reintroducing previously removed or assistant-suggested features.
+
+
+### Offline synthetic renderer — exact build-pruning decision
+
+- Pin Panda3D SDK **1.10.16** (official stable release) and use its canonical makepanda build with an explicit minimal feature set: --nothing --use-gl --use-egl --use-zlib --use-png --no-python --no-direct. The final exact flags must be checked against the pinned tag's makepanda --help; no prebuilt all-features wheel is accepted.
+- Do not enable --everything. The official dependency register lists out-of-policy optional libraries including FreeType (special FreeType/GPL dual terms), GTK/LGPL, OpenAL/LGPL, Eigen/MPL-2.0, FFmpeg/LGPL, ODE/LGPL-or-BSD dual, DirectX proprietary, FMOD proprietary, FFTW2 GPL/proprietary and ARToolKit GPL/proprietary. These features are not required for the offline renderer and must be absent from the built artifact.
+- The retained dependency set is Panda3D Modified-BSD + system OpenGL/EGL + zlib + libpng (zlib-style). Do not enable JPEG, OpenSSL, FreeType, OpenAL, Eigen, ODE, FFmpeg, TIFF, OpenEXR, Assimp, Bullet, Python bindings or any unreviewed package. The generator can consume OBJ/Egg meshes and PNG textures and can write raw RGBA/PNG frames without those features.
+- Verify the exact runtime link map and SBOM after building; if the binary unexpectedly links any library outside the retained set, reject the build rather than treating Panda3D's top-level BSD licence as sufficient.
+- Primary evidence: https://www.panda3d.org/download/ ; https://github.com/panda3d/panda3d/blob/master/doc/INSTALL ; https://docs.panda3d.org/1.11/cpp/distribution/thirdparty-licenses
