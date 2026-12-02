@@ -2,6 +2,21 @@
 
 #include <algorithm>
 
+namespace {
+class LockedReaderFactory final : public nairoclip::core::MediaReaderFactory {
+public:
+    explicit LockedReaderFactory(nairoclip::core::MediaReaderFactory& delegate)
+        : delegate_(delegate) {}
+    std::unique_ptr<nairoclip::core::MediaReader> create() override {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return delegate_.create();
+    }
+private:
+    nairoclip::core::MediaReaderFactory& delegate_;
+    std::mutex mutex_;
+};
+}  // namespace
+
 namespace nairoclip {
 namespace core {
 
@@ -18,8 +33,11 @@ PlaybackSession::~PlaybackSession() {
 
 bool PlaybackSession::prepare() {
     std::lock_guard<std::mutex> controlLock(controlMutex_);
-    if (prepared_ || state_.load(std::memory_order_acquire) == State::Closed ||
-        !readerFactory_ || !audioFormat_.valid() || !exportPlanValid(snapshot_.plan)) {
+    if (state_.load(std::memory_order_acquire) == State::Closed) {
+        return false;
+    }
+    if (prepared_.load(std::memory_order_acquire) || !readerFactory_ ||
+        !audioFormat_.valid() || !exportPlanValid(snapshot_.plan)) {
         state_.store(State::Failed, std::memory_order_release);
         return false;
     }
@@ -42,14 +60,15 @@ bool PlaybackSession::prepare() {
     }
     std::rotate(sequences.begin(), selectedIt, selectedIt + 1);
 
-    auto preview = std::make_unique<PreviewRenderer>(snapshot_.project, *readerFactory_);
-    auto mixer = std::make_unique<AudioMixer>(audioFormat_, *readerFactory_);
+    synchronizedFactory_ = std::make_unique<LockedReaderFactory>(*readerFactory_);
+    auto preview = std::make_unique<PreviewRenderer>(snapshot_.project, *synchronizedFactory_);
+    auto mixer = std::make_unique<AudioMixer>(audioFormat_, *synchronizedFactory_);
     const bool audioReady = mixer->prepare(snapshot_.plan, snapshot_.project);
     // prepare() 返回 false 代表没有可混音音频片段，不是视频准备失败。
     preview_ = std::move(preview);
     mixer_ = std::move(mixer);
-    hasAudio_ = audioReady;
-    prepared_ = true;
+    hasAudio_.store(audioReady, std::memory_order_release);
+    prepared_.store(true, std::memory_order_release);
     state_.store(State::Ready, std::memory_order_release);
     return true;
 }
@@ -57,11 +76,11 @@ bool PlaybackSession::prepare() {
 bool PlaybackSession::start() {
     std::lock_guard<std::mutex> controlLock(controlMutex_);
     const State current = state_.load(std::memory_order_acquire);
-    if (!prepared_ || (current != State::Ready && current != State::Paused &&
+    if (!prepared_.load(std::memory_order_acquire) || (current != State::Ready && current != State::Paused &&
                        current != State::Stopped)) {
         return false;
     }
-    if (current == State::Stopped && hasAudio_) {
+    if (current == State::Stopped && hasAudio_.load(std::memory_order_acquire)) {
         std::lock_guard<std::mutex> audioLock(audioMutex_);
         if (!mixer_->seek(Time{}).isOk()) {
             state_.store(State::Failed, std::memory_order_release);
@@ -93,7 +112,7 @@ bool PlaybackSession::seek(const Time& timelineTime) {
     }
     std::lock_guard<std::mutex> controlLock(controlMutex_);
     const State current = state_.load(std::memory_order_acquire);
-    if (!prepared_ || (current != State::Ready && current != State::Playing &&
+    if (!prepared_.load(std::memory_order_acquire) || (current != State::Ready && current != State::Playing &&
                        current != State::Paused && current != State::Stopped)) {
         return false;
     }
@@ -104,7 +123,7 @@ bool PlaybackSession::seek(const Time& timelineTime) {
         preview_->setSequentialPlayback(false);
         preview_->clearFrameCache();
     }
-    if (hasAudio_) {
+    if (hasAudio_.load(std::memory_order_acquire)) {
         std::lock_guard<std::mutex> audioLock(audioMutex_);
         if (!mixer_->seek(timelineTime).isOk()) {
             state_.store(State::Failed, std::memory_order_release);
@@ -117,7 +136,7 @@ bool PlaybackSession::seek(const Time& timelineTime) {
 bool PlaybackSession::stop() {
     std::lock_guard<std::mutex> controlLock(controlMutex_);
     const State current = state_.load(std::memory_order_acquire);
-    if (!prepared_ || current == State::Closed || current == State::Failed) {
+    if (!prepared_.load(std::memory_order_acquire) || current == State::Closed || current == State::Failed) {
         return false;
     }
     state_.store(State::Stopped, std::memory_order_release);
@@ -150,14 +169,15 @@ void PlaybackSession::close() {
         std::lock_guard<std::mutex> audioLock(audioMutex_);
         mixer_.reset();
     }
+    synchronizedFactory_.reset();
     readerFactory_.reset();
-    hasAudio_ = false;
-    prepared_ = false;
+    hasAudio_.store(false, std::memory_order_release);
+    prepared_.store(false, std::memory_order_release);
 }
 
 PreviewFrame PlaybackSession::renderVideoAt(const Time& timelineTime) {
     const State current = state_.load(std::memory_order_acquire);
-    if (!prepared_ || (current != State::Ready && current != State::Playing &&
+    if (!prepared_.load(std::memory_order_acquire) || (current != State::Ready && current != State::Playing &&
                        current != State::Paused)) {
         return {};
     }
@@ -169,7 +189,8 @@ PreviewFrame PlaybackSession::renderVideoAt(const Time& timelineTime) {
 }
 
 bool PlaybackSession::readAudioBlock(OutputAudioBlock& out) {
-    if (state_.load(std::memory_order_acquire) != State::Playing || !hasAudio_) {
+    if (state_.load(std::memory_order_acquire) != State::Playing ||
+        !hasAudio_.load(std::memory_order_acquire)) {
         return false;
     }
     std::lock_guard<std::mutex> audioLock(audioMutex_);
