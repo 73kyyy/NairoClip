@@ -182,6 +182,8 @@ jobs:
         run: python3 tools/test_verify_model_artifact_set.py
       - name: AI 模型下载器商用权利预检自检
         run: bash tools/test_fetch_models_manifest_gate.sh
+      - name: AI 模型签名清单结构预检单元测试
+        run: python3 tools/test_validate_model_manifest.py
 
       - name: AI 模型清单与下载器静态检查
         run: |
@@ -196,11 +198,11 @@ jobs:
           artifact = schema["properties"]["artifacts"]["items"]
           assert artifact["properties"]["precision"]["const"] == "fp16"
           required = set(artifact["required"])
-          assert {"commercial_use_approved", "weight_redistribution_approved", "training_data_rights"} <= required
+          assert {"commercial_use_approved", "weight_redistribution_approved", "training_data_rights", "upstream_repo_url", "model_card_url"} <= required
           rights = artifact["properties"]["training_data_rights"]
           assert rights["properties"]["status"]["const"] == "approved"
           assert rights["properties"]["third_party_assets_reviewed"]["const"] is True
-          assert {"source_url", "attribution_text", "content_manifest_sha256"} <= set(rights["properties"]["datasets"]["items"]["required"])
+          assert {"source_url", "attribution_text", "content_manifest_sha256", "content_manifest_url"} <= set(rights["properties"]["datasets"]["items"]["required"])
           print("AI model manifest v2, commercial-rights gate and FP16 delivery contract: OK")
           PY
 
