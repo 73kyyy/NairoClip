@@ -1,4 +1,4 @@
-# NairoClip final AI model architecture lock — 2026-12-02
+# NairoClip final AI model architecture lock — 2026-11-30
 
 Status: **architecture and replacement strategy locked; model weights are NOT yet release artifacts**. This document replaces the open-ended candidate-shopping phase for the required feature set. It does not claim that checkpoints have been trained, downloaded, converted, tested, or accepted.
 
@@ -12,16 +12,16 @@ The following architecture families and task contracts are now the fixed impleme
 
 | Product capability | Final model / implementation | Artifact contract |
 |---|---|---|
-| Image super-resolution | NairoClip Image SR: SPAN 6-SPAB parameter-free-attention SISR architecture, 48 feature channels, 4x PixelShuffle; trained from scratch | Single-image 4x output; tiled inference for large frames; FP16 ONNX compute graph; no public SPAN weights |
-| Video super-resolution | NairoClip Temporal SR: NanoVSR-1.7M bidirectional recurrent video SR topology (20 blocks, 64 channels; reparameterized training blocks fused to plain 3x3 inference convolutions), trained from scratch | 4x temporally consistent output, chunk overlap and scene-cut reset; 2x is derived by high-quality downsampling of the 4x result; no public NanoVSR weights and no Vimeo/REDS data |
-| Image denoise | NairoClip Image Denoise: NAFNet width-32 image-restoration encoder-decoder, SIDD denoising configuration, trained from scratch | Noise-level robust restoration; preserve texture and text edges; no public NAFNet weights |
-| Video denoise | NairoClip Temporal Denoise: FastDVDnet five-frame, two-stage, no-optical-flow video denoising topology, trained from scratch | Stable temporal denoise; motion/scene-cut handling; mobile tile inference; no public FastDVDnet weights |
-| Audio denoise | NairoClip Speech Enhance: DeepFilterNet3 full-band 48 kHz causal speech-enhancement/deep-filtering architecture, trained from scratch | Streaming stateful 48 kHz path; speech enhancement only, not music stem separation; no public weights |
+| Image super-resolution | NairoClip Image SR: RRDB-style 4x residual dense network, trained from scratch | Single-image 4x output; tiled inference for large frames; FP16 ONNX compute graph |
+| Video super-resolution | NairoClip Temporal SR: compact recurrent alignment + multi-frame residual fusion network, trained from scratch | 2x/4x temporal output, chunk overlap and scene-cut reset; no NanoVSR checkpoint |
+| Image denoise | NairoClip Image Denoise: compact multi-scale residual encoder-decoder, trained from scratch | Noise-level robust restoration; preserve texture and text edges |
+| Video denoise | NairoClip Temporal Denoise: recurrent multi-frame feature fusion network, trained from scratch | Stable temporal denoise; motion/scene-cut handling; no VRT checkpoint |
+| Audio denoise | NairoClip Speech Enhance: compact causal complex-spectral recurrent mask network, trained from scratch | Streaming stateful 48 kHz path; speech enhancement only, not music stem separation |
 | OCR | NairoClip OCR: PP-OCR-style DB text detector + compact SVTR-style recognizer, both trained from scratch | Chinese/English mixed text; detector, recognizer and dictionary are one versioned artifact set |
-| Human/subject video matting | NairoClip Alpha Matting: MODNet-style trimap-free portrait matte decomposition with lightweight encoder, detail/semantic/alpha branches and recurrent temporal refinement, trained from scratch | Continuous soft alpha, hair/detail preservation, stable edges; binary masks are not accepted; no public MODNet weights |
-| Depth map | NairoClip Mobile Depth: Lite-Mono 3.1M lightweight CNN/transformer monocular-depth architecture, trained from scratch | Relative depth map with calibrated output contract; no ImageNet/KITTI-pretrained weights |
-| User-selected multi-point tracking | NairoClip Point Tracker: TAPNext++ recurrent next-token point-tracking architecture at 512 input resolution, trained from scratch | Arbitrary user seed points, per-frame trajectories, occlusion visibility and re-detection; no PointOdyssey/Kubric-trained checkpoint |
-| 3D camera tracking | NairoClip-owned incremental classical SfM using a pinned Apache-2.0 OpenCV build for calibrated geometry primitives plus NairoClip-owned mapping, loop handling and bundle adjustment; **not an AI model** | Feature tracks, camera poses, intrinsics and sparse reconstruction; no COLMAP/Eigen-MPL2 runtime dependency and no VGGSfM/MapAnything weights |
+| Human/subject video matting | NairoClip Alpha Matting: MobileNetV3-class lightweight encoder + trimap-free multi-scale alpha decoder + temporal refinement, trained from scratch | Continuous soft alpha, hair/detail preservation, stable edges; binary masks are not accepted |
+| Depth map | NairoClip Mobile Depth: compact encoder + lightweight multi-scale depth decoder, trained from scratch | Relative depth map with calibrated output contract; no Depth Anything checkpoint |
+| User-selected multi-point tracking | NairoClip Point Tracker: TAPIR-style correspondence/trajectory/visibility architecture, trained from scratch | Arbitrary user seed points, per-frame trajectories, occlusion visibility and re-detection |
+| 3D camera tracking | COLMAP-based classical SfM pipeline, pinned and dependency-audited; **not an AI model** | Feature tracks, camera poses, intrinsics and sparse reconstruction; no VGGSfM/MapAnything weights |
 | Chinese + English ASR/subtitles | NairoClip Bilingual ASR: compact Zipformer2 encoder + RNN-T predictor/joiner, trained from scratch | Chinese and English only; offline/streaming; no translation and no forced-alignment model |
 
 No third-party weights, teachers, pseudo-labels, tokenizer assets, dictionaries or pretrained encoders may be used unless their complete rights chain is independently cleared and explicitly added to a new approved lock. The current decision is from-scratch training; do not silently initialize from a blocked checkpoint.
@@ -85,8 +85,9 @@ Do not mark any model production-ready until its exact artifact set passes all e
 - ONNX Runtime mobile deployment and Android/iOS execution providers: https://onnxruntime.ai/docs/tutorials/mobile/
 - ONNX Runtime Android NNAPI FP16 option: https://onnxruntime.ai/docs/execution-providers/NNAPI-ExecutionProvider.html
 
-
 ## 8. Exact reference architecture and training-source lock (2026-12-02)
+
+This appended audit section refines the architecture families listed in section 1; it does not imply that any weights have been produced.
 
 Reference repositories provide permissively licensed **implementation/architecture code only**. Their public checkpoints are not selected. Every NairoClip model below starts from random initialization and receives only the data listed in the machine-readable lock.
 
