@@ -737,17 +737,6 @@ private data class NativeStorageSummary(
 @Composable private fun NcChoice(selected: Boolean, label: String, onClick: () -> Unit) {
     Text(label, Modifier.background(if(selected) NcSurface2 else NcSurface, RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp), color = if(selected) NcText else NcMuted, fontSize = 12.sp)
 }
-@Composable private fun NcToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(label, color = NcText, fontSize = 14.sp)
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
-}
-
 @Composable private fun NcOptionRow(title: String, options: List<String>, value: String, onSelect: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, color = NcMuted, fontSize = 12.sp)
