@@ -91,6 +91,12 @@ class MainActivity : AppCompatActivity() {
                         nativeUiShowing = true
                         webView.visibility = android.view.View.GONE
                         nativeComposeView.visibility = android.view.View.VISIBLE
+                        androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
+                            .setTitle("工程状态无法确认")
+                            .setMessage("引擎回滚失败。为避免进一步损坏工程，请退出 NairoClip 并重新启动；不要继续编辑或保存当前工程。")
+                            .setCancelable(false)
+                            .setPositiveButton("退出应用") { _, _ -> finishAffinity() }
+                            .show()
                     }
                     android.widget.Toast.makeText(
                         this@MainActivity,
