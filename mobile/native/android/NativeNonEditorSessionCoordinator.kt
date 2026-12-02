@@ -81,6 +81,17 @@ class NativeNonEditorSessionCoordinator(
         }
     }
 
+    suspend fun listMissingAssets(fileName: String): List<NativeOfflineAsset> =
+        handoffMutex.withLock { adapter.listMissingAssets(fileName) }
+
+    suspend fun relinkAsset(
+        fileName: String,
+        assetId: Long,
+        uri: android.net.Uri
+    ): NativeMediaRelinkResult = handoffMutex.withLock {
+        adapter.relinkAsset(fileName, assetId, uri)
+    }
+
     suspend fun saveCurrentDraft(fileName: String): NativeDraft? =
         handoffMutex.withLock { adapter.saveCurrentDraft(fileName) }
 }
