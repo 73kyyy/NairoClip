@@ -813,16 +813,11 @@ bool PreviewRenderer::renderClipLayer(const Clip& clip, const Time& timelineTime
                        ? resolve(ClipProperty::Rotation, clip.transform.rotation)
                        : resolve(ClipProperty::Rotation, 0.0);
 
-    MediaReader* reader = readerFor(clip.asset);
-    if (reader == nullptr) {
-        return false;
-    }
-    const Time sourceTime = clip.sourceTimeAtTimeline(timelineTime);
-    if (!reader->seek(sourceTime).isOk()) {
-        return false;
-    }
+    // Keep the ordinary layer path and transition path on the same decoder
+    // policy. In particular, sequential playback hints must reach the reader
+    // for normal timeline frames as well as transition frames.
     VideoFrame source;
-    if (!reader->readVideoFrame(source)) {
+    if (!readClipSourceFrame(clip, timelineTime, source)) {
         return false;
     }
 
