@@ -404,15 +404,19 @@ fun NativeNonEditorUi(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
         contentAlignment = Alignment.TopCenter
     ) {
+        val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val compactWidth = 360.dp * fontScale
+        val mediumWidth = 600.dp * fontScale
+        val expandedWidth = 900.dp * fontScale
         val horizontalPadding = when {
-            maxWidth < 360.dp -> 16.dp
-            maxWidth < 600.dp -> 20.dp
-            else -> 28.dp
+            maxWidth < compactWidth -> 12.dp
+            maxWidth < mediumWidth -> 16.dp
+            else -> 24.dp
         }
         val columns = when {
-            maxWidth < 360.dp -> 1
-            maxWidth < 600.dp -> 2
-            maxWidth < 900.dp -> 3
+            maxWidth < compactWidth -> 1
+            maxWidth < mediumWidth -> 2
+            maxWidth < expandedWidth -> 3
             else -> 4
         }
         val tileWidthFraction = when (columns) {
@@ -760,10 +764,11 @@ private data class NativeStorageSummary(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
         contentAlignment = Alignment.TopCenter
     ) {
+        val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
         val horizontalPadding = when {
-            maxWidth < 360.dp -> 16.dp
-            maxWidth < 600.dp -> 20.dp
-            else -> 28.dp
+            maxWidth < 360.dp * fontScale -> 12.dp
+            maxWidth < 600.dp * fontScale -> 16.dp
+            else -> 24.dp
         }
         Column(
             Modifier.widthIn(max = 720.dp).fillMaxWidth()
