@@ -18,8 +18,8 @@ MAX_MODEL_BYTES = 1_932_735_283  # 1.8 GiB
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 REVISION_RE = re.compile(r"^[0-9a-fA-F]{7,64}$")
 MODEL_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{1,63}$")
-MODEL_LICENSES = {"Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "CC-BY-4.0"}
-DATA_LICENSES = {"CC0-1.0", "CC-BY-2.0", "CC-BY-3.0", "CC-BY-4.0", "Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib"}
+MODEL_LICENSES = ("Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "CC-BY-4.0")
+DATA_LICENSES = ("CC0-1.0", "CC-BY-2.0", "CC-BY-3.0", "CC-BY-4.0", "Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib")
 PLATFORMS = {"android-arm64", "ios-arm64", "windows-x64", "macos-arm64", "macos-x64", "linux-x64"}
 
 
@@ -51,6 +51,9 @@ def validate(manifest: Any) -> list[str]:
     errors: list[str] = []
     if not isinstance(manifest, dict):
         return ["manifest root must be an object"]
+    allowed_root = {"schema_version", "manifest_version", "max_models_bytes", "artifacts"}
+    if set(manifest) - allowed_root:
+        errors.append("manifest contains unknown top-level properties")
     if manifest.get("schema_version") != 2:
         errors.append("schema_version must equal 2")
     if not nonempty(manifest.get("manifest_version")):
@@ -71,6 +74,14 @@ def validate(manifest: Any) -> list[str]:
         if not isinstance(item, dict):
             errors.append(f"{prefix} must be an object")
             continue
+        allowed_artifact = {"model_id", "version", "upstream_revision", "path", "url", "size_bytes", "sha256", "precision", "storage_precision", "license", "license_url", "attribution_text", "runtime_version", "opset", "input_signature", "output_signature", "platforms", "delivery", "depends_on", "commercial_use_approved", "weight_redistribution_approved", "training_data_rights"}
+        if set(item) - allowed_artifact:
+            errors.append(f"{prefix} contains unknown properties")
+        required_artifact = allowed_artifact - {"storage_precision", "depends_on"}
+        if required_artifact - set(item):
+            errors.append(f"{prefix} is missing required properties: {sorted(required_artifact - set(item))}")
+        if "depends_on" in item and (not isinstance(item["depends_on"], list) or any(not isinstance(dep, str) or not dep for dep in item["depends_on"])):
+            errors.append(f"{prefix} depends_on must be an array of non-empty strings")
         model_id, path = item.get("model_id"), item.get("path")
         if not isinstance(model_id, str) or not MODEL_ID_RE.fullmatch(model_id):
             errors.append(f"{prefix} has invalid model_id")
@@ -98,7 +109,7 @@ def validate(manifest: Any) -> list[str]:
             errors.append(f"{prefix} sha256 must be 64 hexadecimal characters")
         if item.get("precision") != "fp16":
             errors.append(f"{prefix} precision must declare FP16 graph computation")
-        if item.get("storage_precision", "fp16") not in {"fp16", "fp32"}:
+        if item.get("storage_precision", "fp16") not in ("fp16", "fp32"):
             errors.append(f"{prefix} storage_precision must be fp16 or fp32")
         if item.get("license") not in MODEL_LICENSES:
             errors.append(f"{prefix} model-weight license is not on the commercial-use allowlist")
@@ -122,7 +133,7 @@ def validate(manifest: Any) -> list[str]:
             errors.append(f"{prefix} platforms contains invalid or duplicate values")
         elif not {"android-arm64", "ios-arm64"}.issubset(platforms):
             errors.append(f"{prefix} must target both Android arm64 and iOS arm64")
-        if item.get("delivery") not in {"apk", "download"}:
+        if item.get("delivery") not in ("apk", "download"):
             errors.append(f"{prefix} delivery must be apk or download")
         if item.get("commercial_use_approved") is not True:
             errors.append(f"{prefix} commercial use is not explicitly approved")
@@ -133,6 +144,9 @@ def validate(manifest: Any) -> list[str]:
         if not isinstance(rights, dict):
             errors.append(f"{prefix} training_data_rights is missing")
             continue
+        allowed_rights = {"status", "commercial_training_approved", "derived_weights_distribution_approved", "datasets", "evidence_urls", "third_party_assets_reviewed"}
+        if set(rights) != allowed_rights:
+            errors.append(f"{prefix} training_data_rights has missing or unknown properties")
         if rights.get("status") != "approved" or rights.get("commercial_training_approved") is not True or rights.get("derived_weights_distribution_approved") is not True or rights.get("third_party_assets_reviewed") is not True:
             errors.append(f"{prefix} training-data, derived-weight or third-party-asset rights are not fully approved")
         datasets = rights.get("datasets")
@@ -144,6 +158,9 @@ def validate(manifest: Any) -> list[str]:
                 if not isinstance(dataset, dict):
                     errors.append(f"{dp} must be an object")
                     continue
+                allowed_dataset = {"name", "version", "license", "license_url", "commercial_use", "derived_weights_allowed", "source_url", "attribution_text", "content_manifest_sha256"}
+                if set(dataset) != allowed_dataset:
+                    errors.append(f"{dp} has missing or unknown properties")
                 for field in ("name", "version", "attribution_text"):
                     if not nonempty(dataset.get(field)):
                         errors.append(f"{dp} {field} is required")
