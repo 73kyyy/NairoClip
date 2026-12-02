@@ -194,8 +194,8 @@ class NativeTimelineSnapshotValidationTest {
     fun parsesImageAssetMetadataAndCanvasBackground() {
         val state = stateWithClipMetadata("")
             .replace(
-                "\"project\":{\"name\":\"test\",\"duration_us\":5000000}",
-                "\"project\":{\"name\":\"test\",\"duration_us\":5000000,\"background_rgba\":4294967295}"
+                "\"project\":{\"name\":\"test\",\"width\":1080,\"height\":1920,\"duration_us\":5000000}",
+                "\"project\":{\"name\":\"test\",\"width\":1080,\"height\":1920,\"duration_us\":5000000,\"background_rgba\":4294967295}"
             )
             .replace(
                 "\"assets\":[{\"id\":7,\"name\":\"素材\"}]",
@@ -222,8 +222,8 @@ class NativeTimelineSnapshotValidationTest {
         assertNull(NativeTimelineSnapshot.tryFromEngineState(invalidType))
         val invalidBackground = stateWithClipMetadata("")
             .replace(
-                "\"project\":{\"name\":\"test\",\"duration_us\":5000000}",
-                "\"project\":{\"name\":\"test\",\"duration_us\":5000000,\"background_rgba\":4294967296}"
+                "\"project\":{\"name\":\"test\",\"width\":1080,\"height\":1920,\"duration_us\":5000000}",
+                "\"project\":{\"name\":\"test\",\"width\":1080,\"height\":1920,\"duration_us\":5000000,\"background_rgba\":4294967296}"
             )
         assertNull(NativeTimelineSnapshot.tryFromEngineState(invalidBackground))
     }
