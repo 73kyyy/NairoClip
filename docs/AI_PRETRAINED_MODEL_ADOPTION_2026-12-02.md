@@ -83,7 +83,7 @@ These are engineering gates, not final model selections:
 
 ## Current implementation status
 
-- The signed manifest schema and downloader/verifier have been updated to recognize CC-BY-4.0 model weights only when an attribution notice is supplied. The manifest also requires canonical upstream repository/model-card URLs and a retrievable exact dataset-subset manifest URL paired with its SHA-256.
+- The signed manifest schema and downloader/verifier have been updated to recognize CC-BY-4.0 model weights only when an attribution notice is supplied. The tensor contract is explicit: each input/output entry has a unique name, dtype and shape; dimensions must be positive fixed integers or `null` for dynamic axes, and the same model must declare both Android arm64 and iOS arm64. The manifest also requires canonical upstream repository/model-card URLs and a retrievable exact dataset-subset manifest URL paired with its SHA-256.
 - The artifact verifier and test fixtures have corresponding CC-BY-4.0 coverage.
 - No pretrained model binary has been downloaded, converted, added to the signed production manifest or enabled in a release build by this policy update.
 - No Android/iOS device performance or quality result is claimed.
