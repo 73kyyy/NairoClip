@@ -949,3 +949,29 @@ COLMAP's own library is BSD-3-Clause and provides incremental Structure-from-Mot
 - SynHuman: conditional synthetic data source for depth/camera/motion; point labels not documented and asset-rights audit still required.
 - COLMAP: BSD-3-Clause library reference; dependency-by-dependency audit and Android/iOS performance work outstanding.
 - No point-tracking or 3D camera model is selected, downloaded, converted or device-tested.
+
+
+### RoboTrack-15M / RoboTracker — primary-source audit and scope correction (2026-12-02)
+
+Primary sources:
+- Ai2 official RoboTrack repository and model/data documentation: https://github.com/allenai/robotrack
+- Official RoboTrack-15M dataset card: https://huggingface.co/datasets/allenai/RoboTrack-15M
+- Official RoboTracker model card: https://huggingface.co/allenai/RoboTracker
+- Ai2 MolmoSpaces license and asset policy: https://github.com/allenai/molmospaces
+- Ai2 Responsible Use Guidelines: https://allenai.org/responsible-use
+- AllTracker upstream code/training documentation: https://github.com/aharley/alltracker
+
+The primary-source audit confirms RoboTrack-15M is fully simulator-generated (3,000 H.264 videos, 15 million point tracks, 624×352 at 15 fps, 42–177 frames; 17–18.8 GB as currently published). The dataset card declares ODC-BY 1.0, says no real people or personal data appear, and states that only THOR assets cleared for commercial use were used. The official generator command explicitly sets `MLSPACES_LICENSE_POLICY=commercial_safe`; MolmoSpaces explains that this filters non-commercial Objaverse assets and that the resulting selected scenes/objects use commercially licensed assets. The dataset therefore has a substantially better documented source chain than the earlier Kubric/PointOdyssey leads.
+
+However, the same dataset card states that it is intended for research and educational use in accordance with Ai2 Responsible Use Guidelines. Those Guidelines describe Ai2 tools/artifacts as intended for research and educational purposes and impose additional use restrictions. The ODC-BY 1.0 database license alone does not resolve this separate provider policy. Obtain written clarification from Ai2 that training a consumer video-editor model and distributing the resulting commercial application are permitted before production use.
+
+The dataset's task coverage is narrow: one Franka robot arm picks one object in ProcTHOR household scenes; there are no people, no deformable objects/liquids, no moving background actors, no camera noise or motion blur, and only 15 fps / short clips. The card explicitly says not to use it to train/evaluate tracking, identifying or surveilling people, and says it is not a benchmark for real-world accuracy. Visibility labels use a 3 cm depth tolerance and miss about half of real occlusions. It is useful as an auxiliary object/robot point-track source, not a complete dataset for NairoClip's general object-and-person point tracking feature.
+
+The released RoboTracker checkpoint is 16.5M parameters / 66 MB FP32 and declares Apache-2.0, but it is not a clean-room checkpoint: it fine-tunes AllTracker from Kubric plus RoboTrack-15M; the AllTracker initialization was itself trained on Kubric and a mix of other optical-flow/point-tracking data. The official model card reports 63.40 AJ on RoboTrack-Bench and 55–120 FPS only on an H200 at 384×512; its hardware section expects roughly 16 GB GPU memory and says CPU-only inference is untested. The 1B-parameter RoboTracker-Warp checkpoint is CC-BY-NC 4.0 and is excluded outright. A model card's Apache-2.0 weight label does not erase its training-lineage and Responsible Use constraints.
+
+**Disposition:**
+- RoboTrack-15M: CONDITIONAL AUXILIARY TRAINING-DATA LEAD for non-human object point tracking only. Do not admit to production training until Ai2 confirms commercial downstream model/app use in writing and the exact dataset revision/shard hashes plus THOR/robot asset attributions are pinned.
+- RoboTracker published checkpoint: NOT ADMITTED to NairoClip production; Kubric lineage, Ai2 research/education intent, and no Android/iOS validation.
+- RoboTracker-Warp: EXCLUDED (CC-BY-NC 4.0, approximately 1B parameters, CoWTracker non-commercial dependencies).
+- Potential clean-room route: if Ai2 confirms commercial downstream use, train a NairoClip-owned smaller point tracker from scratch using RoboTrack-15M only as object/robot auxiliary data, without Kubric, AllTracker checkpoint, or any restricted initialization. It will still require a separately rights-cleared people/deformable-object synthetic dataset, long-occlusion and real-world evaluation, and a compact Android/iOS runtime. The RoboTrack authors report that training on RoboTrack-15M alone scores lower on real video than their 50/50 Kubric mix, so do not assume its standalone performance is sufficient.
+- No model or dataset was downloaded; no training, conversion, Android/iOS build, or device test was performed.
