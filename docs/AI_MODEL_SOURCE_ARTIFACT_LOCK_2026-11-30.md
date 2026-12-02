@@ -874,3 +874,15 @@ The UVG dataset page explicitly states its sequences are CC-BY-NC and therefore 
 - VideoMaMa: CC-BY-NC code and Stability AI Community License checkpoints; excluded.
 - UVG: CC-BY-NC footage; excluded for commercial training.
 - No new model is selected. No model/data binaries downloaded, no training/export performed, and no Android/iOS runtime or device tests performed. Exact model sizes and aggregate 1.8 GiB footprint remain unmeasured.
+
+
+### OCR synthetic corpus refinement — NVIDIA multilingual release (2026-12-02)
+
+Primary source:
+- Dataset card: https://huggingface.co/datasets/YuanHo/OCR-Synthetic-Multilingual-v1
+
+The dataset card declares CC-BY-4.0, names NVIDIA Corporation as dataset owner, states commercial and non-commercial intended use, and reports 12,258,146 synthetic samples across English, Japanese, Korean, Russian, Simplified Chinese and Traditional Chinese. The Chinese subsets contain 2,335,343 and 2,214,304 samples respectively. The card reports 5.45 TB of dataset storage; this is training data, not a model/app footprint. The dataset is generated from a heavily modified SynthDoG pipeline.
+
+This materially improves the OCR clean-room data lead compared with SynthText, but the card does not provide a detailed provenance ledger for the source text corpora, font files/licenses, generator dependency/license inventory or any human/automated source material in its hybrid collection-method field. The published CC-BY-4.0 grant is promising, but NairoClip must verify the actual downloadable repository owner/release identity, file hashes, attribution requirements, text/font inputs and full generator provenance before using the corpus or derived weights. Its 5.45 TB size also makes wholesale training-data mirroring impractical; a documented, rights-audited subset may be evaluated after approval.
+
+**Disposition: NVIDIA OCR-Synthetic-Multilingual-v1 is upgraded to a high-priority rights-audit lead, not approved training data or a selected model.** Do not use Nemotron OCR v2 weights as a shortcut; this audit concerns the dataset only. No corpus downloaded and no training performed.
