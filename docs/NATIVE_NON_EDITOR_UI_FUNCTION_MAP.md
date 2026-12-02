@@ -383,3 +383,11 @@
 - 编辑器返回首页的既有导航 URL 由 MainActivity WebViewClient 截获。Activity 先暂停 WebView，再在 IO 线程调用同一个 bridge 的 project-save 并通过 NativeProjectRepository 原子写回当前 `activeDraftFile`；保存失败则取消离开并让用户留在编辑器。成功后 Compose 首页刷新草稿列表。没有修改 editor.js、编辑器 UI 或时间轴实现。
 - Compose 编辑器交接与编辑器退出保存分别增加重入门禁，避免快速双击造成两个会话事务或重复保存。
 - 预览模式通过显式 Intent extra 启动，默认发布行为不变。尚未完成 Gradle/Kotlin 编译、NDK/APK 构建、自动化测试和真机验证；只有这些验证完成后才考虑开启默认原生入口。
+
+### 12.16 编辑器文档切换期间的 WebView 旧页面隔离（2026-12-02）
+
+- 审查发现，原交接成功路径在调用 loadUrl(10-editor.html) 之前就重新显示 WebView 并调用 onResume()/resumeTimers()。这会让刚刚暂停的首页旧文档在导航提交前重新执行延迟 JS 回调，存在旧页面对新工程句柄发起请求的竞态窗口。
+- 现在成功准备工程后，Compose 页面先隐藏，WebView 保持隐藏、暂停状态并发起编辑器文档导航；只有 WebViewClient.onPageFinished() 确认主文档是既有 10-editor.html 后，才显示 WebView 并恢复页面与计时器。
+- 若编辑器主文档加载失败，清除待切换标记、保持 WebView 暂停/隐藏并重新显示 Compose 首页；已经落盘的工程草稿身份保留，用户可以重试，不会让旧首页脚本在新工程句柄上运行。
+- 该修复只调整 Activity 内部 WebView 导航时序，不创建第二个引擎，不改变正式入口、法律协议门禁、屏幕方向、WebView fallback 页面或编辑器/时间轴源码。
+- 该提交之后需要重新运行 Android Kotlin/Compose 编译和 APK 构建；提交前分支 head 的 Kotlin 编译与 APK 构建成功，不代表本提交已验证。仍需真机验证编辑器页面加载成功/失败、快速返回、后台切换及重试。
