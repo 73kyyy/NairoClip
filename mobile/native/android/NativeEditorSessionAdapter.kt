@@ -25,7 +25,9 @@ data class NativeEditorSessionResult(
     val message: String,
     val importedCount: Int = 0,
     val failedMaterials: List<String> = emptyList(),
-    val savedDraftFile: String? = null
+    val savedDraftFile: String? = null,
+    /** False means the previous live engine state could not be restored; keep WebView paused. */
+    val fallbackSafe: Boolean = true
 ) {
     /** The editor session is usable even when individual imports failed. */
     val hasPartialImportFailure: Boolean
@@ -51,15 +53,41 @@ class NativeEditorSessionAdapter(
         operationMutex.lock()
         try {
             return withContext(Dispatchers.IO + NonCancellable) {
-                when (request.mode) {
-                    NativeEditorEntryMode.OPEN_DRAFT -> openDraft(request)
-                    NativeEditorEntryMode.NEW_PROJECT -> createProject(request)
-                    NativeEditorEntryMode.REFERENCE,
-                    NativeEditorEntryMode.MUSIC_BEAT,
-                    NativeEditorEntryMode.SMART_CUTOUT -> NativeEditorSessionResult(
+                if (request.mode !in setOf(
+                        NativeEditorEntryMode.OPEN_DRAFT,
+                        NativeEditorEntryMode.NEW_PROJECT
+                    )
+                ) {
+                    return@withContext NativeEditorSessionResult(
                         success = false,
                         mode = request.mode,
                         message = "该快捷入口尚未接入对应编辑器工作流"
+                    )
+                }
+
+                // The WebView fallback and Compose preview share this exact bridge.
+                // Snapshot the live project before replacing its native handle so any
+                // failed load/configuration can restore the engine before WebView resumes.
+                val previousProject = engine.saveProjectText()?.takeIf { it.isNotBlank() }
+                    ?: return@withContext NativeEditorSessionResult(
+                        success = false,
+                        mode = request.mode,
+                        message = "无法保存当前引擎状态快照；已取消切换，原工程未修改"
+                    )
+
+                val result = when (request.mode) {
+                    NativeEditorEntryMode.OPEN_DRAFT -> openDraft(request)
+                    NativeEditorEntryMode.NEW_PROJECT -> createProject(request)
+                    else -> error("Unsupported mode filtered above")
+                }
+                if (result.success) return@withContext result
+
+                if (restoreProjectSnapshot(previousProject)) {
+                    result
+                } else {
+                    result.copy(
+                        message = result.message + "；并且原工程状态恢复失败，已保持 WebView 暂停，请勿继续操作",
+                        fallbackSafe = false
                     )
                 }
             }
@@ -224,6 +252,14 @@ class NativeEditorSessionAdapter(
             importedCount = imported.size,
             savedDraftFile = draft.fileName
         )
+    }
+
+    /** Restore the pre-handoff project into a fresh handle after a failed transaction. */
+    private fun restoreProjectSnapshot(projectText: String): Boolean {
+        if (!engine.startNewProjectSession()) return false
+        val restored = runCatching { JSONObject(engine.loadProjectText(projectText)) }.getOrNull()
+            ?: return false
+        return restored.optBoolean("ok", false)
     }
 
     /** Return a successful engine response, or null for any rejected/invalid call. */
