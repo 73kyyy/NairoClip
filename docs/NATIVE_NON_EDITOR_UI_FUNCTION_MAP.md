@@ -537,3 +537,11 @@ QQ 授权回调完成后同步释放静态 SDK listener 引用，避免进程级
 - NativeSupportActions.readCrashLogResult() 现在明确返回读取是否可用、日志内容和错误说明；旧 readCrashLog() 字符串方法继续保留，避免破坏现有 WebView fallback 调用契约。
 - 原生诊断页面分别显示“当前没有崩溃日志记录”和“诊断日志读取失败”；只有读取成功且内容为空时才显示空日志状态。
 - 本轮只修改 Android 原生支持适配器、Compose 诊断页和本映射文档；不切换正式 Activity 入口、不删除 WebView fallback、不修改编辑器/时间轴、DSP 或 JNI 公共 API。需要最新 Kotlin/Compose 编译、APK 构建和设备文件读取测试验证。
+
+
+### 原生诊断日志导出状态修复（2026-12-02）
+
+- 原生诊断页导出日志此前使用布尔值，无法区分日志读取失败、日志为空、系统分享面板打开失败和分享面板成功打开。
+- NativeSupportActions.shareCrashLogResult() 现在返回日志可读性、是否有内容、分享面板是否打开及错误说明；旧 shareCrashLog() 保留布尔兼容契约，供 WebView bridge 继续使用。
+- Compose 诊断页分别反馈上述结果；“已打开系统分享面板”明确不等于用户已经发送日志。
+- 该修复只涉及 Android 原生支持逻辑、Compose 诊断页面及本映射文档，不改正式 Activity 入口、WebView fallback、编辑器/时间轴、DSP 或 JNI 公共 API。需要由本次提交触发的 Kotlin/Compose 编译、APK 构建及设备分享面板测试验证。
