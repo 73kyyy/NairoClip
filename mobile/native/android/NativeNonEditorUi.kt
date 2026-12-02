@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -623,10 +624,15 @@ private data class NativeStorageSummary(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable private fun TemplatesScreen(category: String, onCategory: (String) -> Unit, onBack: () -> Unit, onFill: () -> Unit) =
     SimplePage("AI 模板剪辑", onBack) {
         val categories = listOf("全部", "卡点", "动漫", "生活", "运动")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             categories.forEach { NcChoice(category == it, it) { onCategory(it) } }
         }
         Spacer(Modifier.height(20.dp))
@@ -747,12 +753,27 @@ private data class NativeStorageSummary(
 }
 @Composable private fun NcMutedText(text: String) { Text(text, color = NcMuted, fontSize = 13.sp) }
 @Composable private fun NcChoice(selected: Boolean, label: String, onClick: () -> Unit) {
-    Text(label, Modifier.background(if(selected) NcSurface2 else NcSurface, RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp), color = if(selected) NcText else NcMuted, fontSize = 12.sp)
+    Text(
+        label,
+        Modifier.defaultMinSize(minHeight = 44.dp)
+            .background(if (selected) NcSurface2 else NcSurface, RoundedCornerShape(18.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        color = if (selected) NcText else NcMuted,
+        fontSize = 12.sp
+    )
 }
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable private fun NcOptionRow(title: String, options: List<String>, value: String, onSelect: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, color = NcMuted, fontSize = 12.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { options.forEach { NcChoice(value == it, it) { onSelect(it) } } }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            options.forEach { NcChoice(value == it, it) { onSelect(it) } }
+        }
     }
 }
 @Composable private fun NcAccordion(title: String, expanded: Boolean, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
