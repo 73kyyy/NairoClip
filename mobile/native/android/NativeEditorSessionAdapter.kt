@@ -9,6 +9,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Native editor session adapter.
@@ -151,12 +152,28 @@ class NativeEditorSessionAdapter(
         var copiedFileName: String? = null
         var preserveCopyForRecovery = false
         try {
-            val imported = withContext(Dispatchers.IO) {
-                NativeMediaRepository.importUris(
-                    context,
-                    listOf(selectedUri),
-                    cleanupCompletedOnCancellation = true
-                )
+            val importedFilesOnCancellation = AtomicReference<List<String>>(emptyList())
+            val imported = try {
+                withContext(Dispatchers.IO) {
+                    NativeMediaRepository.importUris(
+                        context,
+                        listOf(selectedUri),
+                        cleanupCompletedOnCancellation = true
+                    ).also { result ->
+                        importedFilesOnCancellation.set(result.imported.map { it.fileName })
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                // withContext can discard a completed result if cancellation wins
+                // while dispatching back to the caller. The import function has
+                // returned at that point, so its internal cancellation handler
+                // cannot see these completed files; clean them here.
+                withContext(NonCancellable + Dispatchers.IO) {
+                    importedFilesOnCancellation.get().forEach {
+                        NativeMediaRepository.deleteImportedAsset(context, it)
+                    }
+                }
+                throw cancelled
             }
             val selected = imported.imported.singleOrNull()
                 ?: return NativeMediaRelinkResult(
