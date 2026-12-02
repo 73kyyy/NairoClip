@@ -103,14 +103,6 @@ class MainActivity : AppCompatActivity() {
                         result.message + (result.warning?.let { "；" + it } ?: ""),
                         android.widget.Toast.LENGTH_LONG
                     ).show()
-                    if (!result.engineStateSafe) {
-                        androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
-                            .setTitle("工程状态无法恢复")
-                            .setMessage("重新链接后的工程保存失败，且引擎回滚未成功。为避免继续修改或覆盖工程，请关闭应用后重新打开；磁盘中的原草稿仍保留在上次成功保存的状态。")
-                            .setCancelable(false)
-                            .setPositiveButton("关闭应用") { _, _ -> finishAffinity() }
-                            .show()
-                    }
                     if (result.success) pendingOfflineRelinks.removeAt(0)
                     if (result.engineStateSafe) showNextOfflineRelinkPrompt()
                 }
