@@ -82,7 +82,11 @@ object NativeMediaRepository {
         if (file.parentFile == root && file.isFile) file else null
     }.getOrNull()
 
-    suspend fun importUris(context: Context, uris: List<Uri>): NativeMediaImportResult {
+    suspend fun importUris(
+        context: Context,
+        uris: List<Uri>,
+        cleanupCompletedOnCancellation: Boolean = false
+    ): NativeMediaImportResult {
         val coroutineContext = currentCoroutineContext()
         val imported = mutableListOf<NativeMediaAsset>()
         val errors = mutableListOf<String>()
@@ -161,6 +165,9 @@ object NativeMediaRepository {
                 )
             } catch (error: CancellationException) {
                 temporaryFile?.delete()
+                if (cleanupCompletedOnCancellation) {
+                    imported.forEach { completed -> deleteImportedAsset(context, completed.fileName) }
+                }
                 throw error
             } catch (error: Exception) {
                 temporaryFile?.delete()
