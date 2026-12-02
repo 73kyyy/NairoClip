@@ -1788,8 +1788,21 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         grade: ClipColorGradeState
     ): Result<ClipColorGradeState> {
         val result = setClipColorGradeAndReadEditorState(target, grade)
-        if (!result.ok) return Result(false, error = result.error ?: "设置 RGB 曲线失败")
-        return Result(true, result.value?.grade ?: return Result(false, error = "引擎未返回 RGB 曲线状态"))
+        if (!result.ok) {
+            return Result(
+                false,
+                error = result.error ?: "设置 RGB 曲线失败",
+                stateMayHaveChanged = result.stateMayHaveChanged
+            )
+        }
+        return Result(
+            true,
+            result.value?.grade ?: return Result(
+                false,
+                error = "引擎未返回 RGB 曲线状态",
+                stateMayHaveChanged = result.stateMayHaveChanged
+            )
+        )
     }
 
     /**
