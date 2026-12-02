@@ -31,19 +31,27 @@ data class NativeMediaImportResult(
  */
 object NativeMediaRepository {
     private const val DIRECTORY = "media_assets"
+    private val supportedMimePattern = Regex("^(video|image|audio)/[a-z0-9!#\$&^_.+-]+$")
+
+    private fun isSupportedMime(value: String): Boolean =
+        supportedMimePattern.matches(value)
 
     fun listAssets(context: Context): List<NativeMediaAsset> = runCatching {
         directory(context).listFiles().orEmpty()
             .asSequence()
             .filter { it.isFile && !it.name.startsWith(".") && !it.name.endsWith(".part") }
             .map { file ->
-                // New imports persist the provider-confirmed MIME type in the
-                // opaque filename token. Older UUID__name files remain readable
-                // and continue to use extension-based MIME detection.
+                // New imports persist the provider-confirmed MIME type in an
+                // opaque filename token. Legacy UUID__name files remain readable.
                 val parts = file.name.split("__", limit = 3)
                 val storedMime = if (parts.size == 3) decodeMimeToken(parts[1]) else null
-                // Do not misread legacy filenames containing "__" as metadata.
-                val originalName = if (storedMime != null) parts[2] else file.name.substringAfter("__", file.name)
+                // A legacy display name may itself contain "__"; only a valid
+                // encoded MIME token activates the new filename format.
+                val originalName = if (storedMime != null) {
+                    parts[2]
+                } else {
+                    file.name.substringAfter("__", file.name)
+                }
                 val extension = originalName.substringAfterLast('.', "").lowercase()
                 val inferredMime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
                     ?: "application/octet-stream"
@@ -68,22 +76,7 @@ object NativeMediaRepository {
             ),
             Charsets.UTF_8
         )
-        mime.takeIf {
-            it.matches(Regex("^(video|image|audio)/[a-z0-9!#    fun listAssets(context: Context): List<NativeMediaAsset> = runCatching {
-        directory(context).listFiles().orEmpty()
-            .asSequence()
-            .filter { it.isFile && !it.name.startsWith(".") && !it.name.endsWith(".part") }
-            .map { file ->
-                val originalName = file.name.substringAfter("__", file.name)
-                val extension = originalName.substringAfterLast('.', "").lowercase()
-                val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
-                    ?: "application/octet-stream"
-                NativeMediaAsset(originalName, file.name, mime, file.length(), file.lastModified())
-            }
-            .sortedByDescending { it.modifiedAt }
-            .toList()
-    }.getOrDefault(emptyList())^_.+-]+$"))
-        }
+        mime.takeIf(::isSupportedMime)
     }.getOrNull()
 
     /** Resolve an imported media basename without allowing directory traversal. */
@@ -103,48 +96,32 @@ object NativeMediaRepository {
 
         uris.forEach { uri ->
             coroutineContext.ensureActive()
-            var target: File? = null
+            var temporaryFile: File? = null
             try {
                 val rawName = queryDisplayName(context, uri).ifBlank { "导入素材" }
                 val extensionFromName = rawName.substringAfterLast('.', "")
                     .lowercase()
                     .takeIf { it.matches(Regex("[a-z0-9]{1,12}")) }
                 val providerMime = context.contentResolver.getType(uri)
-                    .orEmpty().lowercase().substringBefore(';')
+                    .orEmpty()
+                    .substringBefore(';')
+                    .trim()
+                    .lowercase()
                 val extensionMime = MimeTypeMap.getSingleton()
-                    .getMimeTypeFromExtension(extensionFromName.orEmpty()).orEmpty()
-                // Some document providers report application/octet-stream for
-                // recognizable media files. Prefer a valid extension in that case.
-                val providerMimeIsSupported = providerMime.matches(
-                    Regex("^(video|image|audio)/[a-z0-9!#                val mime = if (
-                    providerMime.startsWith("video/") ||
-                    providerMime.startsWith("image/") ||
-                    providerMime.startsWith("audio/")
-                ) providerMime else extensionMime.ifBlank { providerMime }
+                    .getMimeTypeFromExtension(extensionFromName.orEmpty())
+                    .orEmpty()
+                    .lowercase()
 
-                if (!(mime.startsWith("video/") || mime.startsWith("image/") || mime.startsWith("audio/"))) {^_.+-]+$")
-                )
-                val mime = if (providerMimeIsSupported) providerMime else extensionMime
-                    .takeIf { it.matches(Regex("^(video|image|audio)/[a-z0-9!#                val mime = if (
-                    providerMime.startsWith("video/") ||
-                    providerMime.startsWith("image/") ||
-                    providerMime.startsWith("audio/")
-                ) providerMime else extensionMime.ifBlank { providerMime }
-
-                if (!(mime.startsWith("video/") || mime.startsWith("image/") || mime.startsWith("audio/"))) {^_.+-]+$")) }
-                    ?: providerMime.takeIf {
-                        it.matches(Regex("^(video|image|audio)/[a-z0-9!#                val mime = if (
-                    providerMime.startsWith("video/") ||
-                    providerMime.startsWith("image/") ||
-                    providerMime.startsWith("audio/")
-                ) providerMime else extensionMime.ifBlank { providerMime }
-
-                if (!(mime.startsWith("video/") || mime.startsWith("image/") || mime.startsWith("audio/"))) {^_.+-]+$"))
-                    }.orEmpty()
-
-                if (!(mime.startsWith("video/") || mime.startsWith("image/") || mime.startsWith("audio/"))) {
+                // Prefer a valid provider MIME. Some providers return a generic
+                // or malformed type, in which case use a recognized filename extension.
+                val mime = when {
+                    isSupportedMime(providerMime) -> providerMime
+                    isSupportedMime(extensionMime) -> extensionMime
+                    else -> ""
+                }
+                if (mime.isBlank()) {
                     rejected++
-                    errors += "不支持的文件类型：${mime.ifBlank { "未知" }}"
+                    errors += "不支持的文件类型：\${providerMime.ifBlank { "未知" }}"
                     return@forEach
                 }
 
@@ -160,27 +137,24 @@ object NativeMediaRepository {
                     .getExtensionFromMimeType(mime)
                     ?.lowercase()
                     ?.takeIf { it.matches(Regex("[a-z0-9]{1,12}")) }
-                // Keep the on-disk extension consistent with the MIME type used
-                // for validation. The library reconstructs MIME from the stored
-                // extension, so retaining a contradictory provider filename here
-                // would silently reclassify the imported asset on the next scan.
                 val safeName = if (mimeExtension != null) {
-                    "${cleanedName.substringBeforeLast('.', cleanedName)}.$mimeExtension"
+                    "\${cleanedName.substringBeforeLast('.', cleanedName)}.$mimeExtension"
                 } else if (cleanedName.substringAfterLast('.', "").isNotBlank()) {
                     cleanedName
                 } else {
-                    "$cleanedName.${extensionFromName ?: "bin"}"
+                    "$cleanedName.\${extensionFromName ?: "bin"}"
                 }
 
-                // Write to a hidden temporary file first. The library only sees
-                // the final asset after the stream has closed and the rename succeeds.
-                val outputFile = File(dir, "${UUID.randomUUID()}__${encodeMimeToken(mime)}__${safeName}")
-                val temporaryFile = File(dir, ".${UUID.randomUUID()}.part")
-                target = temporaryFile
+                val outputFile = File(
+                    dir,
+                    "\${UUID.randomUUID()}__\${encodeMimeToken(mime)}__\${safeName}"
+                )
+                val temp = File(dir, ".\${UUID.randomUUID()}.part")
+                temporaryFile = temp
                 val input = context.contentResolver.openInputStream(uri)
                     ?: throw IllegalStateException("无法读取所选文件")
                 input.use { source ->
-                    temporaryFile.outputStream().use { output ->
+                    temp.outputStream().use { output ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                         while (true) {
                             coroutineContext.ensureActive()
@@ -192,13 +166,13 @@ object NativeMediaRepository {
                     }
                 }
                 coroutineContext.ensureActive()
-                if (temporaryFile.length() <= 0L) {
+                if (temp.length() <= 0L) {
                     throw IllegalStateException("文件为空")
                 }
-                if (!temporaryFile.renameTo(outputFile)) {
+                if (!temp.renameTo(outputFile)) {
                     throw IllegalStateException("素材写入完成，但无法保存到素材库")
                 }
-                target = null
+                temporaryFile = null
                 imported += NativeMediaAsset(
                     displayName = safeName,
                     fileName = outputFile.name,
@@ -207,10 +181,10 @@ object NativeMediaRepository {
                     modifiedAt = outputFile.lastModified()
                 )
             } catch (error: CancellationException) {
-                target?.delete()
+                temporaryFile?.delete()
                 throw error
             } catch (error: Exception) {
-                target?.delete()
+                temporaryFile?.delete()
                 rejected++
                 errors += (error.message ?: "导入失败")
             }
