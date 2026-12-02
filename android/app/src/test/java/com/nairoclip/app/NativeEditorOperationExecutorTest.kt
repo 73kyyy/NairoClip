@@ -21,6 +21,28 @@ class NativeEditorOperationExecutorTest {
     }
 
     @Test
+    fun mutationExceptionMarksEngineStateAsPotentiallyChanged() {
+        val result = executeNativeEditorOperationSafely<Int>(
+            operation = { throw IllegalStateException("JNI response unavailable") },
+            mutationMayHaveCommitted = true
+        )
+
+        assertFalse(result.ok)
+        assertTrue(result.stateMayHaveChanged)
+        assertEquals("JNI response unavailable", result.error)
+    }
+
+    @Test
+    fun readOnlyExceptionDoesNotClaimEngineStateChanged() {
+        val result = executeNativeEditorOperationSafely<Int> {
+            throw IllegalStateException("snapshot unavailable")
+        }
+
+        assertFalse(result.ok)
+        assertFalse(result.stateMayHaveChanged)
+    }
+
+    @Test
     fun blankExceptionMessageFallsBackToExceptionType() {
         val result = executeNativeEditorOperationSafely<String> {
             throw IllegalArgumentException("  ")
