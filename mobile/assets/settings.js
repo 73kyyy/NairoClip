@@ -9,6 +9,7 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
+const qp = new URLSearchParams(location.search);
 
 /* 平台桥（同步）。没有桥就如实显示“不可用”，不伪造数值。 */
 function bridge() {
