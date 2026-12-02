@@ -96,6 +96,10 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
             blockers.append(f"{model_id}: model license is not on the commercial-use allowlist")
         if not is_https_url(artifact.get("license_url")):
             blockers.append(f"{model_id}: missing HTTPS weight license evidence URL")
+        if not is_https_url(artifact.get("upstream_repo_url")):
+            blockers.append(f"{model_id}: missing HTTPS upstream repository URL")
+        if not is_https_url(artifact.get("model_card_url")):
+            blockers.append(f"{model_id}: missing HTTPS model-card or release evidence URL")
         if not isinstance(artifact.get("attribution_text"), str) or not artifact["attribution_text"].strip():
             blockers.append(f"{model_id}: missing model copyright/attribution notice")
         if artifact.get("commercial_use_approved") is not True:
@@ -129,6 +133,8 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
                         blockers.append(f"{model_id}: training dataset[{dataset_index}] has no pinned version")
                     if not isinstance(dataset.get("content_manifest_sha256"), str) or not SHA256_RE.fullmatch(dataset["content_manifest_sha256"]):
                         blockers.append(f"{model_id}: training dataset[{dataset_index}] has no valid content-manifest SHA-256")
+                    if not is_https_url(dataset.get("content_manifest_url")):
+                        blockers.append(f"{model_id}: training dataset[{dataset_index}] has no HTTPS content-manifest evidence URL")
                     if dataset.get("license") not in ALLOWED_TRAINING_DATA_LICENSES:
                         blockers.append(f"{model_id}: training dataset[{dataset_index}] license is not on the commercial-use allowlist")
                     if not is_https_url(dataset.get("license_url")):
