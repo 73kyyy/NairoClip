@@ -1,3 +1,5 @@
+> **2026-12-02 strategy update:** The earlier from-scratch-only conclusions in this audit are historical. The current strategy is to adopt existing third-party pretrained checkpoints only when their exact weight license, training-data provenance, redistribution rights, dependencies and mobile deployment are cleared. See `docs/AI_PRETRAINED_MODEL_ADOPTION_2026-12-02.md`. This source audit remains evidence history; do not treat any historical candidate as automatically approved.
+
 # NairoClip AI source artifact lock — 2026-11-30
 
 Status: source provenance record only. This is not a production model manifest and does not authorize download, installation, inference, or release.
