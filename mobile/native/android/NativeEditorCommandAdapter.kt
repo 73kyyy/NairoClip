@@ -340,6 +340,50 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         }
     }
 
+    /**
+     * Changes the project canvas through the existing revision-aware C ABI.
+     * A zero expected revision intentionally requests the engine's serialized
+     * non-optimistic path; the bridge lock prevents another bridge mutation
+     * from interleaving between validation, dispatch and authoritative readback.
+     */
+    fun setCanvasSizeAndReadEditorState(
+        width: Int,
+        height: Int,
+        adaptMode: Int = 0
+    ): Result<EditorStateSnapshot> {
+        if (width !in 16..8192 || height !in 16..8192) {
+            return Result(false, error = "画布宽高必须在 16–8192 像素之间")
+        }
+        if (adaptMode !in 0..2) {
+            return Result(false, error = "画布适配模式无效")
+        }
+        return bridge.withEditorStateLock {
+            val before = readTimelineSnapshotLocked()
+            if (!before.ok) {
+                return@withEditorStateLock Result(
+                    false,
+                    error = before.error ?: "修改画布前无法读取工程状态"
+                )
+            }
+            val changed = invokeMutation(
+                "nc_canvas_set_ex",
+                JSONObject()
+                    .put("width", width)
+                    .put("height", height)
+                    .put("adapt_mode", adaptMode)
+                    .put("expected_revision", 0L)
+            ) { Unit }
+            if (!changed.ok) {
+                return@withEditorStateLock Result(
+                    false,
+                    error = changed.error ?: "修改画布尺寸失败",
+                    stateMayHaveChanged = changed.stateMayHaveChanged
+                )
+            }
+            readEditorStateAfterMutationLocked("画布尺寸已修改，但工程状态刷新失败")
+        }
+    }
+
     fun setCanvasBackground(rgba: Long): Result<Unit> {
         if (rgba !in 0L..0xFFFFFFFFL) return Result(false, error = "背景颜色值无效")
         return bridge.withEditorStateLock {
