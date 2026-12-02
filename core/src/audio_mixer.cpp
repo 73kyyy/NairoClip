@@ -43,6 +43,25 @@ Time audioSourceTimeAtLocal(const Time& sourceIn, const Time& localTime,
         static_cast<std::int64_t>(std::llround(sourceSeconds * 1000000.0)));
 }
 
+/// 源时间 → 时间轴时间，供自动闪避分析把触发音频重采样到播放时间轴。
+Time audioTimelineTimeAtSource(const Time& sourceIn, const Time& sourceOut,
+                               const Time& timelineDuration, const Time& sourceTime,
+                               const Rational& speed, const SpeedCurve& speedCurve,
+                               bool reversed) {
+    Time offset;
+    if (reversed) {
+        offset = timelineDuration - Time{(sourceTime - sourceIn) / speed};
+    } else if (!speedCurve.empty()) {
+        offset = speedCurve.timelineDuration(sourceIn, sourceTime, speed);
+    } else {
+        offset = Time{(sourceTime - sourceIn) / speed};
+    }
+    (void)sourceOut;
+    if (offset.isNegative()) return Time{};
+    if (offset > timelineDuration) return timelineDuration;
+    return offset;
+}
+
 }  // namespace
 
 std::vector<DuckRegion> AudioMixer::duckRegions(TrackId trackId) const {
@@ -112,6 +131,7 @@ bool AudioMixer::prepare(const ExportPlan& plan, const Project& project) {
             tc.timelineStart = renderClip.timelineStart;
             tc.timelineEnd = renderClip.timelineEnd;
             tc.sourceIn = renderClip.sourceIn;
+            tc.sourceOut = renderClip.sourceOut;
             tc.speed = renderClip.speed;
             tc.speedCurve = renderClip.speedCurve;
             tc.reversed = renderClip.reversed;
@@ -241,10 +261,53 @@ void AudioMixer::buildDuckPlans(const ExportPlan& plan, const Project& project) 
                 if (!reader->readAudioBlock(block)) {
                     break;
                 }
-                // 时间对齐：源时间 → 时间轴时间（含 speed 简化处理）
-                const Time offset = (block.start - renderClip.sourceIn) / renderClip.speed;
-                block.start = renderClip.timelineStart + offset;
-                triggerBlocks.push_back(std::move(block));
+                // 将触发音频按片段时间映射重采样到时间轴。小块映射可跟随
+                // 变速曲线；倒放时反转块内帧序，避免自动闪避分析听到反向错位信号。
+                const int sourceRate = block.sampleRate;
+                const int sourceChannels = block.channels;
+                if (sourceRate <= 0 || sourceChannels <= 0) {
+                    continue;
+                }
+                const Time clipDuration = renderClip.timelineEnd - renderClip.timelineStart;
+                constexpr std::size_t kDuckMapFrames = 256;
+                const std::size_t frames = block.frameCount();
+                for (std::size_t offset = 0; offset < frames; offset += kDuckMapFrames) {
+                    const std::size_t count = std::min(kDuckMapFrames, frames - offset);
+                    const std::size_t first = renderClip.reversed ? frames - offset - count : offset;
+                    const Time firstSourceTime = block.start +
+                        Time{Rational::make(static_cast<std::int64_t>(first), sourceRate)};
+                    const Time lastSourceTime = block.start +
+                        Time{Rational::make(static_cast<std::int64_t>(first + count - 1), sourceRate)};
+                    const Time mappedSourceTime =
+                        renderClip.reversed ? lastSourceTime : firstSourceTime;
+                    const Time mappedOffset = audioTimelineTimeAtSource(
+                        renderClip.sourceIn, renderClip.sourceOut, clipDuration,
+                        mappedSourceTime, renderClip.speed, renderClip.speedCurve,
+                        renderClip.reversed);
+                    const Time speedProbe = mappedSourceTime;
+                    const double localSpeed = renderClip.speedCurve.empty()
+                        ? renderClip.speed.toDouble()
+                        : renderClip.speedCurve.speedAt(speedProbe, renderClip.speed);
+                    const int mappedRate = std::max(1, static_cast<int>(
+                        std::llround(sourceRate * localSpeed)));
+                    AudioBlock mapped;
+                    mapped.start = renderClip.timelineStart + mappedOffset;
+                    mapped.sampleRate = mappedRate;
+                    mapped.channels = sourceChannels;
+                    mapped.samples.resize(count * static_cast<std::size_t>(sourceChannels));
+                    for (std::size_t frame = 0; frame < count; ++frame) {
+                        const std::size_t sourceFrame = renderClip.reversed
+                            ? first + count - 1 - frame
+                            : first + frame;
+                        for (int channel = 0; channel < sourceChannels; ++channel) {
+                            mapped.samples[frame * static_cast<std::size_t>(sourceChannels) +
+                                           static_cast<std::size_t>(channel)] =
+                                block.samples[sourceFrame * static_cast<std::size_t>(sourceChannels) +
+                                              static_cast<std::size_t>(channel)];
+                        }
+                    }
+                    triggerBlocks.push_back(std::move(mapped));
+                }
             }
         }
     }
