@@ -134,3 +134,14 @@ This exact architecture/source lock does not mean weights exist. Training, FP16 
 - NanoVSR-1.7M is a native **4x-only** video-SR architecture. NairoClip's 2x export is produced by deterministic high-quality downsampling of the 4x result; it is not a separately trained/native 2x checkpoint.
 - NanoVSR's published 19.58 FPS result for the 1.7M variant is measured on Jetson Orin NX 16GB at 25 W, TensorRT FP16, 180x320 input, T=15. It is not a mobile-phone performance claim. The upstream README explicitly warns that feeding HD input is slow and memory-heavy. NairoClip must implement tiled/chunked inference and measure actual Android/iOS devices before any performance claim.
 - The published NanoVSR checkpoint and Vimeo-90K/REDS training curriculum remain excluded. NairoClip's weights must be trained from scratch on the approved licensed data route.
+
+
+## 11. OpenCV build profile for the NairoClip SfM pipeline
+
+The OpenCV dependency is a source-code subset, not the full prebuilt OpenCV distribution:
+
+- Build only core,imgproc,features2d,calib3d,video; no imgcodecs, videoio, highgui, dnn, sfm, Python, Java, apps, tests, perf tests or examples.
+- Set WITH_EIGEN=OFF, WITH_IPP=OFF, WITH_OPENCL=OFF, WITH_CUDA=OFF, WITH_VULKAN=OFF, WITH_OPENVX=OFF, WITH_FFMPEG=OFF, WITH_GSTREAMER=OFF, WITH_QT=OFF, WITH_OPENEXR=OFF, WITH_TIFF=OFF, WITH_JPEG=OFF, WITH_PNG=OFF, WITH_WEBP=OFF, WITH_OPENJPEG=OFF, WITH_PROTOBUF=OFF and WITH_ITT=OFF.
+- Do not use opencv_contrib, opencv_sfm, opencv_dnn, or the OpenCV video-I/O stack. Decode source video frames through the existing system codec APIs and pass RGB/YUV buffers into the geometry pipeline.
+- Pin the OpenCV tag/commit, CMake cache, compiler flags and all built third-party manifests. Verify the resulting link map and SBOM against the allowlist before approving the camera-tracking dependency.
+- This profile is the intended clean replacement for the earlier COLMAP reference. It is not yet built or benchmarked; no reconstruction quality or mobile performance is claimed.
