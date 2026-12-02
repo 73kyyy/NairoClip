@@ -207,7 +207,8 @@ fun NativeNonEditorUi(
                         onOpenEditor(request)
                     })
                 NcRoute.SETTINGS -> SettingsScreen(
-                    expandedSettingGroup,
+                    refreshKey = refreshKey,
+                    expandedGroup = expandedSettingGroup,
                     onToggleGroup = { key -> expandedSettingGroup = if (expandedSettingGroup == key) null else key },
                     onLogin = { route = NcRoute.AUTH },
                     onMembership = { route = NcRoute.MEMBERSHIP },
@@ -540,6 +541,7 @@ private data class NativeStorageSummary(
 }
 
 @Composable private fun SettingsScreen(
+    refreshKey: Int,
     expandedGroup: String?, onToggleGroup: (String) -> Unit, onLogin: () -> Unit,
     onMembership: () -> Unit, onFeedback: () -> Unit, onFaq: () -> Unit,
     onLegal: () -> Unit, onPrivacy: () -> Unit,
@@ -550,7 +552,8 @@ private data class NativeStorageSummary(
         .collectAsState(initial = NativeAppPreferences())
     val scope = rememberCoroutineScope()
     var storageSummary by remember { mutableStateOf<NativeStorageSummary?>(null) }
-    LaunchedEffect(context) {
+    var storageRefreshKey by remember { mutableIntStateOf(0) }
+    LaunchedEffect(context, refreshKey, storageRefreshKey) {
         storageSummary = withContext(Dispatchers.IO) { NativeStorageSummary.read(context) }
     }
 
@@ -584,6 +587,7 @@ private data class NativeStorageSummary(
                 NcMutedText("崩溃日志：${NativeProjectRepository.formatBytes(usage.crashLogBytes)}")
                 NcMutedText("以上仅统计 NairoClip 原生页面管理的本地文件，不包含模型、缓存及 Android 系统数据。")
             }
+            NcAction("重新统计本机占用") { storageRefreshKey++ }
             NcAction("诊断信息", onDiagnostics)
             NcAction("应用权限管理") { NativeSupportActions.openAppSettings(context) }
         }
