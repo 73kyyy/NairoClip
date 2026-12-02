@@ -40,6 +40,7 @@
           "precision",
           "license",
           "license_url",
+          "attribution_text",
           "runtime_version",
           "opset",
           "input_signature",
@@ -94,13 +95,18 @@
           },
           "license": {
             "type": "string",
-            "enum": ["Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib"],
-            "description": "Only permissive licenses approved for closed-source commercial distribution; copyleft, source-available and non-commercial licenses are forbidden."
+            "enum": ["Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "CC-BY-4.0"],
+            "description": "Commercial-use model licenses accepted by policy. CC-BY-4.0 requires preserving attribution, indicating modifications, and not imposing additional restrictions; copyleft, NC, ND, research-only and unclear licenses are rejected."
           },
           "license_url": {
             "type": "string",
             "format": "uri",
             "pattern": "^https://"
+          },
+          "attribution_text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact upstream model copyright/attribution and license notice to preserve in the distributed app and model package."
           },
           "runtime_version": {
             "type": "string",
