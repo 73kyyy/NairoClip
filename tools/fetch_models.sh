@@ -46,6 +46,10 @@ command -v openssl >/dev/null 2>&1 || die "需要 openssl 验证清单签名"
 openssl dgst -sha256 -verify "$PUBLIC_KEY" -signature "$SIGNATURE" "$MANIFEST" >/dev/null \
   || die "模型清单签名验证失败"
 
+command -v python3 >/dev/null 2>&1 || die "模型清单预检需要 python3"
+python3 "$ROOT/tools/validate_model_manifest.py" "$MANIFEST" \
+  || die "签名模型清单结构预检失败；禁止开始任何下载"
+
 schema="$(jq -r '.schema_version // empty' "$MANIFEST")"
 [[ "$schema" == "2" ]] || die "不支持的模型清单 schema_version：$schema"
 manifest_rights_ok="$(jq -r '(.artifacts // []) | length > 0 and all(.[]; ((.license | type) == "string") and (.license as $license | ["Apache-2.0","MIT","BSD-2-Clause","BSD-3-Clause","ISC","Zlib","CC-BY-4.0"] | index($license)) != null and ((.license_url | type) == "string") and (.license_url | startswith("https://")) and ((.attribution_text | type) == "string") and ((.attribution_text | length) > 0) and (.commercial_use_approved == true) and (.weight_redistribution_approved == true) and (.training_data_rights.status == "approved") and (.training_data_rights.commercial_training_approved == true) and (.training_data_rights.derived_weights_distribution_approved == true) and (.training_data_rights.third_party_assets_reviewed == true) and ((.training_data_rights.datasets // []) | length > 0) and ((.training_data_rights.datasets // []) | all(.[]; ((.name | type) == "string") and ((.name | length) > 0) and ((.version | type) == "string") and ((.version | length) > 0) and ((.content_manifest_sha256 | type) == "string") and (.content_manifest_sha256 | test("^[a-fA-F0-9]{64}$")) and ((.license | type) == "string") and ((.license | length) > 0) and ((.license_url | type) == "string") and (.license_url | startswith("https://")) and ((.source_url | type) == "string") and (.source_url | startswith("https://")) and ((.attribution_text | type) == "string") and ((.attribution_text | length) > 0) and (.commercial_use == true) and (.derived_weights_allowed == true))) and ((.training_data_rights.evidence_urls // []) | length > 0) and ((.training_data_rights.evidence_urls // []) | all(.[]; type == "string" and startswith("https://"))))' "$MANIFEST")"
