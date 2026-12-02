@@ -70,6 +70,8 @@ enum NcErrorCode {
 
 /// 不透明编辑器句柄。
 typedef struct NcEditor NcEditor;
+/// 独立于 NcEditor 生命周期的不可变播放快照句柄。
+typedef struct NcPlaybackSnapshot NcPlaybackSnapshot;
 
 // ---- 生命周期 ----
 
@@ -95,6 +97,25 @@ uint64_t nc_contract_revision(const NcEditor* editor);
 
 /// 保存工程为 .nclip 文本；返回字符串需 nc_free_string 释放。
 char* nc_project_save(const NcEditor* editor);
+
+/// 在调用方串行化编辑器访问时创建不可变播放快照。
+/// 快照拥有 Project 深拷贝与从该副本编译的 ExportPlan，不持有 NcEditor 指针；
+/// 可在销毁原编辑器后继续读取。调用方必须保证创建期间不并发修改 editor。
+/// 返回句柄需 nc_playback_snapshot_destroy 释放；失败返回 NULL。
+NcPlaybackSnapshot* nc_playback_snapshot_create(const NcEditor* editor);
+/// 销毁播放快照；传入 NULL 安全。
+void nc_playback_snapshot_destroy(NcPlaybackSnapshot* snapshot);
+/// 快照创建时的编辑 revision；无效句柄返回 0。
+uint64_t nc_playback_snapshot_revision(const NcPlaybackSnapshot* snapshot);
+/// 快照时长（微秒）；无效句柄返回 0。
+int64_t nc_playback_snapshot_duration_us(const NcPlaybackSnapshot* snapshot);
+/// 快照画布尺寸；无效句柄或输出指针为空返回 NC_ERROR_INVALID_ARGUMENT。
+int32_t nc_playback_snapshot_canvas(const NcPlaybackSnapshot* snapshot,
+                                    int32_t* out_width, int32_t* out_height);
+/// 快照轨道数；无效句柄返回 0。
+int32_t nc_playback_snapshot_track_count(const NcPlaybackSnapshot* snapshot);
+/// 指定轨道的片段数；无效句柄或索引越界返回 -1。
+int32_t nc_playback_snapshot_clip_count(const NcPlaybackSnapshot* snapshot, int32_t track_index);
 /// 从 .nclip 文本载入工程。失败返回错误码，detail 出参（可 NULL）接收错误信息。
 /// - detail：出参（可 NULL）失败原因（**需 nc_free_string**）。
 int32_t nc_project_load(NcEditor* editor, const char* nclip_text, char** detail);

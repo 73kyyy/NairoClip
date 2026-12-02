@@ -52,6 +52,7 @@
 #include "nairoclip/core/translate_ai.h"
 #include "nairoclip/core/person_effects.h"
 #include "nairoclip/core/template_apply.h"
+#include "nairoclip/core/export_plan.h"
 #include "nairoclip/core/template_fill.h"
 
 #ifdef NAIROCLIP_HAS_FFMPEG
@@ -63,7 +64,6 @@ extern "C" {
 #include <libavutil/avutil.h>
 }
 
-#include "nairoclip/core/export_plan.h"
 #include "nairoclip/core/export_runner.h"
 #include "nairoclip/core/media_ffmpeg.h"
 #include "nairoclip/core/media_ffmpeg_writer.h"
@@ -167,6 +167,12 @@ struct NcEditor {
     Waveform waveformCache;
     /// 预览渲染器专用读取器工厂（仅 FFmpeg 构建下可用）。
     std::unique_ptr<MediaReaderFactory> previewFactory;
+};
+
+/// 播放快照独立拥有其 Project / ExportPlan，不持有 NcEditor、TimelineEditor
+/// 或 EditorLifetime 资源；销毁编辑器不会使此句柄失效。
+struct NcPlaybackSnapshot {
+    PlaybackSnapshot value;
 };
 
 namespace {
@@ -459,6 +465,73 @@ char* nc_project_save(const NcEditor* editor) {
         return nullptr;
     }
     return dupString(saveProjectToNclip(editor->project));
+}
+
+NcPlaybackSnapshot* nc_playback_snapshot_create(const NcEditor* editor) {
+    if (editor == nullptr || editor->dispatcher == nullptr) {
+        return nullptr;
+    }
+    try {
+        const Sequence* sequence = editor->project.mainSequence();
+        if (sequence == nullptr) {
+            return nullptr;
+        }
+        std::unique_ptr<NcPlaybackSnapshot> snapshot(new (std::nothrow) NcPlaybackSnapshot());
+        if (!snapshot) {
+            return nullptr;
+        }
+        if (!compilePlaybackSnapshot(editor->project, sequence->id,
+                                     editor->dispatcher->currentRevision(),
+                                     &snapshot->value)) {
+            return nullptr;
+        }
+        return snapshot.release();
+    } catch (...) {
+        // C ABI 不允许 C++ 异常越过语言边界。
+        return nullptr;
+    }
+}
+
+void nc_playback_snapshot_destroy(NcPlaybackSnapshot* snapshot) {
+    delete snapshot;
+}
+
+uint64_t nc_playback_snapshot_revision(const NcPlaybackSnapshot* snapshot) {
+    return snapshot != nullptr ? snapshot->value.sourceRevision : 0;
+}
+
+int64_t nc_playback_snapshot_duration_us(const NcPlaybackSnapshot* snapshot) {
+    return snapshot != nullptr ? toMicroseconds(snapshot->value.plan.duration) : 0;
+}
+
+int32_t nc_playback_snapshot_canvas(const NcPlaybackSnapshot* snapshot,
+                                    int32_t* out_width, int32_t* out_height) {
+    if (snapshot == nullptr || out_width == nullptr || out_height == nullptr) {
+        return NC_ERROR_INVALID_ARGUMENT;
+    }
+    *out_width = snapshot->value.plan.width;
+    *out_height = snapshot->value.plan.height;
+    return NC_OK;
+}
+
+int32_t nc_playback_snapshot_track_count(const NcPlaybackSnapshot* snapshot) {
+    if (snapshot == nullptr) return 0;
+    const std::size_t count = snapshot->value.plan.tracks.size();
+    return count > static_cast<std::size_t>(std::numeric_limits<int32_t>::max())
+               ? std::numeric_limits<int32_t>::max()
+               : static_cast<int32_t>(count);
+}
+
+int32_t nc_playback_snapshot_clip_count(const NcPlaybackSnapshot* snapshot, int32_t track_index) {
+    if (snapshot == nullptr || track_index < 0 ||
+        static_cast<std::size_t>(track_index) >= snapshot->value.plan.tracks.size()) {
+        return -1;
+    }
+    const std::size_t count =
+        snapshot->value.plan.tracks[static_cast<std::size_t>(track_index)].clips.size();
+    return count > static_cast<std::size_t>(std::numeric_limits<int32_t>::max())
+               ? std::numeric_limits<int32_t>::max()
+               : static_cast<int32_t>(count);
 }
 
 /* ============================================================================

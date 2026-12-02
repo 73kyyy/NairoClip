@@ -27,6 +27,60 @@ NC_TEST(Capi, CreateDestroy) {
     nc_editor_destroy(editor);
     nc_editor_destroy(nullptr);  // NULL 安全
 }
+NC_TEST(Capi, PlaybackSnapshotOwnsIndependentLifetime) {
+    NcEditor* editor = nc_editor_create();
+    NC_CHECK(editor != nullptr);
+    const std::uint64_t asset =
+        nc_import_asset(editor, "playback.mp4", "/media/playback.mp4", 0, 10000000);
+    NC_CHECK(asset != 0);
+    NC_CHECK(nc_add_track(editor, "V1", 0) != 0);
+    const std::uint64_t clip = nc_insert_clip(editor, 0, asset, 0, 3000000);
+    NC_CHECK(clip != 0);
+
+    const std::uint64_t revision = nc_contract_revision(editor);
+    NcPlaybackSnapshot* snapshot = nc_playback_snapshot_create(editor);
+    NC_CHECK(snapshot != nullptr);
+    if (snapshot == nullptr) {
+        nc_editor_destroy(editor);
+        return;
+    }
+    NC_CHECK_EQ(nc_playback_snapshot_revision(snapshot), revision);
+    NC_CHECK_EQ(nc_playback_snapshot_duration_us(snapshot), std::int64_t(3000000));
+    NC_CHECK_EQ(nc_playback_snapshot_track_count(snapshot), 1);
+    NC_CHECK_EQ(nc_playback_snapshot_clip_count(snapshot, 0), 1);
+    NC_CHECK_EQ(nc_playback_snapshot_clip_count(snapshot, 1), -1);
+
+    int32_t width = 0, height = 0;
+    NC_CHECK_EQ(nc_playback_snapshot_canvas(snapshot, &width, &height), NC_OK);
+    NC_CHECK(width > 0 && height > 0);
+    NC_CHECK_EQ(nc_playback_snapshot_canvas(snapshot, nullptr, &height), NC_ERROR_INVALID_ARGUMENT);
+
+    // 修改并销毁原编辑器后，播放快照仍保持创建时的时间轴数据。
+    NC_CHECK_EQ(nc_remove_clip(editor, 0, clip), NC_OK);
+    NC_CHECK_EQ(nc_project_duration_us(editor), std::int64_t(0));
+    NC_CHECK_EQ(nc_playback_snapshot_duration_us(snapshot), std::int64_t(3000000));
+    NC_CHECK_EQ(nc_playback_snapshot_clip_count(snapshot, 0), 1);
+    nc_editor_destroy(editor);
+
+    // 快照不占用 TimelineEditor / EditorLifetime 单例资源。
+    NcEditor* nextEditor = nc_editor_create();
+    NC_CHECK(nextEditor != nullptr);
+    nc_editor_destroy(nextEditor);
+    NC_CHECK_EQ(nc_playback_snapshot_track_count(snapshot), 1);
+    nc_playback_snapshot_destroy(snapshot);
+    nc_playback_snapshot_destroy(nullptr);
+}
+
+NC_TEST(Capi, PlaybackSnapshotNullSafety) {
+    NC_CHECK(nc_playback_snapshot_create(nullptr) == nullptr);
+    nc_playback_snapshot_destroy(nullptr);
+    NC_CHECK_EQ(nc_playback_snapshot_revision(nullptr), std::uint64_t(0));
+    NC_CHECK_EQ(nc_playback_snapshot_duration_us(nullptr), std::int64_t(0));
+    NC_CHECK_EQ(nc_playback_snapshot_track_count(nullptr), 0);
+    NC_CHECK_EQ(nc_playback_snapshot_clip_count(nullptr, 0), -1);
+    NC_CHECK_EQ(nc_playback_snapshot_canvas(nullptr, nullptr, nullptr), NC_ERROR_INVALID_ARGUMENT);
+}
+
 NC_TEST(Capi, NullSafety) {
     NC_CHECK_EQ(nc_track_count(nullptr), 0);
     NC_CHECK_EQ(nc_clip_count(nullptr, 0), 0);
