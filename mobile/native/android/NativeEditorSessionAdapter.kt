@@ -65,6 +65,22 @@ class NativeEditorSessionAdapter(
                     )
                 }
 
+                // Reject an invalid/missing draft before touching the live engine.
+                // This is a read-only preflight, so an ordinary missing-file error must
+                // never force an unnecessary engine-handle replacement or rollback.
+                if (request.mode == NativeEditorEntryMode.OPEN_DRAFT) {
+                    val fileName = request.projectFile
+                    if (fileName.isNullOrBlank() ||
+                        NativeProjectRepository.readDraftText(context, fileName) == null
+                    ) {
+                        return@withContext NativeEditorSessionResult(
+                            success = false,
+                            mode = request.mode,
+                            message = "草稿不存在、为空或无法读取"
+                        )
+                    }
+                }
+
                 // The WebView fallback and Compose preview share this exact bridge.
                 // Snapshot the live project before replacing its native handle so any
                 // failed load/configuration can restore the engine before WebView resumes.
