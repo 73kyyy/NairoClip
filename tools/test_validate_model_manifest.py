@@ -15,6 +15,8 @@ def fixture():
             "model_id": "fixture_model",
             "version": "1.0",
             "upstream_revision": "0123456789abcdef0123456789abcdef01234567",
+            "upstream_repo_url": "https://github.com/example/model",
+            "model_card_url": "https://example.test/model-card",
             "path": "weights/model.onnx",
             "url": "https://example.test/model.onnx",
             "size_bytes": 10,
@@ -45,6 +47,7 @@ def fixture():
                     "source_url": "https://example.test/dataset",
                     "attribution_text": "Dataset source.",
                     "content_manifest_sha256": "b" * 64,
+                    "content_manifest_url": "https://example.test/dataset/manifest.json",
                     "commercial_use": True,
                     "derived_weights_allowed": True,
                 }],
@@ -57,6 +60,21 @@ def fixture():
 class ManifestPreflightTests(unittest.TestCase):
     def test_accepts_fully_cleared_cc_by_artifact(self):
         self.assertEqual(validate(fixture()), [])
+
+    def test_rejects_missing_upstream_repository_url(self):
+        data = fixture()
+        data["artifacts"][0].pop("upstream_repo_url")
+        self.assertTrue(any("upstream_repo_url must be HTTPS" in error for error in validate(data)))
+
+    def test_rejects_missing_model_card_url(self):
+        data = fixture()
+        data["artifacts"][0].pop("model_card_url")
+        self.assertTrue(any("model_card_url must be HTTPS" in error for error in validate(data)))
+
+    def test_rejects_missing_dataset_content_manifest_url(self):
+        data = fixture()
+        data["artifacts"][0]["training_data_rights"]["datasets"][0].pop("content_manifest_url")
+        self.assertTrue(any("content_manifest_url must be HTTPS" in error for error in validate(data)))
 
     def test_rejects_missing_model_attribution(self):
         data = fixture()
