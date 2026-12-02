@@ -8,7 +8,8 @@ import kotlinx.coroutines.CancellationException
  * and host disposal retain their normal cancellation semantics.
  */
 internal fun <T> executeNativeEditorOperationSafely(
-    operation: () -> NativeEditorCommandAdapter.Result<T>
+    operation: () -> NativeEditorCommandAdapter.Result<T>,
+    mutationMayHaveCommitted: Boolean = false
 ): NativeEditorCommandAdapter.Result<T> = try {
     operation()
 } catch (cancelled: CancellationException) {
@@ -17,6 +18,7 @@ internal fun <T> executeNativeEditorOperationSafely(
     NativeEditorCommandAdapter.Result(
         ok = false,
         error = failure.message?.takeIf { it.isNotBlank() }
-            ?: "原生编辑操作异常：" + failure.javaClass.simpleName
+            ?: "原生编辑操作异常：" + failure.javaClass.simpleName,
+        stateMayHaveChanged = mutationMayHaveCommitted
     )
 }
