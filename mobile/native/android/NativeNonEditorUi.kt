@@ -446,8 +446,9 @@ fun NativeNonEditorUi(
             drafts.forEach { draft ->
                 Column(
                     Modifier.fillMaxWidth()
+                        .defaultMinSize(minHeight = 56.dp)
                         .background(NcSurface, RoundedCornerShape(10.dp))
-                        .clickable { onDraft(draft.fileName) }
+                        .clickable(role = Role.Button) { onDraft(draft.fileName) }
                         .padding(horizontal = 14.dp, vertical = 12.dp)
                 ) {
                     Text(draft.name, color = NcText, fontWeight = FontWeight.Medium)
@@ -510,7 +511,13 @@ fun NativeNonEditorUi(
 
 @Composable private fun CreateProjectScreen(name: String, onName: (String) -> Unit, onBack: () -> Unit, onCreate: (NativeEditorLaunchRequest) -> Unit) =
     SimplePage("新建项目", onBack) {
-        OutlinedTextField(name, onName, label = { Text("项目名称") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(
+            value = name,
+            onValueChange = onName,
+            label = { Text("项目名称") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
         var ratio by remember { mutableStateOf("9:16") }
         var resolution by remember { mutableStateOf("1080P") }
         var fps by remember { mutableStateOf("30") }
@@ -630,14 +637,28 @@ private data class NativeStorageSummary(
     }
 
 @Composable private fun PlanCard(title: String, price: String, detail: String, selected: Boolean, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).background(if(selected) NcSurface2 else NcSurface, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(title, fontWeight = FontWeight.SemiBold)
-            if(selected) Text("已选择", color = NcText, fontSize = 12.sp)
+    Column(
+        Modifier.fillMaxWidth()
+            .defaultMinSize(minHeight = 112.dp)
+            .padding(vertical = 6.dp)
+            .background(if (selected) NcSurface2 else NcSurface, RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(16.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(title, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            if (selected) Text("已选择", color = NcText, fontSize = 12.sp)
         }
         Text(price, fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
         Text(detail, color = NcMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-        Text("包含 Pro 专业功能；AI 功能按实际服务额度与模型可用性使用。", color = NcMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
+        Text(
+            "包含 Pro 专业功能；AI 功能按实际服务额度与模型可用性使用。",
+            color = NcMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp)
+        )
     }
 }
 
@@ -654,8 +675,8 @@ private data class NativeStorageSummary(
         }
         Spacer(Modifier.height(20.dp))
         Box(
-            Modifier.fillMaxWidth().height(180.dp)
-                .background(NcSurface, RoundedCornerShape(12.dp)),
+            Modifier.fillMaxWidth().defaultMinSize(minHeight = 144.dp)
+                .background(NcSurface, RoundedCornerShape(12.dp)).padding(16.dp),
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -728,7 +749,7 @@ private data class NativeStorageSummary(
 }
 @Composable private fun NcBackButton(onClick: () -> Unit) {
     val muted = NcMuted
-    Box(Modifier.size(40.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(22.dp)) {
             val x = size.width
             val y = size.height
@@ -741,7 +762,7 @@ private data class NativeStorageSummary(
 
 @Composable private fun NcGearButton(onClick: () -> Unit) {
     val muted = NcMuted
-    Box(Modifier.size(40.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(22.dp)) {
             val c = Offset(size.width / 2f, size.height / 2f)
             val inner = 5.dp.toPx()
