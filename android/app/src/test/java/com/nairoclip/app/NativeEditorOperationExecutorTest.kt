@@ -34,7 +34,7 @@ class NativeEditorOperationExecutorTest {
 
     @Test
     fun readOnlyExceptionDoesNotClaimEngineStateChanged() {
-        val result = executeNativeEditorOperationSafely<Int> {
+        val result = executeNativeEditorOperationSafely<Int>(operation = {
             throw IllegalStateException("snapshot unavailable")
         })
 
