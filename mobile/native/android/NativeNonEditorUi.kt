@@ -30,6 +30,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -439,7 +441,8 @@ fun NativeNonEditorUi(
                 Box(
                     Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .background(NcSurface, CircleShape)
-                        .clickable(role = Role.Button, onClick = onAccount),
+                        .clickable(role = Role.Button, onClick = onAccount)
+                        .semantics { contentDescription = "账号与安全" },
                     contentAlignment = Alignment.Center
                 ) {
                     Text("N", color = NcText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -674,7 +677,7 @@ private data class NativeStorageSummary(
             .defaultMinSize(minHeight = 112.dp)
             .padding(16.dp)
             .background(if (selected) NcSurface2 else NcSurface, RoundedCornerShape(14.dp))
-            .clickable(role = Role.Button, onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(16.dp)
     ) {
         Row(
@@ -799,7 +802,9 @@ private data class NativeStorageSummary(
 
 @Composable private fun NcBackButton(onClick: () -> Unit) {
     val muted = NcMuted
-    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+        .clickable(role = Role.Button, onClick = onClick)
+        .semantics { contentDescription = "返回" }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(22.dp)) {
             val x = size.width
             val y = size.height
@@ -812,7 +817,9 @@ private data class NativeStorageSummary(
 
 @Composable private fun NcGearButton(onClick: () -> Unit) {
     val muted = NcMuted
-    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+        .clickable(role = Role.Button, onClick = onClick)
+        .semantics { contentDescription = "设置" }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(22.dp)) {
             val c = Offset(size.width / 2f, size.height / 2f)
             val inner = 5.dp.toPx()
