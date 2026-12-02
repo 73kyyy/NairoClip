@@ -1365,7 +1365,21 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         if (!changed.ok) {
             return@withEditorStateLock Result(false, error = changed.error ?: "历史命令执行失败")
         }
-        readEditorStateSnapshotLocked()
+
+        // Undo/redo has already changed the engine history at this point. If
+        // the authoritative readback fails, tell the host that the engine may
+        // have changed so it performs a recovery refresh instead of retaining
+        // stale clips and stale canUndo/canRedo flags.
+        val refreshed = readEditorStateSnapshotLocked()
+        if (refreshed.ok && refreshed.value != null) {
+            refreshed
+        } else {
+            Result(
+                false,
+                error = refreshed.error ?: "历史命令已执行，但工程状态刷新失败",
+                stateMayHaveChanged = true
+            )
+        }
     }
 
     private fun readEditorStateSnapshotLocked(): Result<EditorStateSnapshot> {
