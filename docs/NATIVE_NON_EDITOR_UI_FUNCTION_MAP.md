@@ -414,3 +414,11 @@
 - 本次未触碰 C++ 音频 DSP、时间轴、编辑器源码、正式 Activity 入口或 WebView fallback。
 - 最新 CI 的 C++ 测试失败为 AudioDenoise.MixerAppliesDenoiseToRealMedia（tests/test_audio_denoise.cpp:576）；Valgrind 对应分片 14 的 XML 显示 0 Memcheck errors、0 definite/indirect/possible leaks，失败由同一测试断言导致。该问题不在本非编辑器 UI 范围内。
 - 本次代码清理提交后仍需重新运行 Android Kotlin/Compose 编译与 APK 构建，尚未真机验收。
+
+
+### 12.20 暂停展示尚无引导流程的偏好开关（2026-12-02）
+
+- 复核 NativePreferencesRepository 后确认 showGuide 仅写入 DataStore，没有任何引导流程读取或消费该值。设置页原先显示“显示新手引导”开关，会让用户误以为关闭/开启后能改变实际引导行为。
+- 已从设置页移除该未生效开关；底层 DataStore key 和读取/写入方法暂时保留，以兼容已有偏好数据，待真实引导流程设计并接线后再决定恢复或迁移。
+- 本次与 12.18、12.19 一样遵循“未接通的功能不伪装成可用控制”的原则。通知类别仍保留为明确说明的偏好开关；没有宣称通知投递已实现。
+- 本次修改仍限于非编辑器设置页，不触碰编辑器/时间轴、DSP、JNI 公共 API、正式入口或 WebView fallback。新提交需重新通过 Kotlin/Compose 编译与 APK 构建，真机验收仍未完成。
