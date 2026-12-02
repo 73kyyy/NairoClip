@@ -33,6 +33,8 @@
           "model_id",
           "version",
           "upstream_revision",
+          "upstream_repo_url",
+          "model_card_url",
           "path",
           "url",
           "size_bytes",
@@ -63,6 +65,18 @@
           "upstream_revision": {
             "type": "string",
             "pattern": "^[a-fA-F0-9]{7,64}$"
+          },
+          "upstream_repo_url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://",
+            "description": "Canonical upstream source repository URL for the pinned revision."
+          },
+          "model_card_url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://",
+            "description": "Exact model card or release documentation supporting intended use and rights claims."
           },
           "path": {
             "type": "string",
@@ -194,7 +208,8 @@
                     "derived_weights_allowed",
                     "source_url",
                     "attribution_text",
-                    "content_manifest_sha256"
+                    "content_manifest_sha256",
+                    "content_manifest_url"
                   ],
                   "properties": {
                     "name": {
@@ -235,6 +250,12 @@
                       "type": "string",
                       "pattern": "^[a-fA-F0-9]{64}$",
                       "description": "SHA-256 of the exact pinned dataset/subset file manifest used for training."
+                    },
+                    "content_manifest_url": {
+                      "type": "string",
+                      "format": "uri",
+                      "pattern": "^https://",
+                      "description": "Immutable or archived location of the exact dataset/subset file manifest whose SHA-256 is recorded."
                     }
                   }
                 }
