@@ -992,7 +992,11 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             val response = try {
                 JSONObject(bridge.call("nc_add_marker", args.toString()))
             } catch (error: Exception) {
-                return@withEditorStateLock Result(false, error = error.message ?: "添加标记失败")
+                return@withEditorStateLock Result(
+                    false,
+                    error = error.message ?: "添加标记失败",
+                    stateMayHaveChanged = true
+                )
             }
             if (!response.optBoolean("ok", false)) {
                 return@withEditorStateLock Result(
@@ -1025,7 +1029,11 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                     )
                 )
             } catch (error: Exception) {
-                return@withEditorStateLock Result(false, error = error.message ?: "删除标记失败")
+                return@withEditorStateLock Result(
+                    false,
+                    error = error.message ?: "删除标记失败",
+                    stateMayHaveChanged = true
+                )
             }
             if (!response.optBoolean("ok", false)) {
                 return@withEditorStateLock Result(
