@@ -25,6 +25,8 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
     def license_metadata(self):
         return {
             "license": "CC-BY-4.0",
+            "upstream_repo_url": "https://github.com/example/model",
+            "model_card_url": "https://example.com/model-card",
             "license_url": "https://creativecommons.org/licenses/by/4.0/",
             "attribution_text": "Fixture model author, CC BY 4.0; source checkpoint unchanged.",
             "commercial_use_approved": True,
@@ -38,6 +40,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
                     "name": "fixture dataset",
                     "version": "1.0",
                     "content_manifest_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+                    "content_manifest_url": "https://example.com/dataset/manifest.json",
                     "license": "CC-BY-4.0",
                     "license_url": "https://creativecommons.org/licenses/by/4.0/",
                     "source_url": "https://example.com/dataset",
@@ -111,6 +114,22 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         self.assertGreater(report["apk_payload_bytes"], 500 * 1024 * 1024)
         self.assertFalse(any("APK model payload total exceeds staging budget" in item for item in report["blockers"]))
         self.assertTrue(any("size mismatch" in item for item in report["blockers"]))
+
+    def test_missing_upstream_repo_or_model_card_url_fails(self):
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        data["artifacts"][0].pop("upstream_repo_url")
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        report = verify(self.manifest, self.root)
+        self.assertFalse(report["complete"])
+        self.assertTrue(any("upstream repository URL" in item for item in report["blockers"]))
+
+    def test_missing_dataset_manifest_url_fails(self):
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        data["artifacts"][0]["training_data_rights"]["datasets"][0].pop("content_manifest_url")
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        report = verify(self.manifest, self.root)
+        self.assertFalse(report["complete"])
+        self.assertTrue(any("content-manifest evidence URL" in item for item in report["blockers"]))
 
     def test_exact_manifest_set_passes(self):
         report = verify(self.manifest, self.root)
