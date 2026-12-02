@@ -188,3 +188,10 @@ To prevent a permissive top-level dataset label from masking third-party terms, 
 - Do not copy or bundle Poly Haven's hosted API implementation: its API code is AGPL. Do not scrape or bulk-mine the website contrary to its ToS. Use official individual asset downloads or a separately agreed bulk snapshot; the CC0 asset licence is independent of the API implementation licence.
 - MakeHuman's official split licence confirms that its bundled graphical assets (base mesh, proxies, targets, textures, clothes, poses and expressions) are CC0, while the MakeHuman source code is AGPL and MPFB source code is GPL. Admit only the exact core asset files; never include the applications, plugins or community add-ons in the training generator.
 - Noto fonts remain OFL-1.1 training-only assets. Their rendered document/scene images are generated data, not redistributed font software; retain the exact font version and notice.
+
+
+## 17. SPAN file-level code boundary
+
+- The SPAN repository is Apache-2.0 and its official span_arch.py implements the selected 48-feature, six-SPAB, 4x architecture using ordinary PyTorch operations. Reuse only this reviewed architecture file or a clean NairoClip port of it.
+- Do not import the whole SPAN/BasicSR repository or its unrelated training/evaluation components. The repository's own acknowledgement identifies separate third-party components, including DFDNet under CC-BY-NC-SA 4.0 and StyleGAN2 under a separate NVIDIA licence, plus other borrowed code. None of those components is needed by the SPAN architecture file.
+- Replace BasicSR's registry with a small NairoClip-owned registration wrapper and implement the training/data pipeline independently. Do not use SPAN's public checkpoints or its upstream training datasets.
