@@ -45,6 +45,8 @@ class MainActivity : AppCompatActivity() {
     private var activeDraftFile: String? = null
     private var editorHandoffInProgress = false
     private var editorExitSaveInProgress = false
+    /** Keep the fallback page paused until the newly requested editor document finishes loading. */
+    private var pendingEditorPageLoad = false
 
     /**
      * 面板层级（由 JS 通过 NCEngine.setPanelDepth 推送）。
@@ -188,6 +190,51 @@ class MainActivity : AppCompatActivity() {
                     return true
                 }
                 return false
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                super.onPageFinished(view, url)
+                val uri = android.net.Uri.parse(url)
+                val isEditorDocument = uri.host == "appassets.androidplatform.net" &&
+                    uri.path?.endsWith("/assets/pages/10-editor.html") == true
+                if (pendingEditorPageLoad && isEditorDocument) {
+                    // Resume timers only after the old fallback document has been replaced.
+                    // Otherwise its delayed JS callbacks can mutate the newly prepared project.
+                    pendingEditorPageLoad = false
+                    nativeUiShowing = false
+                    view.visibility = android.view.View.VISIBLE
+                    view.onResume()
+                    view.resumeTimers()
+                }
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: android.webkit.WebResourceRequest,
+                error: android.webkit.WebResourceError
+            ) {
+                super.onReceivedError(view, request, error)
+                val uri = request.url
+                val isEditorDocument = request.isForMainFrame &&
+                    uri.host == "appassets.androidplatform.net" &&
+                    uri.path?.endsWith("/assets/pages/10-editor.html") == true
+                if (pendingEditorPageLoad && isEditorDocument) {
+                    pendingEditorPageLoad = false
+                    // Keep the native home available and the failed WebView document paused.
+                    // The prepared draft remains addressable so the user can retry.
+                    nativeUiShowing = true
+                    view.stopLoading()
+                    view.onPause()
+                    view.pauseTimers()
+                    view.visibility = android.view.View.GONE
+                    nativeUiRefreshKey += 1
+                    nativeComposeView.visibility = android.view.View.VISIBLE
+                    android.widget.Toast.makeText(
+                        this@MainActivity,
+                        "编辑器页面加载失败，工程草稿已保留；请重试打开",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
 
@@ -377,11 +424,11 @@ class MainActivity : AppCompatActivity() {
             }
 
             activeDraftFile = result.savedDraftFile ?: request.projectFile
-            nativeUiShowing = false
+            // Keep the old home document paused/hidden until WebView confirms that
+            // the editor document has replaced it. This closes a stale-JS race window.
+            pendingEditorPageLoad = true
             nativeComposeView.visibility = android.view.View.GONE
-            webView.visibility = android.view.View.VISIBLE
-            webView.onResume()
-            webView.resumeTimers()
+            webView.visibility = android.view.View.GONE
             if (result.hasPartialImportFailure) {
                 android.widget.Toast.makeText(
                     this@MainActivity,
@@ -391,8 +438,18 @@ class MainActivity : AppCompatActivity() {
             }
                 webView.loadUrl("https://appassets.androidplatform.net/assets/pages/10-editor.html")
             } catch (error: kotlinx.coroutines.CancellationException) {
+                if (pendingEditorPageLoad) {
+                    pendingEditorPageLoad = false
+                    nativeUiShowing = true
+                    nativeComposeView.visibility = android.view.View.VISIBLE
+                }
                 throw error
             } catch (error: Throwable) {
+                if (pendingEditorPageLoad) {
+                    pendingEditorPageLoad = false
+                    nativeUiShowing = true
+                    nativeComposeView.visibility = android.view.View.VISIBLE
+                }
                 android.widget.Toast.makeText(
                     this@MainActivity,
                     "打开编辑器失败：${error.message ?: "未知错误"}",
