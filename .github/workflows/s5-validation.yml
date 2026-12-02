@@ -5,6 +5,14 @@ concurrency:
   cancel-in-progress: true
 
 on:
+  push:
+    branches: [ 'work/native-editor-full-page-*' ]
+    paths:
+      - 'android/**'
+      - 'core/**'
+      - 'mobile/native/android/**'
+      - 'tests/**'
+      - '.github/workflows/s5-validation.yml'
   pull_request:
     branches: [ development/v3.3.3 ]
     paths:
