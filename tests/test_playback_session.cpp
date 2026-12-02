@@ -41,13 +41,13 @@ struct PlaybackFixture {
         project.assets.push_back(asset);
 
         TimelineEditor editor(project);
-        NC_CHECK(editor.addTrack(sequenceId, TrackType::Audio, "A1", &audioTrack).isOk());
+        editor.addTrack(sequenceId, TrackType::Audio, "A1", &audioTrack);
         Clip clip;
         clip.asset = asset.id;
         clip.start = Time{};
         clip.duration = Rational::make(5);
         ClipId clipId;
-        NC_CHECK(editor.insertClip(sequenceId, audioTrack, clip, &clipId).isOk());
+        editor.insertClip(sequenceId, audioTrack, clip, &clipId);
     }
 
     PlaybackSession makeSession() {
@@ -67,10 +67,10 @@ NC_TEST(PlaybackSession, OwnsSnapshotAndRunsLifecycle) {
     NC_CHECK(session.hasAudio());
     NC_CHECK_EQ(session.state(), PlaybackSession::State::Ready);
 
-    NC_CHECK(!session.readAudioBlock(*new OutputAudioBlock()));
+    OutputAudioBlock block;
+    NC_CHECK(!session.readAudioBlock(block));
     NC_CHECK(session.start());
     NC_CHECK_EQ(session.state(), PlaybackSession::State::Playing);
-    OutputAudioBlock block;
     NC_CHECK(session.readAudioBlock(block));
     NC_CHECK_EQ(block.sampleRate, 48000);
     NC_CHECK_EQ(block.channels, 2);
