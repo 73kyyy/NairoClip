@@ -143,7 +143,7 @@ object NativeMediaRepository {
                 val input = context.contentResolver.openInputStream(uri)
                     ?: throw IllegalStateException("无法读取所选文件")
                 input.use { source ->
-                    temp.outputStream().use { output ->
+                    java.io.FileOutputStream(temp).use { output ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                         while (true) {
                             coroutineContext.ensureActive()
@@ -152,6 +152,10 @@ object NativeMediaRepository {
                             output.write(buffer, 0, count)
                         }
                         output.flush()
+                        // The project may be atomically saved with this path
+                        // immediately after import. Persist file contents before
+                        // exposing the final name through renameTo().
+                        output.fd.sync()
                     }
                 }
                 coroutineContext.ensureActive()
