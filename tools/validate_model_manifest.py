@@ -19,7 +19,7 @@ SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 REVISION_RE = re.compile(r"^[0-9a-fA-F]{7,64}$")
 MODEL_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{1,63}$")
 MODEL_LICENSES = ("Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "CC-BY-4.0")
-DATA_LICENSES = ("CC0-1.0", "CC-BY-2.0", "CC-BY-3.0", "CC-BY-4.0", "Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib")
+DATA_LICENSES = ("CC0-1.0", "CC-BY-4.0", "Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib")
 PLATFORMS = {"android-arm64", "ios-arm64", "windows-x64", "macos-arm64", "macos-x64", "linux-x64"}
 
 
