@@ -152,7 +152,11 @@ class NativeEditorSessionAdapter(
         var preserveCopyForRecovery = false
         try {
             val imported = withContext(Dispatchers.IO) {
-                NativeMediaRepository.importUris(context, listOf(selectedUri))
+                NativeMediaRepository.importUris(
+                    context,
+                    listOf(selectedUri),
+                    cleanupCompletedOnCancellation = true
+                )
             }
             val selected = imported.imported.singleOrNull()
                 ?: return NativeMediaRelinkResult(
