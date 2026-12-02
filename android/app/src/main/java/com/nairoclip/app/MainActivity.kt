@@ -82,15 +82,25 @@ class MainActivity : AppCompatActivity() {
             if (uri != null && asset != null && !draftFile.isNullOrBlank()) {
                 lifecycleScope.launch {
                     val coordinator = sessionCoordinator
+                    // Freeze WebView timers while the shared editor is changed and its draft is saved.
+                    webView.onPause()
+                    webView.pauseTimers()
                     val result = coordinator?.relinkAsset(draftFile, asset.assetId, uri)
                         ?: NativeMediaRelinkResult(false, "工程会话不可用")
+                    if (result.engineStateSafe) {
+                        webView.onResume()
+                        webView.resumeTimers()
+                    } else {
+                        webView.visibility = android.view.View.GONE
+                        nativeComposeView.visibility = android.view.View.VISIBLE
+                    }
                     android.widget.Toast.makeText(
                         this@MainActivity,
                         result.message + (result.warning?.let { "；" + it } ?: ""),
                         android.widget.Toast.LENGTH_LONG
                     ).show()
                     if (result.success) pendingOfflineRelinks.removeAt(0)
-                    showNextOfflineRelinkPrompt()
+                    if (result.engineStateSafe) showNextOfflineRelinkPrompt()
                 }
             } else if (uri == null) {
                 android.widget.Toast.makeText(this, "未选择文件，素材仍保持离线状态", android.widget.Toast.LENGTH_SHORT).show()
