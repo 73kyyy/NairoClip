@@ -41,9 +41,9 @@ object NativeMediaRepository {
                 // opaque filename token. Older UUID__name files remain readable
                 // and continue to use extension-based MIME detection.
                 val parts = file.name.split("__", limit = 3)
-                val hasMimeToken = parts.size == 3
-                val originalName = if (hasMimeToken) parts[2] else file.name.substringAfter("__", file.name)
-                val storedMime = if (hasMimeToken) decodeMimeToken(parts[1]) else null
+                val storedMime = if (parts.size == 3) decodeMimeToken(parts[1]) else null
+                // Do not misread legacy filenames containing "__" as metadata.
+                val originalName = if (storedMime != null) parts[2] else file.name.substringAfter("__", file.name)
                 val extension = originalName.substringAfterLast('.', "").lowercase()
                 val inferredMime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
                     ?: "application/octet-stream"
