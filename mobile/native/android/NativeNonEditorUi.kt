@@ -604,10 +604,10 @@ private data class NativeStorageSummary(
 
 @Composable private fun MembershipScreen(selected: String, onSelect: (String) -> Unit, onBack: () -> Unit) =
     SimplePage("NairoClip Pro", onBack) {
-        PlanCard("月卡", "¥29/月", "符合新用户资格：首月 ¥9 · 首月省 69%", selected == "monthly", { onSelect("monthly") })
-        PlanCard("年卡", "¥128/年", "省 63% · 按月卡连续购买一年计算", selected == "annual", { onSelect("annual") })
-        PlanCard("永久会员", "¥498", "省 28% · 按月卡连续购买两年计算", selected == "lifetime", { onSelect("lifetime") })
-        NcMutedText("新用户优惠资格、实际商品价格与 AI 配额需以服务端和应用商店验证为准。")
+        PlanCard("月卡", "¥9 首月（规划）", "新用户首月优惠方案；后续续费价格待正式商品配置", selected == "monthly", { onSelect("monthly") })
+        PlanCard("年卡", "价格待配置", "正式商品目录接入后显示实际价格", selected == "annual", { onSelect("annual") })
+        PlanCard("永久会员", "价格待配置", "正式商品目录接入后显示实际价格", selected == "lifetime", { onSelect("lifetime") })
+        NcMutedText("当前尚未接入应用内商品目录、支付与订单验证；以上为方案展示，不可购买。正式价格、优惠资格与 AI 配额以服务端和应用商店为准。")
         NcAction("开通所选方案") { NcNotice("应用内购买与订单验证尚未接入，未发起扣款") }
     }
 
@@ -617,21 +617,7 @@ private data class NativeStorageSummary(
             Text(title, fontWeight = FontWeight.SemiBold)
             if(selected) Text("已选择", color = NcText, fontSize = 12.sp)
         }
-        if (title == "月卡") {
-            val muted = NcMuted
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 8.dp)) {
-                Box {
-                    Text("¥29/月", fontSize = 16.sp, color = NcMuted)
-                    Canvas(Modifier.matchParentSize()) {
-                        drawLine(muted, androidx.compose.ui.geometry.Offset(0f, 0f),
-                            androidx.compose.ui.geometry.Offset(size.width, size.height), strokeWidth = 2.dp.toPx())
-                    }
-                }
-                Text("¥9 首月", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = NcText)
-            }
-        } else {
-            Text(price, fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-        }
+        Text(price, fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
         Text(detail, color = NcMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
         Text("包含 Pro 专业功能；AI 功能按实际服务额度与模型可用性使用。", color = NcMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
     }
