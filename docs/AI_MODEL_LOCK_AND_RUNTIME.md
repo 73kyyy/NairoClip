@@ -1,3 +1,5 @@
+> **2026-12-02 strategy update:** This historical runtime baseline does not define the current model selection. The project now adopts existing third-party pretrained weights where exact weight/data/redistribution rights and runtime compatibility are cleared. See `docs/AI_PRETRAINED_MODEL_ADOPTION_2026-12-02.md`. Keep all artifacts fail-closed until exact validation passes.
+
 # NairoClip AI 模型锁定与运行时接入基线
 
 - 状态：历史六模型基线，已被 `docs/AI_MODEL_NATIVE_UI_CONTRACT.md` 的扩展能力迁移方案取代；不得作为当前生产 catalog 或下载清单
