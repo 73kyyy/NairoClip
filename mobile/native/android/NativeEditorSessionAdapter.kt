@@ -290,13 +290,12 @@ class NativeEditorSessionAdapter(
         for (index in 0 until assets.length()) {
             val asset = assets.optJSONObject(index) ?: continue
             val path = asset.optString("path").trim()
-            if (path.isEmpty()) continue
             val localPath = if (path.startsWith("file://", ignoreCase = true)) {
                 runCatching { android.net.Uri.parse(path).path }.getOrNull().orEmpty()
             } else path
             if (localPath.isEmpty() || !java.io.File(localPath).isFile) {
                 val name = asset.optString("name").ifBlank {
-                    java.io.File(path).name.ifBlank { path }
+                    java.io.File(path).name.ifBlank { "未命名素材" }
                 }
                 missing += name
             }
