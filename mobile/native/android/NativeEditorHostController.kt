@@ -460,7 +460,7 @@ class NativeEditorHostController(
         try {
             operationMutex.withLock {
                 dispatch(NativeEditorHostEvent.RefreshStarted)
-                val result = withContext(ioDispatcher) { executeNativeEditorOperationSafely(operation) }
+                val result = withContext(ioDispatcher) { executeNativeEditorOperationSafely(operation, mutationMayHaveCommitted = true) }
                 val snapshot = result.value
                 if (result.ok && snapshot != null) {
                     mutableState.value = mutableState.value.copy(
@@ -515,7 +515,7 @@ class NativeEditorHostController(
     ): Job = scope.launch {
         operationMutex.withLock {
             dispatch(NativeEditorHostEvent.RefreshStarted)
-            val result = withContext(ioDispatcher) { executeNativeEditorOperationSafely(operation) }
+            val result = withContext(ioDispatcher) { executeNativeEditorOperationSafely(operation, mutationMayHaveCommitted = true) }
             val value = result.value
             if (result.ok && value != null) {
                 dispatch(onSuccess(value))
@@ -555,7 +555,7 @@ class NativeEditorHostController(
     ): Job = scope.launch {
         operationMutex.withLock {
             dispatch(NativeEditorHostEvent.RefreshStarted)
-            val changed = withContext(ioDispatcher) { executeNativeEditorOperationSafely(operation) }
+            val changed = withContext(ioDispatcher) { executeNativeEditorOperationSafely(operation, mutationMayHaveCommitted = true) }
             if (!changed.ok || changed.value == null) {
                 // A command can commit before its adapter readback fails. Refresh
                 // even on a failed result so panels never keep stale engine state.
@@ -600,7 +600,7 @@ class NativeEditorHostController(
     ): Job = scope.launch {
         operationMutex.withLock {
             dispatch(NativeEditorHostEvent.RefreshStarted)
-            val changed = withContext(ioDispatcher) { executeNativeEditorOperationSafely(operation) }
+            val changed = withContext(ioDispatcher) { executeNativeEditorOperationSafely(operation, mutationMayHaveCommitted = true) }
             if (!changed.ok) {
                 // Unit mutations also refresh after an error: JNI may have
                 // applied a command before a transport/response failure surfaced.
