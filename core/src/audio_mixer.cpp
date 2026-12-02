@@ -56,7 +56,8 @@ Time audioTimelineTimeAtSource(const Time& sourceIn, const Time& sourceOut,
     } else {
         offset = Time{(sourceTime - sourceIn) / speed};
     }
-    (void)sourceOut;
+    if (sourceTime < sourceIn) return Time{};
+    if (sourceTime > sourceOut) return timelineDuration;
     if (offset.isNegative()) return Time{};
     if (offset > timelineDuration) return timelineDuration;
     return offset;
@@ -249,13 +250,14 @@ void AudioMixer::buildDuckPlans(const ExportPlan& plan, const Project& project) 
             if (!reader->seek(renderClip.sourceIn).isOk()) {
                 continue;
             }
-            // 读取覆盖片段时长的音频块（按 1024 采样块流式读取）
-            const double clipSeconds = renderClip.timelineEnd.toDouble() -
-                                       renderClip.timelineStart.toDouble();
+            // 按源区间读取；10x 变速时源时长可能远大于时间轴时长。
+            const double sourceSeconds =
+                (renderClip.sourceOut - renderClip.sourceIn).toDouble();
             const double sampleRate =
                 reader->probe().sampleRate > 0 ? reader->probe().sampleRate : 48000.0;
+            const int readBlockFrames = std::max(1, reader->probe().sampleRate > 0 ? 1024 : 1024);
             const std::int64_t maxBlocks = static_cast<std::int64_t>(
-                clipSeconds * sampleRate / 1024.0 + 2);
+                std::ceil(sourceSeconds * sampleRate / readBlockFrames)) + 1;
             for (std::int64_t b = 0; b < maxBlocks; ++b) {
                 AudioBlock block;
                 if (!reader->readAudioBlock(block)) {
@@ -271,8 +273,14 @@ void AudioMixer::buildDuckPlans(const ExportPlan& plan, const Project& project) 
                 const Time clipDuration = renderClip.timelineEnd - renderClip.timelineStart;
                 constexpr std::size_t kDuckMapFrames = 256;
                 const std::size_t frames = block.frameCount();
-                for (std::size_t offset = 0; offset < frames; offset += kDuckMapFrames) {
-                    const std::size_t count = std::min(kDuckMapFrames, frames - offset);
+                const double remainingSourceSeconds =
+                    (renderClip.sourceOut - block.start).toDouble();
+                if (remainingSourceSeconds <= 0.0) break;
+                const std::size_t validFrames = std::min(
+                    frames, static_cast<std::size_t>(std::ceil(
+                        remainingSourceSeconds * sourceRate)));
+                for (std::size_t offset = 0; offset < validFrames; offset += kDuckMapFrames) {
+                    const std::size_t count = std::min(kDuckMapFrames, validFrames - offset);
                     const std::size_t first = renderClip.reversed ? frames - offset - count : offset;
                     const Time firstSourceTime = block.start +
                         Time{Rational::make(static_cast<std::int64_t>(first), sourceRate)};
@@ -403,8 +411,17 @@ void AudioMixer::mixInto(std::vector<float>& buffer, const Time& blockStart) {
             if (clip.reversed) {
                 sourceTime = sourceTime - Time{Rational::make(1, sourceRate)};
             }
-            if (sourceTime.isNegative()) {
-                sourceTime = Time{};
+            if (sourceTime < clip.sourceIn) {
+                sourceTime = clip.sourceIn;
+            }
+            if (!(clip.sourceOut > clip.sourceIn)) {
+                continue;
+            }
+            if (sourceTime >= clip.sourceOut) {
+                sourceTime = clip.sourceOut - Time{Rational::make(1, sourceRate)};
+            }
+            if (sourceTime < clip.sourceIn) {
+                sourceTime = clip.sourceIn;
             }
             const double seconds = sourceTime.toDouble();
             sourceTimes.push_back(sourceTime);
