@@ -1,3 +1,5 @@
+> **SUPERSEDED BY THE 2026-12-02 USER DECISION:** NairoClip will adopt existing third-party pretrained checkpoints where their exact weight license, training-data provenance, redistribution rights, dependencies and mobile deployment are cleared. Do not use the from-scratch training decision below as the current strategy. This historical document is retained for audit history only; the new controlling policy is `docs/AI_PRETRAINED_MODEL_ADOPTION_2026-12-02.md`. No model is production-enabled solely by this strategy change.
+
 # NairoClip final AI model architecture lock — 2026-11-30
 
 Status: **architecture and replacement strategy locked; model weights are NOT yet release artifacts**. This document replaces the open-ended candidate-shopping phase for the required feature set. It does not claim that checkpoints have been trained, downloaded, converted, tested, or accepted.
