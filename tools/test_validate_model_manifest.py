@@ -176,6 +176,26 @@ class ManifestPreflightTests(unittest.TestCase):
         data["artifacts"][0]["url"] = "http://example.test/model.onnx"
         self.assertTrue(any("url must be HTTPS" in error for error in validate(data)))
 
+    def test_rejects_https_url_without_hostname(self):
+        data = fixture()
+        data["artifacts"][0]["url"] = "https:///model.onnx"
+        self.assertTrue(any("url must be HTTPS" in error for error in validate(data)))
+
+    def test_rejects_credentials_in_https_url(self):
+        data = fixture()
+        data["artifacts"][0]["url"] = "https://user:secret@example.test/model.onnx"
+        self.assertTrue(any("url must be HTTPS" in error for error in validate(data)))
+
+    def test_rejects_invalid_https_port(self):
+        data = fixture()
+        data["artifacts"][0]["url"] = "https://example.test:99999/model.onnx"
+        self.assertTrue(any("url must be HTTPS" in error for error in validate(data)))
+
+    def test_rejects_whitespace_in_https_url(self):
+        data = fixture()
+        data["artifacts"][0]["url"] = "https://example.test/model file.onnx"
+        self.assertTrue(any("url must be HTTPS" in error for error in validate(data)))
+
     def test_rejects_duplicate_artifact_identity(self):
         data = fixture()
         data["artifacts"].append(copy.deepcopy(data["artifacts"][0]))
