@@ -1010,3 +1010,20 @@ The dataset card is materially stronger than a bare CC-BY tag: it is published b
 - No dataset or model was downloaded; no training, conversion, build, or device test was performed.
 
 Evidence reviewed: NVIDIA dataset card (CC-BY-4.0, commercial-use statement, language counts, SynthDoG provenance); Donut upstream NOTICE (Noto font component under SIL OFL 1.1); Nemotron OCR v2 model card and LICENSE (separate model/code licensing and mixed training-data description).
+
+
+### Video matting: SynHairMan / SynthHair / VideoMaMa — commercial-rights exclusion pass (2026-12-02)
+
+Primary sources:
+- SynHairMan dataset card: https://huggingface.co/datasets/geyongtao/SynHairMan
+- Generative Video Matting official repository: https://github.com/aim-uofa/GVM
+- SynthHair official repository: https://github.com/mkarmann/synth-hair
+- VideoMaMa official repository and license: https://github.com/cvlab-kaist/VideoMaMa
+
+**SynHairMan / Generative Video Matting:** the public dataset card describes approximately 200 synthetic/pseudo-labelled human video clips, each about three seconds, but expressly limits the public BSD-2-Clause grant to academic use and directs commercial users to contact the author. The Hugging Face dataset currently reports no actual dataset files (only a small README/card), so a usable training corpus is not publicly present there. The official GVM repository repeats the academic-only license and commercial-contact requirement. **Disposition: EXCLUDED absent a separate written commercial license covering dataset use, training, derived weights and commercial app distribution.**
+
+**SynthHair:** technically relevant synthetic 4K portrait/hair matting corpus with 16,000 images, alpha mattes, hair-region labels, growth direction and depth. However, the official repository explicitly applies CC-BY-NC-4.0 to the dataset, code and released trained heads; it also notes the DINOv2 backbone is separately Apache-2.0 and points to Epic MetaHuman Creator as the synthetic asset source. The non-commercial dataset license is independently disqualifying for NairoClip. **Disposition: EXCLUDED (CC-BY-NC-4.0); do not use its dataset or trained heads.** The separately Apache-2.0 DINOv2 backbone does not convert the full checkpoint into an unrestricted artifact.
+
+**VideoMaMa / VideoMaMa++:** the official repository states its code is CC-BY-NC-4.0 and its model checkpoints (UNet and DINO projection) are additionally subject to the Stability AI Community License because they build on Stable Video Diffusion. The official repository's inference setup downloads Stable Video Diffusion weights. Its MA-V dataset is still listed as not released in the repository TODO; the project page describes more than 50K real-world videos but does not make the dataset available. **Disposition: EXCLUDED for current NairoClip use (non-commercial code/checkpoint terms and unavailable training dataset); architecture/paper may be studied only as a research reference.**
+
+These results reinforce that synthetic generation does not by itself clear commercial rights: the underlying human/MetaHuman assets, generator license, model prior and downstream checkpoint each need separate review. No matting data or weights were downloaded; no training, conversion, build or device test was performed.
