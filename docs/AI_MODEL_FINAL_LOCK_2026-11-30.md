@@ -172,3 +172,11 @@ To prevent a permissive top-level dataset label from masking third-party terms, 
 - Do not add Ceres Solver, g2o, TheiaSfM, COLMAP, Eigen, SuiteSparse or any other dependency whose normal build introduces MPL/GPL/LGPL or an unreviewed licence.
 - Implement NairoClip bundle adjustment using a custom block-sparse Schur-complement solver (camera 6-DoF blocks and 3D point blocks), with OpenCV core matrix primitives only for small block operations. Keep the solver code NairoClip-owned and covered by the project's permissive licence.
 - Required validation before production: reprojection-error convergence, degeneracy handling, rolling-shutter scenes, loop-closure drift, scale ambiguity, low-texture failure handling, and Android/iOS memory/runtime profiling. No quality claim is made until this benchmark suite runs.
+
+
+## 15. NairoClip-owned model artefact licence
+
+- All NairoClip-authored model implementations, training recipes and final model artefacts (FP16 ONNX weights, tokenizer/vocabulary files, model metadata and export tooling) are to be released under **Apache License 2.0**. No third-party pretrained weights are incorporated.
+- Ship an artefact-level LICENSE and NOTICE alongside each model package. The NOTICE must preserve required CC-BY-4.0 attributions (FLEURS, LibriSpeech, TartanAir V2, Spring), MIT notices (SIDD and any MIT reference-code portions actually reused), and any other applicable notices. CC0 sources remain listed in the source manifest for provenance.
+- Noto font files remain training-tool assets under OFL-1.1 and are not copied into the NairoClip app or model packages. Their font licence and reserved-name conditions remain in the training-source ledger.
+- Apache-2.0 model artefacts do not erase source-dataset obligations: keep the complete source-to-sample manifest and all attribution/consent records with the model release.
