@@ -510,9 +510,9 @@ fun NativeNonEditorUi(
             val selected = asset.fileName in selectedFiles
             Row(
                 Modifier.fillMaxWidth()
-                    .padding(12.dp)
                     .background(if (selected) NcSurface2 else NcSurface, RoundedCornerShape(10.dp))
-                    .clickable(role = Role.Checkbox) { onToggleAsset(asset.fileName) },
+                    .clickable(role = Role.Checkbox) { onToggleAsset(asset.fileName) }
+                    .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Checkbox(checked = selected, onCheckedChange = { onToggleAsset(asset.fileName) })
@@ -830,7 +830,7 @@ private data class NativeStorageSummary(
     }
 }
 @Composable private fun NcTile(label: String, modifier: Modifier, onClick: () -> Unit) {
-    Box(modifier.defaultMinSize(minHeight = 82.dp).padding(12.dp).background(NcSurface, RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.CenterStart) {
+    Box(modifier.defaultMinSize(minHeight = 82.dp).clickable(role = Role.Button, onClick = onClick).background(NcSurface, RoundedCornerShape(12.dp)).padding(12.dp), contentAlignment = Alignment.CenterStart) {
         Text(label, color = NcText, fontWeight = FontWeight.Medium)
     }
 }
@@ -839,9 +839,9 @@ private data class NativeStorageSummary(
     Text(
         label,
         Modifier.defaultMinSize(minHeight = 44.dp)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .clickable(role = Role.Button, onClick = onClick)
             .background(if (selected) NcSurface2 else NcSurface, RoundedCornerShape(18.dp))
-            .clickable(role = Role.Button, onClick = onClick),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         color = if (selected) NcText else NcMuted,
         fontSize = 12.sp
     )
