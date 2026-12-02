@@ -454,6 +454,14 @@ class MainActivity : AppCompatActivity() {
                     android.widget.Toast.LENGTH_LONG
                 ).show()
             }
+            if (result.missingMaterials.isNotEmpty()) {
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    "草稿中有素材文件缺失：" + result.missingMaterials.joinToString("、") +
+                        "。工程已打开，可继续编辑；缺失素材相关片段可能无法预览或导出。",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
                 webView.loadUrl("https://appassets.androidplatform.net/assets/pages/10-editor.html")
             } catch (error: kotlinx.coroutines.CancellationException) {
                 if (pendingEditorPageLoad) {
