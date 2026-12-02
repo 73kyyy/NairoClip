@@ -819,3 +819,58 @@ The Zipformer2 architecture and icefall training code are Apache-2.0. sherpa-onn
 - Existing X-ASR-zh-en published weights remain blocked; do not reuse them.
 - Existing Whisper, MMS, SenseVoice and other third-party weights are not admitted by this route.
 - The approved direction is a new NairoClip bilingual Zipformer2 trained on pinned CC0 Mandarin/English Common Voice releases, with Apache-2.0 icefall/sherpa-onnx code/runtime, subject to full corpus/tokenizer/build audit and quality/device validation.
+
+
+### OCR / video matting / video denoising follow-up — 2026-12-02
+
+Primary sources:
+- OpenOCR upstream README and license: https://github.com/Topdu/OpenOCR
+- UniRec40M dataset card and training instructions: https://huggingface.co/datasets/topdu/UniRec40M
+- Oxford VGG SynthText official terms: https://www.robots.ox.ac.uk/~vgg/data/scenetext/
+- SynthText generator repository: https://github.com/ankush-me/SynthText
+- TextRecognitionDataGenerator: https://github.com/Belval/TextRecognitionDataGenerator
+- NVIDIA OCR-Synthetic-Multilingual-v1 dataset card: https://huggingface.co/datasets/YuanHo/OCR-Synthetic-Multilingual-v1
+- SynHairMan dataset card: https://huggingface.co/datasets/geyongtao/SynHairMan
+- VideoMaMa official repository: https://github.com/SangbeomLim/VideoMaMa_cvlab
+- UVG dataset terms: https://ultravideo.fi/dataset.html
+
+#### OCR: OpenOCR / UniRec40M is not admitted as a ready-made model/data package
+
+OpenOCR source code is Apache-2.0 and offers Chinese/English detection-recognition, mobile models and ONNX export. Its UniRec-0.1B claims training from scratch on UniRec40M and supports Chinese/English text and formula recognition. The UniRec40M dataset card declares Apache-2.0, but its own training instructions identify multiple component corpora/directories (including HierText, HWDB2Train, Chinese/English PDF corpora) and describe a 3.5 TB full dataset. A top-level Apache-2.0 dataset-card label is not sufficient evidence that every upstream image/document, derived page render, handwritten sample, annotation, tokenizer and redistributed artifact has compatible commercial rights. The complete component-level source and rights ledger has not yet been verified. The 0.1B model is also too large to accept without exact artifact-size and mobile-runtime profiling.
+
+**Disposition: OpenOCR code is an architecture/training reference only; UniRec40M and published UniRec weights remain blocked pending a component-by-component rights ledger, tokenizer audit, exact checkpoint license/hash and mobile profiling. No OpenOCR model or data is selected.**
+
+#### OCR synthetic data: generator code is not a blanket data license
+
+The Oxford SynthText page states that selected background images retain their original source terms and must comply with the dataset Terms of Access; its download links are no longer available. The generator repository explicitly says the authors do not own the background-image copyright. Therefore the Apache-2.0 generator code does not clear the generated image corpus for commercial training.
+
+TextRecognitionDataGenerator is an MIT-licensed generator, but every bundled/selected font and every text corpus still needs its own license and provenance. It is a viable tool to generate a new clean-room synthetic corpus only after pinning permissively licensed fonts and text sources and auditing all generator dependencies.
+
+NVIDIA OCR-Synthetic-Multilingual-v1 declares CC-BY-4.0 and commercial/non-commercial intended use. This is a promising independent data lead, not an approved corpus: verify exact files/release hash, source text and font provenance, language/Chinese coverage, redistribution conditions and any embedded assets before use.
+
+**Disposition: do not use the existing SynthText image corpus or any unverified OCR dataset. Prefer a NairoClip-owned synthetic pipeline using individually audited fonts, licensed text sources and generated backgrounds; evaluate NVIDIA's CC-BY-4.0 corpus only after its full provenance audit.**
+
+#### Video matting: new candidates still fail the commercial-rights gate
+
+SynHairMan declares BSD-2-Clause for academic use and explicitly directs commercial users to contact the authors. It is not cleared for commercial training. VideoMaMa's official repository declares CC-BY-NC-4.0 for code and Stability AI Community License for its principal checkpoints; it also depends on Stable Video Diffusion and SAM2. Exclude it from NairoClip commercial deployment.
+
+Longpipe remains blocked as previously recorded: its MIT weight declaration does not resolve the AISegment upstream photo-level copyright/consent gap. BackgroundMattingV2 remains architecture-reference-only because its published training mixture is not fully cleared.
+
+**Disposition: no public video-matting checkpoint is approved. Continue a clean-room training route using commissioned/consented footage and synthetic human/hair/foreground assets whose generator, assets, labels and redistribution rights are all documented.**
+
+#### Video denoising: do not use popular benchmark footage without explicit rights
+
+The UVG dataset page explicitly states its sequences are CC-BY-NC and therefore cannot be used for NairoClip commercial training. The surfaced video-denoising benchmark index also lists CRVD and several other datasets without a verified permissive license; missing license metadata is not permission. Any candidate video corpus must document commercial model-training rights, frame extraction, derivative/label rights and redistribution before admission.
+
+**Disposition: no video-denoising dataset or checkpoint is approved by this update. Continue searching for CC0, CC-BY, Apache/MIT-compatible, or commissioned/consented video sources; record frame-level provenance and exact hashes.**
+
+#### Updated gate status
+
+- OpenOCR: code reference only; UniRec40M / UniRec-0.1B not admitted pending upstream dataset ledger, artifact and tokenizer audit.
+- SynthText corpus: excluded; background image rights remain with original sources and access terms.
+- TRDG: MIT generator reference only; font and text inputs require independent clearance.
+- NVIDIA OCR-Synthetic-Multilingual-v1: promising CC-BY-4.0 data lead; not approved until provenance and release files are audited.
+- SynHairMan: academic-only commercial inquiry required; excluded for now.
+- VideoMaMa: CC-BY-NC code and Stability AI Community License checkpoints; excluded.
+- UVG: CC-BY-NC footage; excluded for commercial training.
+- No new model is selected. No model/data binaries downloaded, no training/export performed, and no Android/iOS runtime or device tests performed. Exact model sizes and aggregate 1.8 GiB footprint remain unmeasured.
