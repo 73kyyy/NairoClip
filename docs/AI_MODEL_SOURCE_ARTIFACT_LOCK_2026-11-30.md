@@ -731,3 +731,68 @@ PVDD is technically relevant because it provides 200 noisy/clean dynamic-video p
 
 **Disposition: DO NOT USE THESE PUBLISHED DATASETS/CHECKPOINTS FOR COMMERCIAL TRAINING OR SHIPPING.** Continue with a rights-cleared synthetic temporal-video corpus or obtain explicit commercial permissions for every upstream video. No PVDD, FastDVDnet, UVG, OpenVid or DOVE artifacts downloaded.
 
+
+
+## 2026-12-02 continuation — depth teacher chain, matting datasets, NERVE license correction
+
+### ZipDepth — explicitly excluded despite MIT code and mobile-oriented checkpoint
+
+Primary sources:
+- Official repository / training / mobile export: https://github.com/fabiotosi92/ZipDepth
+- Official v1.0 release and exact training file list: https://github.com/fabiotosi92/ZipDepth/releases/tag/v1.0
+- Official paper: https://arxiv.org/abs/2607.08771
+
+ZipDepth is technically attractive: 6.1M parameters, a dedicated NPU-friendly checkpoint, ONNX export, and a mobile deployment route. The official repository code is MIT. However, its README explicitly states that training used knowledge distillation from Depth Anything V2 Large to create pseudo-depth labels for approximately 14.1 million images across 17 domains (ACDC, ADE20K, BDD100K, Cityscapes, COCO, DrivingStereo, Flickr1024, Gated2Depth, GoogleLandmarks, HRSI, HoloPix50K, Mapillary, MegaDepth, Object365, OpenImagesv7, SA-1B and Trans10K). The DA V2 Large teacher is explicitly CC-BY-NC-4.0 in its official model license, and the source datasets have mixed and separately applicable terms. The public training file list does not grant rights to the source images or teacher-generated labels.
+
+**Disposition: EXCLUDE THE RELEASED ZIPDEPTH CHECKPOINT AND ITS DERIVATIVES.** Its MIT source-code license does not cure the non-commercial teacher lineage or mixed 17-dataset rights. Do not ship the official checkpoint, use its pseudo-labels, or claim its training data as commercially cleared. A fresh model could reuse only the independently audited architecture after training from scratch on a fully cleared dataset with no DA V2 teacher or other restricted teacher; that would be a new NairoClip model and require fresh training/validation. No ZipDepth artifact downloaded.
+
+### NERVE image super-resolution — correct the license record and keep blocked on source-image rights
+
+Primary sources:
+- Official model card and checkpoint files: https://huggingface.co/Phips/NERVE
+- Official model LICENSE: https://huggingface.co/Phips/NERVE/blob/main/LICENSE
+- Official LUCID CC0 HC 512 dataset card: https://huggingface.co/datasets/Phips/lucid-cc0-v2-hc-512
+- Original AISegment source README (relevant to matting, not NERVE): https://github.com/aisegmentcn/matting_human_datasets
+
+**License correction:** the NERVE model repository metadata and checked LICENSE file declare **Apache-2.0**, not MIT. Use Apache-2.0 for the model code/weights unless a specific file in the release declares a different license. The LUCID HC 512 dataset card declares CC0-1.0. The publisher documents dynamic ONNX and ncnn conversion, and says ONNX Runtime/ncnn parity has been checked; CoreML and other runtimes are described as expected but untested. The repository listing is approximately 265 MB in total, which is not the size of a single production checkpoint; exact artifact sizes must be obtained per file and hash.
+
+The CC0 dataset declaration is useful, but a release-wide CC0 label still does not establish that every source image is free of third-party privacy, publicity, trademark, property or other rights. The exact image manifest and upstream source rights have not yet been audited. The earlier report's claim that this was a model-level MIT license is superseded by this correction.
+
+**Disposition: PRIORITY TECHNICAL LEAD; NOT SELECTED.** Do not bundle until the image-level source manifest and rights are verified, exact 2x/4x ONNX/ncnn files and SHA-256 are pinned, and NairoClip confirms real Android and iOS execution using identical bytes. The publisher's ncnn FP16 files do not by themselves prove true FP16 computation across the entire graph or CoreML parity.
+
+### AISegment / Longpipe matting — upstream README confirms the source-rights gap
+
+Primary sources:
+- AISegment dataset upstream README: https://github.com/aisegmentcn/matting_human_datasets
+- Longpipe's own licensing page: https://longpipe.dev/docs/licensing/
+
+The AISegment upstream README says its 34,427 portrait images originate from Flickr, Baidu and Taobao, with face detection/cropping and alpha annotation. Its repository contains a LICENSE file, but the README does not provide an itemized image-level source license/rightsholder/consent manifest for those third-party photographs. Longpipe's licensing page lists AISegment as MIT and separately says its weights are MIT. The source repository's MIT label alone does not prove that the dataset publisher can grant MIT rights in every original photograph, nor does it document model-training consent for every identifiable subject.
+
+**Disposition: LONGPIPE RELEASED WEIGHTS REMAIN BLOCKED.** The exact upstream rights gap is now documented rather than inferred. Require a source-image manifest and evidence of sublicensing/consent, or train a new NairoClip matting model using only a fully cleared dataset and consented synthetic/commissioned footage. No Longpipe/AISegment files downloaded.
+
+### BackgroundMattingV2 — code is MIT, but its training data is not cleared for NairoClip
+
+Primary sources:
+- Official BackgroundMattingV2 repository: https://github.com/PeterL1n/BackgroundMattingV2
+- Official training documentation and data list: https://github.com/PeterL1n/BackgroundMattingV2/blob/master/documentation/training.md
+- Official license: https://github.com/PeterL1n/BackgroundMattingV2/blob/master/LICENSE
+
+The source code is MIT. Its official training recipe, however, includes VideoMatte240K, Distinctions-646, Adobe Image Matting, DVM Background Set, a background set of 8,000 images crawled from Google and Flickr (not published), COCO, YouTubeVIS 2021 and Supervisely Person. The documentation tells users to contact the Distinctions-646 and Adobe Image Matting authors to acquire those image datasets. The repository does not establish one blanket commercial redistribution/training grant for this entire mixed-source corpus.
+
+**Disposition: DO NOT ADOPT THE PUBLISHED CHECKPOINT OR REPRODUCE THE PUBLISHED TRAINING MIX.** The MIT code is reusable as an architecture reference only after dependency review. A new NairoClip model must use a fully rights-cleared training set and independently generated labels/teachers. This does not override the earlier RVM GPL-3.0 exclusion.
+
+### Depth training-data fallback — Hypersim is not in the current allowlist
+
+Primary source:
+- Hypersim official dataset/repository license information: https://github.com/apple/ml-hypersim
+
+Hypersim provides high-quality synthetic RGB/depth pairs, but its published license is CC-BY-SA 3.0. This is a share-alike license and outside the current NairoClip approved dataset allowlist. Do not use it for NairoClip training unless the user explicitly changes the licensing policy after legal review. It is not a substitute for a CC0 or independently commissioned synthetic depth corpus.
+
+### Updated disposition
+
+- ZipDepth: excluded due to Depth Anything V2 Large teacher (CC-BY-NC) and mixed 17-domain source data.
+- NERVE: Apache-2.0 model, CC0-labeled data; source-image rights and exact artifact/dual-platform validation remain open. Priority lead only.
+- Longpipe: blocked by AISegment source-image rights/consent evidence gap.
+- BackgroundMattingV2: MIT code only; published training data mix not cleared.
+- Hypersim: CC-BY-SA 3.0, outside current dataset allowlist.
+- No new model is approved by this update. No model/data binaries downloaded, no training or conversion performed, and no Android/iOS test or exact aggregate footprint is claimed.
