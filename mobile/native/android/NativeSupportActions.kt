@@ -117,21 +117,55 @@ object NativeSupportActions {
         false
     }
 
-    fun shareCrashLog(context: Context): Boolean {
-        val content = readCrashLog(context)
-        if (content.isBlank()) return false
+    data class CrashLogShareResult(
+        val logAvailable: Boolean,
+        val hasContent: Boolean,
+        val chooserOpened: Boolean,
+        val errorMessage: String? = null
+    )
+
+    fun shareCrashLogResult(context: Context): CrashLogShareResult {
+        val read = readCrashLogResult(context)
+        if (!read.available) {
+            return CrashLogShareResult(
+                logAvailable = false,
+                hasContent = false,
+                chooserOpened = false,
+                errorMessage = read.errorMessage ?: "诊断日志读取失败"
+            )
+        }
+        if (read.content.isBlank()) {
+            return CrashLogShareResult(
+                logAvailable = true,
+                hasContent = false,
+                chooserOpened = false
+            )
+        }
         return try {
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_SUBJECT, "NairoClip 崩溃诊断日志")
-                putExtra(Intent.EXTRA_TEXT, content)
+                putExtra(Intent.EXTRA_TEXT, read.content)
                 if (!isActivityContext(context)) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(Intent.createChooser(send, "导出诊断日志"))
-            true
-        } catch (e: Throwable) {
+            CrashLogShareResult(
+                logAvailable = true,
+                hasContent = true,
+                chooserOpened = true
+            )
+        } catch (e: Exception) {
             Log.w(TAG, "Unable to share crash log", e)
-            false
+            CrashLogShareResult(
+                logAvailable = true,
+                hasContent = true,
+                chooserOpened = false,
+                errorMessage = "无法打开系统分享面板"
+            )
         }
     }
+
+    /** Legacy WebView bridge contract: true means chooser opened, not sent. */
+    fun shareCrashLog(context: Context): Boolean =
+        shareCrashLogResult(context).chooserOpened
 }
