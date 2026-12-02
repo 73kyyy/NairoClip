@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Unit tests for the pre-download model-manifest admission gate."""
+import copy
+import unittest
+
+from validate_model_manifest import MAX_MODEL_BYTES, validate
+
+
+def fixture():
+    return {
+        "schema_version": 2,
+        "manifest_version": "test-1",
+        "max_models_bytes": 1024,
+        "artifacts": [{
+            "model_id": "fixture_model",
+            "version": "1.0",
+            "upstream_revision": "0123456789abcdef0123456789abcdef01234567",
+            "path": "weights/model.onnx",
+            "url": "https://example.test/model.onnx",
+            "size_bytes": 10,
+            "sha256": "a" * 64,
+            "precision": "fp16",
+            "storage_precision": "fp16",
+            "license": "CC-BY-4.0",
+            "license_url": "https://creativecommons.org/licenses/by/4.0/",
+            "attribution_text": "Author, CC BY 4.0; unchanged.",
+            "runtime_version": "onnxruntime-1.22.0",
+            "opset": 17,
+            "input_signature": [{"name": "input", "dtype": "float32", "shape": [1, 3, 64, 64]}],
+            "output_signature": [{"name": "output", "dtype": "float32", "shape": [1, 3, 64, 64]}],
+            "platforms": ["android-arm64", "ios-arm64"],
+            "delivery": "download",
+            "commercial_use_approved": True,
+            "weight_redistribution_approved": True,
+            "training_data_rights": {
+                "status": "approved",
+                "commercial_training_approved": True,
+                "derived_weights_distribution_approved": True,
+                "third_party_assets_reviewed": True,
+                "datasets": [{
+                    "name": "Dataset",
+                    "version": "1.0",
+                    "license": "CC0-1.0",
+                    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+                    "source_url": "https://example.test/dataset",
+                    "attribution_text": "Dataset source.",
+                    "content_manifest_sha256": "b" * 64,
+                    "commercial_use": True,
+                    "derived_weights_allowed": True,
+                }],
+                "evidence_urls": ["https://example.test/rights"],
+            },
+        }],
+    }
+
+
+class ManifestPreflightTests(unittest.TestCase):
+    def test_accepts_fully_cleared_cc_by_artifact(self):
+        self.assertEqual(validate(fixture()), [])
+
+    def test_rejects_missing_model_attribution(self):
+        data = fixture()
+        data["artifacts"][0]["attribution_text"] = "  "
+        self.assertTrue(any("attribution_text" in error for error in validate(data)))
+
+    def test_rejects_missing_mobile_platform(self):
+        data = fixture()
+        data["artifacts"][0]["platforms"] = ["android-arm64"]
+        self.assertTrue(any("both Android arm64 and iOS arm64" in error for error in validate(data)))
+
+    def test_rejects_restricted_training_data(self):
+        data = fixture()
+        data["artifacts"][0]["training_data_rights"]["datasets"][0]["license"] = "CC-BY-NC-4.0"
+        self.assertTrue(any("dataset[0] license" in error for error in validate(data)))
+
+    def test_rejects_unsafe_path(self):
+        data = fixture()
+        data["artifacts"][0]["path"] = "../escape.onnx"
+        self.assertTrue(any("unsafe" in error for error in validate(data)))
+
+    def test_rejects_invalid_tensor_signature(self):
+        data = fixture()
+        data["artifacts"][0]["input_signature"] = [{"name": "input"}]
+        self.assertTrue(any("input_signature entries" in error for error in validate(data)))
+
+    def test_rejects_manifest_total_over_budget(self):
+        data = fixture()
+        data["artifacts"][0]["size_bytes"] = 1025
+        self.assertTrue(any("artifact total exceeds" in error for error in validate(data)))
+
+    def test_rejects_budget_above_1_8_gib(self):
+        data = fixture()
+        data["max_models_bytes"] = MAX_MODEL_BYTES + 1
+        self.assertTrue(any("max_models_bytes" in error for error in validate(data)))
+
+    def test_rejects_non_https_model_url(self):
+        data = fixture()
+        data["artifacts"][0]["url"] = "http://example.test/model.onnx"
+        self.assertTrue(any("url must be HTTPS" in error for error in validate(data)))
+
+    def test_rejects_duplicate_artifact_identity(self):
+        data = fixture()
+        data["artifacts"].append(copy.deepcopy(data["artifacts"][0]))
+        self.assertTrue(any("duplicates model_id/path" in error for error in validate(data)))
+
+
+if __name__ == "__main__":
+    unittest.main()
