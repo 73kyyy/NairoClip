@@ -516,9 +516,7 @@ fun NativeNonEditorUi(
             NcAction("查看会员方案", onMembership)
         }
         NcAccordion("通用设置", expandedGroup == "general", { onToggleGroup("general") }) {
-            NcOptionRow("语言", listOf("简体中文", "繁體中文", "English"), preferences.language) {
-                scope.launch { NativePreferencesRepository.setLanguage(context, it) }
-            }
+            NcMutedText("界面语言目前仅支持简体中文；多语言界面尚未接入。")
             NcOptionRow("外观", listOf("跟随系统", "深色", "浅色"), preferences.appearance) {
                 scope.launch { NativePreferencesRepository.setAppearance(context, it) }
             }
