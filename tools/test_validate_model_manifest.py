@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Unit tests for the pre-download model-manifest admission gate."""
 import copy
+import json
 import unittest
+from pathlib import Path
 
 from validate_model_manifest import MAX_MODEL_BYTES, validate
 
@@ -58,6 +60,30 @@ def fixture():
 
 
 class ManifestPreflightTests(unittest.TestCase):
+    def test_json_schema_allowlists_match_preflight(self):
+        schema_path = Path(__file__).resolve().parents[1] / "config/ai-models/manifest.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        artifact = schema["properties"]["artifacts"]["items"]
+        model_licenses = set(artifact["properties"]["license"]["enum"])
+        data_licenses = set(artifact["properties"]["training_data_rights"]["properties"]["datasets"]["items"]["properties"]["license"]["enum"])
+        from validate_model_manifest import MODEL_LICENSES, DATA_LICENSES
+        self.assertEqual(model_licenses, set(MODEL_LICENSES))
+        self.assertEqual(data_licenses, set(DATA_LICENSES))
+        self.assertNotIn("CC-BY-2.0", data_licenses)
+        self.assertNotIn("CC-BY-3.0", data_licenses)
+
+    def test_json_schema_tensor_shape_contract(self):
+        schema_path = Path(__file__).resolve().parents[1] / "config/ai-models/manifest.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        artifact = schema["properties"]["artifacts"]["items"]
+        tensor = artifact["properties"]["input_signature"]["items"]
+        self.assertEqual(set(tensor["required"]), {"name", "dtype", "shape"})
+        self.assertFalse(tensor["additionalProperties"])
+        shape_items = tensor["properties"]["shape"]["items"]["oneOf"]
+        self.assertEqual(shape_items[0]["type"], "integer")
+        self.assertEqual(shape_items[1]["type"], "null")
+        self.assertGreaterEqual(artifact["properties"]["platforms"]["minItems"], 2)
+
     def test_accepts_fully_cleared_cc_by_artifact(self):
         self.assertEqual(validate(fixture()), [])
 
