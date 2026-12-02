@@ -2,7 +2,7 @@
    ---------------------------------------------------------------------------
    页面结构：
      03-auth.html     方式列表（手机号 / 微信 / QQ / Apple）→ 点哪个跳哪个
-     03a-phone.html   手机号 + 短信验证码
+     03a-phone.html   手机号登录说明（短信服务尚未接入）
      03b/03c/03d      微信 / QQ / Apple 授权页
    平台：Apple 仅 iOS。列表页在非 iOS 上移除该按钮；03d 页在非 iOS 上直接拒绝。
    登录仍非使用前提：「稍后再说」随时可跳过。
@@ -114,7 +114,8 @@ function launchAuthorize(provider) {
   }
 }
 
-/* 原生层授权完成后调用它落登录态。
+/* 原生层授权完成后回调授权结果。
+   在服务端会话验证与安全会话存储尚未接入前，不建立 NairoClip 登录态。
    用法（平台层）：
      Android: webView.evaluateJavascript("NC_AUTH_DONE('wechat', {...})", null)
      iOS    : evaluateJavaScript("NC_AUTH_DONE('wechat', {...})")
