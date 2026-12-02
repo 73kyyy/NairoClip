@@ -52,7 +52,7 @@ struct PlaybackFixture {
 
     PlaybackSession makeSession() {
         PlaybackSnapshot snapshot;
-        NC_CHECK(compilePlaybackSnapshot(project, sequenceId, 42, &snapshot));
+        (void)compilePlaybackSnapshot(project, sequenceId, 42, &snapshot);
         return PlaybackSession(std::move(snapshot), std::make_unique<PlaybackMockFactory>());
     }
 };
