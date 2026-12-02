@@ -100,7 +100,17 @@ function bindSelect(id, key, defVal, onChange) {
 
 /* ---------- 账号 ---------- */
 function readUser() {
-  try { return JSON.parse(localStorage.getItem(LS_USER) || 'null'); } catch (e) { return null; }
+  try {
+    const user = JSON.parse(localStorage.getItem(LS_USER) || 'null');
+    if (user && user.loggedIn === true && user.sessionValidated !== true) {
+      localStorage.removeItem(LS_USER);
+      return null;
+    }
+    return user;
+  } catch (e) {
+    try { localStorage.removeItem(LS_USER); } catch (_) {}
+    return null;
+  }
 }
 
 const METHOD_LABEL = { phone: '手机号', wechat: '微信', qq: 'QQ', apple: 'Apple ID' };
