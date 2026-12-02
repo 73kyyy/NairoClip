@@ -275,13 +275,23 @@ NC_TEST(MediaOffline, RelinkSingleWithDigestVerify) {
     OfflineFixture fx;
     MemoryProbe probe;
     probe.files["/new/a.mp4"] = "hello";
-    // 摘要一致 → 成功
-    const RelinkResult r = relinkAsset(*fx.editor, fx.project, fx.assetId, "/new/a.mp4", &probe,
+    const AssetId stableAssetId = fx.assetId;
+    const std::string stableName = fx.asset()->name;
+    const MediaType stableType = fx.asset()->type;
+    const Time stableDuration = fx.asset()->duration;
+    // 摘要一致 → 更新路径，但不能删除/重建素材实体。
+    const RelinkResult r = relinkAsset(*fx.editor, fx.project, stableAssetId, "/new/a.mp4", &probe,
                                        fx.asset()->contentSha256);
     NC_CHECK(r.result.isOk());
     NC_CHECK_EQ(r.relinked, std::size_t(1));
-    NC_CHECK_EQ(fx.asset()->path, std::string("/new/a.mp4"));
-    NC_CHECK(!fx.asset()->offline);
+    const MediaAsset* relinked = fx.project.findAsset(stableAssetId);
+    NC_CHECK(relinked != nullptr);
+    NC_CHECK_EQ(relinked->id.value, stableAssetId.value);
+    NC_CHECK_EQ(relinked->name, stableName);
+    NC_CHECK_EQ(relinked->type, stableType);
+    NC_CHECK_EQ(relinked->duration, stableDuration);
+    NC_CHECK_EQ(relinked->path, std::string("/new/a.mp4"));
+    NC_CHECK(!relinked->offline);
 }
 
 NC_TEST(MediaOffline, RelinkRejectsDigestMismatch) {
