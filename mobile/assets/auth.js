@@ -15,8 +15,6 @@ const qp = new URLSearchParams(location.search);
 const LS_USER = 'nairoclip.user';
 const LS_AGREED = 'nairoclip.agreedDocs';
 
-/* 沙箱无短信网关：本地体验模式显式标注，不伪装真实发送 */
-const SMS_MODE = 'local';
 
 /* 当前页身份：由 body 上的 data-page 决定（auth / phone / wechat / qq / apple） */
 const PAGE = document.body.dataset.page || 'auth';
@@ -146,6 +144,12 @@ window.NC_AUTH_DONE = function (provider, payload) {
     toast((PROVIDER_NAME[provider] || '授权') + '失败：' + (p.error || '用户取消或授权被拒'));
     return;
   }
+  // A provider OAuth profile is not an NairoClip account session. Never create
+  // local logged-in state until a trusted server session has been validated.
+  if (p.sessionValidated !== true) {
+    toast((PROVIDER_NAME[provider] || '第三方') + '授权已完成，但服务器会话验证尚未接入，当前仍未登录');
+    return;
+  }
   const name = p.nickname || p.name ||
                ({ wechat: '微信用户', qq: 'QQ 用户', apple: 'Apple 用户' }[provider] || '用户');
   persistLogin(name, { method: provider, uid: p.uid, avatar: p.avatar });
@@ -209,99 +213,14 @@ if ($('btn-back') && PAGE !== 'auth') {
 
 /* ---------- 手机号页 ---------- */
 if (PAGE === 'phone') {
-  const S = { phone: '', code: '', sending: false, countdown: 0, timer: null, demoCode: '' };
-
-  const isPhone = (v) => /^1[3-9]\d{9}$/.test(v);
-  const isCode = (v) => /^\d{6}$/.test(v);
-
-  function setErr(which, msg) {
-    const el = $('err-' + which);
-    const fld = $('field-' + which);
-    if (!el || !fld) return;
-    if (msg) { el.textContent = msg; el.hidden = false; fld.classList.add('bad'); }
-    else { el.hidden = true; fld.classList.remove('bad'); }
+  const body = document.querySelector('.form-body');
+  if (body) {
+    body.replaceChildren();
+    const notice = document.createElement('p');
+    notice.className = 'form-lead';
+    notice.textContent = '短信验证码服务尚未接入，当前无法通过手机号登录或创建账号。请返回登录方式页面。';
+    body.appendChild(notice);
   }
-
-  function refreshSubmit() {
-    const btn = $('btn-submit');
-    if (btn) btn.disabled = !(isPhone(S.phone) && isCode(S.code) && agreed());
-  }
-
-  function refreshSend() {
-    const btn = $('btn-send');
-    if (!btn) return;
-    if (S.countdown > 0) { btn.disabled = true; btn.textContent = `${S.countdown}s`; return; }
-    btn.disabled = !isPhone(S.phone) || S.sending;
-    btn.textContent = S.sending ? '发送中…' : '获取验证码';
-  }
-
-  $('phone').addEventListener('input', (e) => {
-    const raw = e.target.value.replace(/\D/g, '').slice(0, 11);
-    e.target.value = raw;
-    S.phone = raw;
-    $('btn-clear').hidden = raw.length === 0;
-    setErr('phone', raw.length === 11 && !isPhone(raw) ? '请填写有效的 11 位手机号' : '');
-    refreshSend();
-    refreshSubmit();
-  });
-
-  $('btn-clear').addEventListener('click', () => {
-    $('phone').value = '';
-    S.phone = '';
-    $('btn-clear').hidden = true;
-    setErr('phone', '');
-    refreshSend();
-    refreshSubmit();
-    $('phone').focus();
-  });
-
-  $('code').addEventListener('input', (e) => {
-    const raw = e.target.value.replace(/\D/g, '').slice(0, 6);
-    e.target.value = raw;
-    S.code = raw;
-    setErr('code', raw && !isCode(raw) ? '验证码为 6 位数字' : '');
-    refreshSubmit();
-  });
-
-  $('agree').addEventListener('change', refreshSubmit);
-
-  $('btn-send').addEventListener('click', () => {
-    if (!isPhone(S.phone) || S.countdown > 0 || S.sending) return;
-    S.sending = true;
-    refreshSend();
-    setTimeout(() => {
-      S.sending = false;
-      if (SMS_MODE === 'local') {
-        S.demoCode = String(Math.floor(100000 + Math.random() * 900000));
-        toast(`本地体验模式：验证码 ${S.demoCode}（未真实发送短信）`);
-        $('code').focus();
-      }
-      S.countdown = 60;
-      refreshSend();
-      S.timer = setInterval(() => {
-        S.countdown -= 1;
-        if (S.countdown <= 0) { clearInterval(S.timer); S.timer = null; }
-        refreshSend();
-      }, 1000);
-    }, 420);
-  });
-
-  $('btn-submit').addEventListener('click', () => {
-    if (!isPhone(S.phone)) { setErr('phone', '请填写有效手机号'); return; }
-    if (!isCode(S.code)) { setErr('code', '请填写 6 位验证码'); return; }
-    if (!agreed()) { toast('请先阅读并同意用户协议与隐私政策'); return; }
-    if (SMS_MODE === 'local' && S.demoCode && S.code !== S.demoCode) {
-      setErr('code', '验证码不正确（见上方提示）');
-      return;
-    }
-    const masked = S.phone.slice(0, 3) + '****' + S.phone.slice(7);
-    persistLogin(`创作者 ${S.phone.slice(-4)}`, { phone: masked, method: 'phone' });
-    toast('已登录');
-    setTimeout(goHome, 460);
-  });
-
-  refreshSend();
-  refreshSubmit();
 }
 
 /* ---------- 协议文档 ---------- */
