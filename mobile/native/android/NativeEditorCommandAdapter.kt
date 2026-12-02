@@ -578,7 +578,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             }
             if (!created.ok) return@withEditorStateLock Result(false, error = created.error ?: "创建文字片段失败")
             val state = readEditorStateSnapshotLocked()
-            if (!state.ok) return@withEditorStateLock Result(false, error = state.error ?: "文字已创建，但读取时间轴失败")
+            if (!state.ok) return@withEditorStateLock Result(false, error = state.error ?: "文字已创建，但读取时间轴失败", stateMayHaveChanged = true)
             Result(true, TextClipMutationResult(created.value!!, state.value!!))
         }
     }
@@ -897,7 +897,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             }
             if (!created.ok) return@withEditorStateLock Result(false, error = created.error ?: "定格失败")
             val state = readEditorStateSnapshotLocked()
-            if (!state.ok) return@withEditorStateLock Result(false, error = state.error ?: "定格已执行，但工程状态读取失败")
+            if (!state.ok) return@withEditorStateLock Result(false, error = state.error ?: "定格已执行，但工程状态读取失败", stateMayHaveChanged = true)
             Result(true, ClipMutationResult(state.value!!, created.value))
         }
     }
@@ -954,7 +954,8 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         if (!state.ok) {
             return@withEditorStateLock Result(
                 false,
-                error = state.error ?: "操作已执行，但编辑后状态读取失败"
+                error = state.error ?: "操作已执行，但编辑后状态读取失败",
+                stateMayHaveChanged = true
             )
         }
         Result(true, ClipMutationResult(state.value!!, changed.value))
@@ -1036,11 +1037,12 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             if (!refreshed.ok) {
                 return@withEditorStateLock Result(
                     false,
-                    error = refreshed.error ?: "标记已删除，但刷新工程状态失败"
+                    error = refreshed.error ?: "标记已删除，但刷新工程状态失败",
+                    stateMayHaveChanged = true
                 )
             }
             if (refreshed.value?.timeline?.markers?.any { it.id == markerId } != false) {
-                return@withEditorStateLock Result(false, error = "删除后快照仍包含该标记，请刷新工程状态")
+                return@withEditorStateLock Result(false, error = "删除后快照仍包含该标记，请刷新工程状态", stateMayHaveChanged = true)
             }
             refreshed
         }
@@ -1823,11 +1825,11 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             if (!changed.ok) return@withEditorStateLock Result(false, error = changed.error ?: "设置 RGB 曲线失败")
             val authoritativeGrade = readClipColorGrade(target)
             if (!authoritativeGrade.ok) {
-                return@withEditorStateLock Result(false, error = authoritativeGrade.error ?: "读取 RGB 曲线回读失败")
+                return@withEditorStateLock Result(false, error = authoritativeGrade.error ?: "读取 RGB 曲线回读失败", stateMayHaveChanged = true)
             }
             val editorState = readEditorStateSnapshotLocked()
             if (!editorState.ok) {
-                return@withEditorStateLock Result(false, error = editorState.error ?: "读取撤销状态失败")
+                return@withEditorStateLock Result(false, error = editorState.error ?: "读取撤销状态失败", stateMayHaveChanged = true)
             }
             Result(
                 true,
