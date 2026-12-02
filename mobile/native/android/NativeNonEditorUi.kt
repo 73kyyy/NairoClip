@@ -402,7 +402,7 @@ fun NativeNonEditorUi(
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
       Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 28.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).background(NcSurface, CircleShape).clickable(onClick = onAccount), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(48.dp).background(NcSurface, CircleShape).clickable(role = Role.Button, onClick = onAccount), contentAlignment = Alignment.Center) {
                 Text("N", color = NcText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
             NcGearButton(onClick = onSettings)
