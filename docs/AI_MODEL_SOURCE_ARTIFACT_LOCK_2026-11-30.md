@@ -683,3 +683,20 @@ Primary sources:
 The official catalogue now documents PP-OCRv6 Tiny and Small recognition tiers (about 4.4 MB and 20.4 MB respectively in the publisher's table) and reports PP-OCRv6 Small recognition accuracy of 81.3% on its internal multi-scenario evaluation set. The same documentation explicitly warns that PP-OCRv6 metrics use an internal evaluation set and are not directly comparable to PP-OCRv5/v4 general evaluation results. The smaller model tier helps capacity planning but does not resolve the missing complete training-data/rightsholder ledger or the dictionary/sidecar provenance. Do not treat the published metric as an independent benchmark.
 
 **Disposition: PP-OCRv6 Small remains blocked; Tiny is not promoted as a replacement.** Keep the exact detector/recognizer and dictionary group fail-closed until all provenance and mobile quality gates clear. No OCR artifact downloaded.
+
+
+### NAFNet-SIDD clean-room still-image denoiser — strongest new training path
+
+Primary sources:
+- Official NAFNet implementation and MIT source: https://github.com/megvii-research/NAFNet
+- Official SIDD dataset page and MIT declaration: https://abdokamel.github.io/sidd/index.html
+- Official NAFNet SIDD training instructions: https://github.com/megvii-research/NAFNet/blob/main/docs/SIDD.md
+- Exact official width-32 SIDD training configuration: https://github.com/megvii-research/NAFNet/blob/main/options/train/SIDD/NAFNet-width32.yml
+
+This is materially stronger than adopting the third-party NAFNet-SIDD checkpoint. The official SIDD site states that the dataset and associated code repositories are MIT-licensed. The official NAFNet SIDD training configuration specifies the NAFNet width-32 architecture, uses paired SIDD noisy/ground-truth crops, and explicitly sets both `pretrain_network_g: ~` and `resume_state: ~`; this is a from-scratch training configuration with no pretrained generator checkpoint or teacher dependency. The upstream NAFNet repository is MIT, while the referenced BasicSR-derived training components are separately permissively licensed and must be pinned/audited with the build environment.
+
+**Disposition: PREFERRED CLEAN-ROOM TRAINING ROUTE FOR STILL-IMAGE DENOISE; NOT A SELECTED/BUILT MODEL YET.** Use the official MIT SIDD release and the official NAFNet width-32 architecture/config as a starting point, but create a NairoClip-owned training run with a pinned SIDD revision, per-file manifest/hashes, speaker/subject/privacy-safe handling, audited MIT/Apache dependencies, fixed train/validation/test splits, and no imported third-party checkpoint. Then export a shared Android/iOS ONNX artifact, verify actual FP16 graph computation, and benchmark against SIDD and independent real-phone footage. The official checkpoint and third-party LiteRT conversion are not the NairoClip artifact and are not approved by this entry. This path covers still-image denoise only; it does not solve temporal video denoise. No SIDD data or model binary was downloaded and no training was started.
+
+### Video denoise remains a separate unresolved task
+
+Do not extend the still-image SIDD/NAFNet result to video denoising by simply processing frames independently. Temporal video denoise requires motion-aware temporal consistency and explicit tests for ghosting, detail loss, occlusion/disocclusion, scene cuts and flicker. Published ViDNet weights remain excluded pending complete DAVIS/Vimeo-90K rights and mobile FP16 support. A clean temporal model may be trained from procedurally generated, rights-cleared video sequences, but the synthetic asset/source ledger and generalization to real mobile footage must be established before it can be selected.
