@@ -149,3 +149,36 @@ NC_TEST(ExportPlan, CompilesTransitions) {
     NC_CHECK(rt.end == Rational::make(5, 2));
     NC_CHECK(rt.fromClip == track->clips[0].id);
 }
+
+NC_TEST(PlaybackSnapshot, OwnsProjectAndRenderPlan) {
+    Fixture f;
+    const TrackId video = f.addTrack(TrackType::Video, "V1");
+    f.addClip(video, Rational::make(0), Rational::make(4));
+    f.project.assets[0].path = "/media/original.mp4";
+
+    PlaybackSnapshot snapshot;
+    NC_CHECK(compilePlaybackSnapshot(f.project, f.seqId, 42, &snapshot));
+    NC_CHECK_EQ(snapshot.sourceRevision, std::uint64_t(42));
+    NC_CHECK_EQ(snapshot.project.assets[0].path, std::string("/media/original.mp4"));
+    NC_CHECK_EQ(snapshot.plan.tracks.size(), std::size_t(1));
+    NC_CHECK_EQ(snapshot.plan.tracks[0].clips.size(), std::size_t(1));
+    NC_CHECK_EQ(snapshot.plan.tracks[0].clips[0].assetPath, std::string("/media/original.mp4"));
+
+    // UI 编辑原工程后，播放快照及其渲染计划保持创建时的内容。
+    f.project.assets[0].path = "/media/relinked.mp4";
+    f.track(video)->hidden = true;
+    f.track(video)->clips[0].enabled = false;
+    NC_CHECK_EQ(snapshot.project.assets[0].path, std::string("/media/original.mp4"));
+    NC_CHECK(!snapshot.plan.tracks[0].hidden);
+    NC_CHECK_EQ(snapshot.plan.tracks[0].clips.size(), std::size_t(1));
+    NC_CHECK_EQ(snapshot.plan.tracks[0].clips[0].assetPath, std::string("/media/original.mp4"));
+}
+
+NC_TEST(PlaybackSnapshot, RejectsMissingSequenceWithoutChangingOutput) {
+    Fixture f;
+    PlaybackSnapshot snapshot;
+    snapshot.sourceRevision = 77;
+    NC_CHECK(!compilePlaybackSnapshot(f.project, SequenceId{999999}, 12, &snapshot));
+    NC_CHECK_EQ(snapshot.sourceRevision, std::uint64_t(77));
+    NC_CHECK(!compilePlaybackSnapshot(f.project, f.seqId, 12, nullptr));
+}
