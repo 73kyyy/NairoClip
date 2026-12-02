@@ -51,7 +51,7 @@ class NativeTimelineSnapshotValidationTest {
 
     private fun stateWithClipMetadata(metadata: String): String = """
         {"ok":true,"result":{
-          "project":{"name":"test","duration_us":5000000},
+          "project":{"name":"test","width":1080,"height":1920,"duration_us":5000000},
           "assets":[{"id":7,"name":"素材"}],
           "tracks":[{"id":1,"name":"V1","hidden":0,"muted":0,"locked":0,
             "clips":[{"id":2,"asset_id":7,"start_us":0,"duration_us":2000000,
@@ -59,6 +59,24 @@ class NativeTimelineSnapshotValidationTest {
           ]
         }}
     """.trimIndent()
+
+    @Test
+    fun parsesCanvasDimensionsFromAuthoritativeProjectSnapshot() {
+        val snapshot = NativeTimelineSnapshot.tryFromEngineState(stateWithClipMetadata(""))
+        assertNotNull(snapshot)
+        assertEquals(1080, snapshot!!.canvasWidth)
+        assertEquals(1920, snapshot.canvasHeight)
+    }
+
+    @Test
+    fun rejectsMissingOrOutOfRangeCanvasDimensions() {
+        val missing = stateWithClipMetadata("").replace(",\"width\":1080,\"height\":1920", "")
+        assertNull(NativeTimelineSnapshot.tryFromEngineState(missing))
+        val tooWide = stateWithClipMetadata("").replace("\"width\":1080", "\"width\":8193")
+        assertNull(NativeTimelineSnapshot.tryFromEngineState(tooWide))
+        val tooShort = stateWithClipMetadata("").replace("\"height\":1920", "\"height\":15")
+        assertNull(NativeTimelineSnapshot.tryFromEngineState(tooShort))
+    }
 
     @Test
     fun parsesLinearSourceRangeAndSpeedMetadata() {
