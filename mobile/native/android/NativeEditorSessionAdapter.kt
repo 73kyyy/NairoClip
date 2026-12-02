@@ -25,6 +25,8 @@ data class NativeEditorSessionResult(
     val message: String,
     val importedCount: Int = 0,
     val failedMaterials: List<String> = emptyList(),
+    /** Asset paths retained in the project document but absent from local storage. */
+    val missingMaterials: List<String> = emptyList(),
     val savedDraftFile: String? = null,
     /** False means the previous live engine state could not be restored; keep WebView paused. */
     val fallbackSafe: Boolean = true
@@ -151,6 +153,7 @@ class NativeEditorSessionAdapter(
         val fileName = request.projectFile ?: return failure(request.mode, "缺少草稿文件名")
         val text = NativeProjectRepository.readDraftText(context, fileName)
             ?: return failure(request.mode, "草稿不存在、为空或无法读取")
+        val missingMaterials = findMissingProjectAssets(text)
         // Always load into a fresh handle so a failed/partial load cannot contaminate
         // the previously active native project session.
         if (!engine.startNewProjectSession()) {
@@ -164,7 +167,12 @@ class NativeEditorSessionAdapter(
         return NativeEditorSessionResult(
             success = true,
             mode = request.mode,
-            message = "工程已载入",
+            message = if (missingMaterials.isEmpty()) {
+                "工程已载入"
+            } else {
+                "工程已载入，但有 " + missingMaterials.size + " 个素材文件缺失；对应片段可能无法预览或导出"
+            },
+            missingMaterials = missingMaterials,
             savedDraftFile = fileName
         )
     }
@@ -268,6 +276,32 @@ class NativeEditorSessionAdapter(
             importedCount = imported.size,
             savedDraftFile = draft.fileName
         )
+    }
+
+    /**
+     * NCLIP stores each asset filesystem path. Loading validates project structure,
+     * not file existence, so detect offline media before handing the session to UI.
+     * Missing media is a warning, not a load blocker: the project remains editable.
+     */
+    private fun findMissingProjectAssets(projectText: String): List<String> {
+        val assets = runCatching { JSONObject(projectText).optJSONArray("assets") }.getOrNull()
+            ?: return emptyList()
+        val missing = linkedSetOf<String>()
+        for (index in 0 until assets.length()) {
+            val asset = assets.optJSONObject(index) ?: continue
+            val path = asset.optString("path").trim()
+            if (path.isEmpty()) continue
+            val localPath = if (path.startsWith("file://", ignoreCase = true)) {
+                runCatching { android.net.Uri.parse(path).path }.getOrNull().orEmpty()
+            } else path
+            if (localPath.isEmpty() || !java.io.File(localPath).isFile) {
+                val name = asset.optString("name").ifBlank {
+                    java.io.File(path).name.ifBlank { path }
+                }
+                missing += name
+            }
+        }
+        return missing.toList()
     }
 
     /** Restore the pre-handoff project into a fresh handle after a failed transaction. */
