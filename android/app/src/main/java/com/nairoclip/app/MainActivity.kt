@@ -521,12 +521,12 @@ class MainActivity : AppCompatActivity() {
             if (result.missingMaterials.isNotEmpty()) {
                 val draftFile = activeDraftFile
                 if (!draftFile.isNullOrBlank()) {
-                    lifecycleScope.launch {
-                        pendingOfflineRelinks.clear()
-                        pendingOfflineRelinks.addAll(
-                            sessionCoordinator?.listMissingAssets(draftFile).orEmpty()
-                        )
-                    }
+                    // Populate the prompt queue before navigation starts; onPageFinished
+                    // consumes it only after the editor document is ready.
+                    pendingOfflineRelinks.clear()
+                    pendingOfflineRelinks.addAll(
+                        sessionCoordinator?.listMissingAssets(draftFile).orEmpty()
+                    )
                 }
             }
                 webView.loadUrl("https://appassets.androidplatform.net/assets/pages/10-editor.html")
