@@ -96,6 +96,8 @@ double AudioMixer::dbToLinear(double db) {
 bool AudioMixer::prepare(const ExportPlan& plan, const Project& project) {
     clips_.clear();
     readers_.clear();
+    mixReadStates_.clear();
+    mixReaders_.clear();
     duckPlans_.clear();
     denoiseStates_.clear();
     denoiseReaders_.clear();
@@ -359,14 +361,14 @@ void AudioMixer::mixInto(std::vector<float>& buffer, const Time& blockStart) {
         if (clip.timelineEnd <= blockStart || clip.timelineStart >= blockEnd) {
             continue;
         }
-        // 确保 reader 已打开
-        auto it = readers_.find(clip.asset.value);
-        if (it == readers_.end()) {
+        // 每片段独立 reader：同一素材的多个片段不能共享可 seek 的 demux 游标。
+        auto it = mixReaders_.find(clip.clipId);
+        if (it == mixReaders_.end()) {
             auto reader = readerFactory_.create();
             if (!reader->open(clip.assetPath).isOk()) {
-                continue;  // 打开失败：跳过该片段（静音）
+                continue;
             }
-            it = readers_.emplace(clip.asset.value, std::move(reader)).first;
+            it = mixReaders_.emplace(clip.clipId, std::move(reader)).first;
         }
         MediaReader* reader = it->second.get();
 
@@ -454,41 +456,98 @@ void AudioMixer::mixInto(std::vector<float>& buffer, const Time& blockStart) {
                 continue;
             }
         } else {
-            if (!reader->seek(sourceReadStart).isOk()) {
-                continue;
-            }
-            bool haveFirstBlock = false;
-            long long sourceBufferFirstFrame = 0;
-            for (int readGuard = 0; readGuard < 256; ++readGuard) {
-                const long long bufferedFrames =
-                    static_cast<long long>(sourceBlock.frameCount());
-                if (haveFirstBlock &&
-                    sourceBufferFirstFrame + bufferedFrames >= endRequestedFrame) {
-                    break;
+            MixReadState& cache = mixReadStates_[clip.clipId];
+            const long long cachedEnd = cache.endFrame();
+            const bool sameFormat = cache.valid && cache.sampleRate == sourceRate &&
+                                    cache.channels == reader->probe().channels;
+            const bool alreadyCached = sameFormat &&
+                firstRequestedFrame >= cache.firstFrame &&
+                endRequestedFrame <= cachedEnd;
+            if (!alreadyCached) {
+                const bool canAppend = sameFormat &&
+                    firstRequestedFrame >= cache.firstFrame &&
+                    firstRequestedFrame <= cachedEnd &&
+                    endRequestedFrame > cachedEnd;
+                if (!canAppend) {
+                    if (!reader->seek(sourceReadStart).isOk()) {
+                        cache = MixReadState{};
+                        continue;
+                    }
+                    cache = MixReadState{};
+                    cache.valid = true;
+                    cache.sampleRate = sourceRate;
+                    cache.channels = std::max(1, reader->probe().channels);
+                    cache.firstFrame = firstRequestedFrame;
                 }
-                AudioBlock part;
-                if (!reader->readAudioBlock(part) || part.frameCount() == 0 ||
-                    part.sampleRate <= 0 || part.channels <= 0) {
-                    break;
-                }
-                if (part.sampleRate != sourceRate) {
-                    break;
-                }
-                if (!haveFirstBlock) {
-                    sourceBlock.start = part.start;
-                    sourceBlock.sampleRate = part.sampleRate;
-                    sourceBlock.channels = part.channels;
-                    sourceBufferFirstFrame = static_cast<long long>(
+
+                for (int readGuard = 0;
+                     readGuard < 256 && cache.endFrame() < endRequestedFrame;
+                     ++readGuard) {
+                    AudioBlock part;
+                    if (!reader->readAudioBlock(part) || part.frameCount() == 0 ||
+                        part.sampleRate != sourceRate || part.channels <= 0) {
+                        break;
+                    }
+                    const long long partFirst = static_cast<long long>(
                         std::llround(part.start.toDouble() * sourceRate));
-                    haveFirstBlock = true;
-                } else if (part.channels != sourceBlock.channels) {
-                    break;
+                    if (cache.samples.empty()) {
+                        cache.firstFrame = partFirst;
+                        cache.channels = part.channels;
+                    }
+                    long long appendFirst = partFirst;
+                    std::size_t sourceOffset = 0;
+                    const long long expectedNext = cache.endFrame();
+                    if (appendFirst < expectedNext) {
+                        sourceOffset = static_cast<std::size_t>(expectedNext - appendFirst);
+                        if (sourceOffset >= part.frameCount()) {
+                            continue;
+                        }
+                        appendFirst = expectedNext;
+                    } else if (appendFirst > expectedNext) {
+                        const long long gap = appendFirst - expectedNext;
+                        if (gap > sourceRate / 20) {
+                            cache = MixReadState{};
+                            break;
+                        }
+                        cache.samples.resize(
+                            cache.samples.size() +
+                                static_cast<std::size_t>(gap) *
+                                    static_cast<std::size_t>(cache.channels),
+                            0.0f);
+                    }
+                    if (part.channels != cache.channels) {
+                        cache = MixReadState{};
+                        break;
+                    }
+                    cache.samples.insert(
+                        cache.samples.end(),
+                        part.samples.begin() + static_cast<std::ptrdiff_t>(
+                            sourceOffset * static_cast<std::size_t>(part.channels)),
+                        part.samples.end());
                 }
-                sourceBlock.samples.insert(sourceBlock.samples.end(),
-                                            part.samples.begin(), part.samples.end());
             }
-            if (!haveFirstBlock || sourceBlock.samples.empty()) {
+            if (!cache.valid || cache.channels <= 0 || cache.samples.empty() ||
+                cache.firstFrame > firstRequestedFrame ||
+                cache.endFrame() < endRequestedFrame) {
                 continue;
+            }
+
+            sourceBlock.start = Rational::make(cache.firstFrame, sourceRate);
+            sourceBlock.sampleRate = cache.sampleRate;
+            sourceBlock.channels = cache.channels;
+            sourceBlock.samples = cache.samples;
+
+            // 保留 1 秒回退窗口；顺序播放只追加解码，不会每个输出块重新 seek。
+            const long long keepFrom = std::max(
+                cache.firstFrame, firstRequestedFrame - static_cast<long long>(sourceRate));
+            if (keepFrom > cache.firstFrame) {
+                const std::size_t dropFrames = static_cast<std::size_t>(
+                    keepFrom - cache.firstFrame);
+                const std::size_t dropSamples =
+                    dropFrames * static_cast<std::size_t>(cache.channels);
+                cache.samples.erase(cache.samples.begin(),
+                    cache.samples.begin() + static_cast<std::ptrdiff_t>(dropSamples));
+                cache.firstFrame = keepFrom;
             }
         }
 
