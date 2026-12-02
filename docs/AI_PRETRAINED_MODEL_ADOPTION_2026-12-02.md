@@ -45,10 +45,10 @@ Every model artifact record must now include the canonical upstream repository U
 
 Every production artifact must have:
 
-1. Exact upstream repository and immutable revision.
+1. Exact upstream repository URL, model-card/release URL, and immutable revision.
 2. Exact checkpoint and every required sidecar pinned by path, byte count and SHA-256.
 3. Explicit model-weight commercial-use and redistribution grant.
-4. Training-data provenance with source/version/license evidence and any per-file attribution obligations; unknown or non-commercial sources block admission.
+4. Training-data provenance with source/version/license evidence, an immutable or archived URL for the exact dataset/subset file manifest, its SHA-256, and any per-file attribution obligations; unknown or non-commercial sources block admission.
 5. Third-party teacher, pseudo-label, tokenizer, dictionary, font, codec and dependency review where applicable.
 6. Exact model attribution text stored in the signed manifest and shipped with the app/model package.
 7. Conversion reproducibility and model input/output tensor signatures.
@@ -83,7 +83,7 @@ These are engineering gates, not final model selections:
 
 ## Current implementation status
 
-- The signed manifest schema and downloader/verifier have been updated to recognize CC-BY-4.0 model weights only when an attribution notice is supplied.
+- The signed manifest schema and downloader/verifier have been updated to recognize CC-BY-4.0 model weights only when an attribution notice is supplied. The manifest also requires canonical upstream repository/model-card URLs and a retrievable exact dataset-subset manifest URL paired with its SHA-256.
 - The artifact verifier and test fixtures have corresponding CC-BY-4.0 coverage.
 - No pretrained model binary has been downloaded, converted, added to the signed production manifest or enabled in a release build by this policy update.
 - No Android/iOS device performance or quality result is claimed.
