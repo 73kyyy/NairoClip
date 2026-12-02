@@ -17,7 +17,7 @@ from typing import Any
 
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 MODEL_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{1,63}$")
-ALLOWED_MODEL_LICENSES = {"Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib"}
+ALLOWED_MODEL_LICENSES = {"Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "CC-BY-4.0"}
 ALLOWED_TRAINING_DATA_LICENSES = {"CC0-1.0", "CC-BY-2.0", "CC-BY-3.0", "CC-BY-4.0", "Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib"}
 
 
@@ -96,6 +96,8 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
             blockers.append(f"{model_id}: model license is not on the closed-source commercial allowlist")
         if not is_https_url(artifact.get("license_url")):
             blockers.append(f"{model_id}: missing HTTPS weight license evidence URL")
+        if not isinstance(artifact.get("attribution_text"), str) or not artifact["attribution_text"].strip():
+            blockers.append(f"{model_id}: missing model copyright/attribution notice")
         if artifact.get("commercial_use_approved") is not True:
             blockers.append(f"{model_id}: commercial use is not explicitly approved")
         if artifact.get("weight_redistribution_approved") is not True:
