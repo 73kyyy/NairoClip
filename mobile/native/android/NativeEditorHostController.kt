@@ -468,6 +468,30 @@ class NativeEditorHostController(
                         isRefreshing = false,
                         errorMessage = null
                     ).normalized()
+                } else if (result.stateMayHaveChanged) {
+                    // Track flags are engine mutations too. If the adapter could
+                    // not confirm its readback, reload the full editor snapshot
+                    // so history and timeline state stay on the same revision.
+                    val recovered = withContext(ioDispatcher) {
+                        executeNativeEditorOperationSafely { adapter.editorStateSnapshot() }
+                    }
+                    val editorSnapshot = recovered.value
+                    if (recovered.ok && editorSnapshot != null) {
+                        dispatch(NativeEditorHostEvent.SnapshotLoaded(editorSnapshot))
+                        dispatch(
+                            NativeEditorHostEvent.MutationFailed(
+                                result.error ?: "轨道命令状态已刷新，请检查结果"
+                            )
+                        )
+                    } else {
+                        dispatch(
+                            NativeEditorHostEvent.SnapshotLoadFailed(
+                                (result.error ?: "轨道命令状态不确定") +
+                                    "；重新读取工程状态失败：" +
+                                    (recovered.error ?: "未知错误")
+                            )
+                        )
+                    }
                 } else {
                     dispatch(
                         NativeEditorHostEvent.MutationFailed(
