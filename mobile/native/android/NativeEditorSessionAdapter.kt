@@ -38,6 +38,12 @@ data class NativeEditorSessionResult(
         get() = failedMaterials.isNotEmpty()
 }
 
+data class NativeOfflineAsset(
+    val assetId: Long,
+    val name: String,
+    val mediaType: String
+)
+
 data class NativeMediaRelinkResult(
     val success: Boolean,
     val message: String,
@@ -203,6 +209,32 @@ class NativeEditorSessionAdapter(
             operationMutex.unlock()
         }
     }
+
+    suspend fun listMissingAssets(fileName: String): List<NativeOfflineAsset> =
+        withContext(Dispatchers.IO) {
+            val text = NativeProjectRepository.readDraftText(context, fileName) ?: return@withContext emptyList()
+            val assets = runCatching { JSONObject(text).optJSONArray("assets") }.getOrNull()
+                ?: return@withContext emptyList()
+            buildList {
+                for (index in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(index) ?: continue
+                    val rawPath = asset.optString("path").trim()
+                    val localPath = if (rawPath.startsWith("file://", ignoreCase = true)) {
+                        runCatching { Uri.parse(rawPath).path }.getOrNull().orEmpty()
+                    } else rawPath
+                    if (localPath.isBlank() || !java.io.File(localPath).isFile) {
+                        val id = asset.optLong("id", 0L)
+                        if (id > 0L) add(
+                            NativeOfflineAsset(
+                                id,
+                                asset.optString("name").ifBlank { "未命名素材" },
+                                asset.optString("type").ifBlank { "unknown" }
+                            )
+                        )
+                    }
+                }
+            }
+        }
 
     suspend fun saveCurrentDraft(fileName: String): NativeDraft? {
         operationMutex.lock()
