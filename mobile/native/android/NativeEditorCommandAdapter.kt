@@ -508,7 +508,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             val boundedDuration = minOf(durationUs, projectDuration - startUs)
             val inserted = invoke("subtitle_upsert", JSONObject().put("text", text.trim()).put("start_us", startUs).put("duration_us", boundedDuration)) { it.getLong("subtitle_id") }
             if (!inserted.ok || (inserted.value ?: 0L) <= 0L) return@withEditorStateLock Result(false, error = inserted.error ?: "字幕创建失败")
-            readEditorStateSnapshotLocked()
+            readEditorStateAfterMutationLocked()
         }
     }
 
@@ -517,7 +517,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         return bridge.withEditorStateLock {
             val changed = invoke("subtitle_remove", JSONObject().put("subtitle_id", subtitleId)) { Unit }
             if (!changed.ok) return@withEditorStateLock Result(false, error = changed.error)
-            readEditorStateSnapshotLocked()
+            readEditorStateAfterMutationLocked()
         }
     }
 
@@ -552,7 +552,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                 .put("anchor_x", -1.0).put("anchor_y", -1.0)
             val changed = invoke("nc_set_text_style", args) { Unit }
             if (!changed.ok) return@withEditorStateLock Result(false, error = changed.error ?: "设置文字样式失败；请确认选中的是文字片段")
-            readEditorStateSnapshotLocked()
+            readEditorStateAfterMutationLocked()
         }
     }
 
@@ -628,7 +628,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             if (!changed.ok) {
                 return@withEditorStateLock Result(false, error = changed.error ?: "设置播放速度失败")
             }
-            readEditorStateSnapshotLocked()
+            readEditorStateAfterMutationLocked()
         }
     }
 
@@ -661,7 +661,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             if (!changed.ok) {
                 return@withEditorStateLock Result(false, error = changed.error ?: "应用变速曲线失败")
             }
-            readEditorStateSnapshotLocked()
+            readEditorStateAfterMutationLocked()
         }
     }
 
@@ -705,7 +705,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                     .put("fade_out_us", audio.fadeOutUs)
             ) { Unit }
             if (!changed.ok) return@withEditorStateLock Result(false, error = changed.error ?: "设置音频参数失败")
-            readEditorStateSnapshotLocked()
+            readEditorStateAfterMutationLocked()
         }
     }
 
@@ -730,7 +730,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             }
             val changed = invoke("nc_set_clip_denoise", targetArgs(target).put("strength", strength)) { Unit }
             if (!changed.ok) return@withEditorStateLock Result(false, error = changed.error ?: "设置降噪失败")
-            readEditorStateSnapshotLocked()
+            readEditorStateAfterMutationLocked()
         }
     }
 
@@ -794,7 +794,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                 .put("easings", org.json.JSONArray(points.map { it.easing }))
             val changed = invoke("nc_set_clip_speed_curve_points", args) { Unit }
             if (!changed.ok) return@withEditorStateLock Result(false, error = changed.error ?: "设置速度曲线失败")
-            readEditorStateSnapshotLocked()
+            readEditorStateAfterMutationLocked()
         }
     }
 
@@ -827,7 +827,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         if (!changed.ok) {
             return@withEditorStateLock Result(false, error = changed.error ?: "切换片段状态失败")
         }
-        readEditorStateSnapshotLocked()
+        readEditorStateAfterMutationLocked()
     }
 
 
@@ -857,7 +857,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                 targetArgs(target).put("value", opacity)
             ) { Unit }
             if (!changed.ok) return@withEditorStateLock Result(false, error = changed.error ?: "设置不透明度失败")
-            readEditorStateSnapshotLocked()
+            readEditorStateAfterMutationLocked()
         }
     }
 
@@ -999,7 +999,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                     error = response.optString("message", "添加标记失败")
                 )
             }
-            readEditorStateSnapshotLocked()
+            readEditorStateAfterMutationLocked()
         }
     }
 
@@ -1186,7 +1186,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                     error = changed.error ?: "分割失败"
                 )
             }
-            readEditorStateSnapshotLocked()
+            readEditorStateAfterMutationLocked()
         }
     }
 
@@ -1392,6 +1392,19 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                 stateMayHaveChanged = true
             )
         }
+    }
+
+    /** Marks a committed mutation as uncertain when its authoritative readback fails. */
+    private fun readEditorStateAfterMutationLocked(
+        fallback: String = "编辑命令已执行，但工程状态刷新失败"
+    ): Result<EditorStateSnapshot> {
+        val refreshed = readEditorStateSnapshotLocked()
+        if (refreshed.ok && refreshed.value != null) return refreshed
+        return Result(
+            false,
+            error = refreshed.error ?: fallback,
+            stateMayHaveChanged = true
+        )
     }
 
     private fun readEditorStateSnapshotLocked(): Result<EditorStateSnapshot> {
