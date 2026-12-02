@@ -118,7 +118,7 @@ def validate(manifest: Any) -> list[str]:
             elif any(not isinstance(t, dict) or not nonempty(t.get("name")) or not nonempty(t.get("dtype")) or not isinstance(t.get("shape"), list) or not t["shape"] for t in signature):
                 errors.append(f"{prefix} {field} entries require name, dtype and non-empty shape")
         platforms = item.get("platforms")
-        if not isinstance(platforms, list) or len(platforms) != len(set(platforms)) or any(p not in PLATFORMS for p in platforms):
+        if not isinstance(platforms, list) or any(not isinstance(p, str) or p not in PLATFORMS for p in platforms) or len(platforms) != len(set(platforms)):
             errors.append(f"{prefix} platforms contains invalid or duplicate values")
         elif not {"android-arm64", "ios-arm64"}.issubset(platforms):
             errors.append(f"{prefix} must target both Android arm64 and iOS arm64")
