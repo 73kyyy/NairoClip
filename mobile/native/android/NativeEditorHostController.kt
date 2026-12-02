@@ -33,7 +33,7 @@ class NativeEditorHostController(
     fun refresh(): Job = scope.launch {
         operationMutex.withLock {
             dispatch(NativeEditorHostEvent.RefreshStarted)
-            val result = withContext(ioDispatcher) { executeNativeEditorOperationSafely { adapter.editorStateSnapshot() } }
+            val result = withContext(ioDispatcher) { executeNativeEditorOperationSafely(operation = { adapter.editorStateSnapshot() }) }
             val snapshot = result.value
             if (result.ok && snapshot != null) {
                 dispatch(NativeEditorHostEvent.SnapshotLoaded(snapshot))
@@ -473,7 +473,7 @@ class NativeEditorHostController(
                     // not confirm its readback, reload the full editor snapshot
                     // so history and timeline state stay on the same revision.
                     val recovered = withContext(ioDispatcher) {
-                        executeNativeEditorOperationSafely { adapter.editorStateSnapshot() }
+                        executeNativeEditorOperationSafely(operation = { adapter.editorStateSnapshot() })
                     }
                     val editorSnapshot = recovered.value
                     if (recovered.ok && editorSnapshot != null) {
@@ -521,7 +521,7 @@ class NativeEditorHostController(
                 dispatch(onSuccess(value))
             } else if (result.stateMayHaveChanged) {
                 val refreshed = withContext(ioDispatcher) {
-                    executeNativeEditorOperationSafely { adapter.editorStateSnapshot() }
+                    executeNativeEditorOperationSafely(operation = { adapter.editorStateSnapshot() })
                 }
                 val snapshot = refreshed.value
                 if (refreshed.ok && snapshot != null) {
@@ -560,7 +560,7 @@ class NativeEditorHostController(
                 // A command can commit before its adapter readback fails. Refresh
                 // even on a failed result so panels never keep stale engine state.
                 val recovered = withContext(ioDispatcher) {
-                    executeNativeEditorOperationSafely { adapter.editorStateSnapshot() }
+                    executeNativeEditorOperationSafely(operation = { adapter.editorStateSnapshot() })
                 }
                 val snapshot = recovered.value
                 if (recovered.ok && snapshot != null) {
@@ -581,7 +581,7 @@ class NativeEditorHostController(
                 }
                 return@withLock
             }
-            val refreshed = withContext(ioDispatcher) { executeNativeEditorOperationSafely { adapter.editorStateSnapshot() } }
+            val refreshed = withContext(ioDispatcher) { executeNativeEditorOperationSafely(operation = { adapter.editorStateSnapshot() }) }
             val snapshot = refreshed.value
             if (refreshed.ok && snapshot != null) {
                 dispatch(NativeEditorHostEvent.MutationCommitted(snapshot))
@@ -605,7 +605,7 @@ class NativeEditorHostController(
                 // Unit mutations also refresh after an error: JNI may have
                 // applied a command before a transport/response failure surfaced.
                 val recovered = withContext(ioDispatcher) {
-                    executeNativeEditorOperationSafely { adapter.editorStateSnapshot() }
+                    executeNativeEditorOperationSafely(operation = { adapter.editorStateSnapshot() })
                 }
                 val snapshot = recovered.value
                 if (recovered.ok && snapshot != null) {
@@ -626,7 +626,7 @@ class NativeEditorHostController(
                 }
                 return@withLock
             }
-            val refreshed = withContext(ioDispatcher) { executeNativeEditorOperationSafely { adapter.editorStateSnapshot() } }
+            val refreshed = withContext(ioDispatcher) { executeNativeEditorOperationSafely(operation = { adapter.editorStateSnapshot() }) }
             val snapshot = refreshed.value
             if (refreshed.ok && snapshot != null) {
                 dispatch(NativeEditorHostEvent.MutationCommitted(snapshot))
