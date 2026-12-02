@@ -21,7 +21,7 @@ import org.json.JSONObject
  * It prepares the core project state only. The Activity/Compose host remains
  * responsible for navigating to the editor UI after a successful result.
  */
-data class NativeMissingMaterial(
+private data class NativeMissingMaterial(
     val assetId: Long,
     val name: String,
     val expectedType: String
@@ -35,8 +35,6 @@ data class NativeEditorSessionResult(
     val failedMaterials: List<String> = emptyList(),
     /** Asset paths retained in the project document but absent from local storage. */
     val missingMaterials: List<String> = emptyList(),
-    /** Stable asset IDs and expected media types for an explicit system-picker relink flow. */
-    val missingMaterialEntries: List<NativeMissingMaterial> = emptyList(),
     val savedDraftFile: String? = null,
     /** False means the previous live engine state could not be restored; keep WebView paused. */
     val fallbackSafe: Boolean = true
@@ -321,7 +319,6 @@ class NativeEditorSessionAdapter(
                 "工程已载入，但有 " + missingMaterials.size + " 个素材文件缺失；对应片段可能无法预览或导出"
             },
             missingMaterials = missingMaterials,
-            missingMaterialEntries = missingMaterialEntries,
             savedDraftFile = fileName
         )
     }
