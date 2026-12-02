@@ -305,7 +305,7 @@ fun NativeNonEditorUi(
                             if (NativeSupportActions.openFeedback(context, report)) {
                                 NcNotice("已打开系统分享面板，请自行选择发送渠道")
                             } else {
-                                NcNotice("未找到可用邮件应用，反馈未发送")
+                                NcNotice("无法打开系统分享面板，反馈未发送")
                             }
                         }
                     }
