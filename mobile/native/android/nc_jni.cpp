@@ -1506,6 +1506,26 @@ bool DispatchEdit(NcEditor* ed, const std::string& op, const std::string& a,
         *out = id ? Ok("{\"value\":" + std::to_string(id) + "}") : Err("导入素材失败");
         return true;
     }
+    if (op == "nc_media_relink") {
+        const uint64_t assetId = static_cast<uint64_t>(JInt(a, "asset_id", 0));
+        const std::string newPath = JStrField(a, "new_path");
+        char* warning = nullptr;
+        char* error = nullptr;
+        const int32_t rc = nc_media_relink(
+            ed, assetId, newPath.c_str(),
+            static_cast<int32_t>(JInt(a, "verify_digest", 1)),
+            &warning, &error);
+        if (rc != NC_OK) {
+            const std::string message = error != nullptr ? std::string(error)
+                : (warning != nullptr ? std::string(warning) : ("错误码 " + std::to_string(rc)));
+            *out = Err("重新链接素材失败：" + message);
+        } else {
+            *out = Ok(std::string("{\"warning\":\"") + JEsc(warning ? warning : "") + "\"}");
+        }
+        if (warning) nc_free_string(warning);
+        if (error) nc_free_string(error);
+        return true;
+    }
     if (op == "nc_insert_clip") {
         // uint64_t nc_insert_clip(editor, track_index, asset_id, start_us, duration_us)
         const uint64_t id = nc_insert_clip(
