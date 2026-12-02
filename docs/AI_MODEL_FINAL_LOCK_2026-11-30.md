@@ -127,3 +127,10 @@ This exact architecture/source lock does not mean weights exist. Training, FP16 
 - Panda3D's own licence is Modified BSD; its dependency register confirms that FreeType, GTK, OpenAL, Eigen, FFmpeg, ODE, DirectX and several other optional libraries have licences outside the accepted allowlist, while Bullet is zlib and Assimp is BSD. The minimal renderer must therefore be built with an explicit feature allowlist, not --everything. Do not enable Assimp unless its exact build and dependency manifest is separately approved.
 - After building, produce an SBOM and inspect the actual linked libraries (ldd/platform equivalent); fail the generator build if any GPL, AGPL, LGPL, MPL, proprietary or unknown component is present. Keep the Panda3D source commit, build flags, compiler, linker map, third-party manifest and binary SHA-256 with every generated dataset release.
 - This is a training-data generator only. It does not alter the mobile runtime dependency list or permit use of Blender/MakeHuman program code; only CC0 MakeHuman core asset files and individually reviewed CC0 Poly Haven assets are admitted.
+
+
+## 10. NanoVSR output and benchmark boundary
+
+- NanoVSR-1.7M is a native **4x-only** video-SR architecture. NairoClip's 2x export is produced by deterministic high-quality downsampling of the 4x result; it is not a separately trained/native 2x checkpoint.
+- NanoVSR's published 19.58 FPS result for the 1.7M variant is measured on Jetson Orin NX 16GB at 25 W, TensorRT FP16, 180x320 input, T=15. It is not a mobile-phone performance claim. The upstream README explicitly warns that feeding HD input is slow and memory-heavy. NairoClip must implement tiled/chunked inference and measure actual Android/iOS devices before any performance claim.
+- The published NanoVSR checkpoint and Vimeo-90K/REDS training curriculum remain excluded. NairoClip's weights must be trained from scratch on the approved licensed data route.
