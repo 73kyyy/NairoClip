@@ -39,6 +39,9 @@ class NativeEngineBridge(
     /** C ABI 句柄。0 表示尚未创建。 */
     private var editor: Long = 0L
 
+    /** Playback snapshots are independent of NcEditor and are released with this bridge. */
+    private val playbackSnapshots = mutableSetOf<Long>()
+
     /**
      * 面板层级。0 = 无面板；>0 = 面板开着。
      * 由 JS 主动推送：evaluateJavascript 是异步的，
@@ -98,6 +101,8 @@ class NativeEngineBridge(
         fun release() {
         synchronized(stateLock) {
         taskWatchdog.shutdownNow()
+        playbackSnapshots.toList().forEach { nativePlaybackSnapshotDestroy(it) }
+        playbackSnapshots.clear()
         if (editor != 0L) {
             nativeDestroy(editor)
             editor = 0L
@@ -423,6 +428,34 @@ class NativeEngineBridge(
      * 由 native 侧直接调 nc_project_*、nc_track_*、nc_clip_info、nc_asset_*
      * 组装，避免 JS 侧发几十次调用。
      */
+    /**
+     * Create an immutable native playback snapshot while the editor state lock is held.
+     * The returned opaque handle is owned by this bridge until explicitly released or
+     * release() is called. This does not start playback.
+     */
+    fun createPlaybackSnapshot(): Long = synchronized(stateLock) {
+        val handle = ensure()
+        if (handle == 0L) return@synchronized 0L
+        val snapshot = nativePlaybackSnapshotCreate(handle)
+        if (snapshot != 0L) playbackSnapshots.add(snapshot)
+        snapshot
+    }
+
+    /** Metadata for a bridge-owned playback snapshot; returned as a JSON object. */
+    fun playbackSnapshotInfo(snapshot: Long): String = synchronized(stateLock) {
+        if (snapshot == 0L || !playbackSnapshots.contains(snapshot)) {
+            return@synchronized err("播放快照句柄无效或已释放")
+        }
+        nativePlaybackSnapshotInfo(snapshot)
+    }
+
+    /** Release a snapshot exactly once. Unknown/stale handles are ignored. */
+    fun releasePlaybackSnapshot(snapshot: Long) = synchronized(stateLock) {
+        if (snapshot != 0L && playbackSnapshots.remove(snapshot)) {
+            nativePlaybackSnapshotDestroy(snapshot)
+        }
+    }
+
     @JavascriptInterface
         fun state(): String = try {
         synchronized(stateLock) {
@@ -766,6 +799,9 @@ class NativeEngineBridge(
     private external fun nativeTaskQuery(handle: Long, taskId: String): String
     private external fun nativeTaskTick(handle: Long, nowMs: Long): Int
     private external fun nativeState(handle: Long): String
+    private external fun nativePlaybackSnapshotCreate(handle: Long): Long
+    private external fun nativePlaybackSnapshotDestroy(snapshot: Long)
+    private external fun nativePlaybackSnapshotInfo(snapshot: Long): String
     private external fun nativeLoadProject(handle: Long, nclipText: String): String
     private external fun nativeFrame(handle: Long, timeUs: Long, width: Int): ByteArray
     private external fun nativeThumb(handle: Long, assetId: Long, index: Int, width: Int): ByteArray

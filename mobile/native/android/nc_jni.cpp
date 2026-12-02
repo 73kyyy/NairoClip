@@ -2827,6 +2827,52 @@ Java_com_nairoclip_app_NativeEngineBridge_nativeTaskTick(JNIEnv* env, jobject, j
     return nc_task_tick(ed, nowMs);
 }
 
+JNIEXPORT jlong JNICALL
+Java_com_nairoclip_app_NativeEngineBridge_nativePlaybackSnapshotCreate(
+    JNIEnv*, jobject, jlong h) {
+    EditorHandleGuard guard(h);
+    NcEditor* ed = guard.get();
+    if (ed == nullptr) return 0;
+    return reinterpret_cast<jlong>(nc_playback_snapshot_create(ed));
+}
+
+JNIEXPORT void JNICALL
+Java_com_nairoclip_app_NativeEngineBridge_nativePlaybackSnapshotDestroy(
+    JNIEnv*, jobject, jlong snapshotHandle) {
+    if (snapshotHandle == 0) return;
+    nc_playback_snapshot_destroy(
+        reinterpret_cast<NcPlaybackSnapshot*>(snapshotHandle));
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_nairoclip_app_NativeEngineBridge_nativePlaybackSnapshotInfo(
+    JNIEnv* env, jobject, jlong snapshotHandle) {
+    if (snapshotHandle == 0) return ToJStr(env, Err("播放快照句柄无效"));
+    const auto* snapshot = reinterpret_cast<const NcPlaybackSnapshot*>(snapshotHandle);
+    int32_t width = 0;
+    int32_t height = 0;
+    if (nc_playback_snapshot_canvas(snapshot, &width, &height) != NC_OK) {
+        return ToJStr(env, Err("读取播放快照画布失败"));
+    }
+    const int32_t trackCount = nc_playback_snapshot_track_count(snapshot);
+    std::string json =
+        "{\\"ok\\":true,\\"code\\":0,\\"message\\":\\"\\",\\"result\\":{" 
+        "\\"revision\\":" + std::to_string(nc_playback_snapshot_revision(snapshot)) +
+        ",\\"durationUs\\":" + std::to_string(nc_playback_snapshot_duration_us(snapshot)) +
+        ",\\"width\\":" + std::to_string(width) +
+        ",\\"height\\":" + std::to_string(height) +
+        ",\\"trackCount\\":" + std::to_string(trackCount) +
+        ",\\"clipsPerTrack\\":[";
+    for (int32_t i = 0; i < trackCount; ++i) {
+        if (i != 0) json += ",";
+        const int32_t clips = nc_playback_snapshot_clip_count(snapshot, i);
+        if (clips < 0) return ToJStr(env, Err("读取播放快照片段数量失败"));
+        json += std::to_string(clips);
+    }
+    json += "]}}";
+    return ToJStr(env, json);
+}
+
 JNIEXPORT jstring JNICALL
 Java_com_nairoclip_app_NativeEngineBridge_nativeState(JNIEnv* env, jobject, jlong h) {
     EditorHandleGuard guard(h);
