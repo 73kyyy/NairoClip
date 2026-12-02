@@ -171,6 +171,12 @@ object NativeMediaRepository {
         return NativeMediaImportResult(imported, rejected, errors)
     }
 
+    /** Delete only a validated app-private imported-media basename. */
+    fun deleteImportedAsset(context: Context, fileName: String): Boolean {
+        val file = resolveAsset(context, fileName) ?: return false
+        return runCatching { file.delete() }.getOrDefault(false)
+    }
+
     private fun queryDisplayName(context: Context, uri: Uri): String = runCatching {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { cursor ->
