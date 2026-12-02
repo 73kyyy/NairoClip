@@ -361,7 +361,19 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                 error = changed.error ?: "轨道命令执行失败"
             )
         }
-        readTimelineSnapshotLocked()
+        val refreshed = readTimelineSnapshotLocked()
+        if (refreshed.ok) {
+            refreshed
+        } else {
+            // The track command was acknowledged by the engine. A failed
+            // readback does not undo that mutation, so the host must reload
+            // the full editor snapshot (including undo/redo history).
+            Result(
+                false,
+                error = refreshed.error ?: "轨道命令已执行，但时间轴快照刷新失败",
+                stateMayHaveChanged = true
+            )
+        }
     }
 
     private fun readTimelineSnapshotLocked(): Result<NativeTimelineSnapshot> {
