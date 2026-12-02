@@ -3,6 +3,7 @@
 #include "nairoclip/core/editor.h"
 
 #include <memory>
+#include <utility>
 
 using namespace nairoclip::core;
 
