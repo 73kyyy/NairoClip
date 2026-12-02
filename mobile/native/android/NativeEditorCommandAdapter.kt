@@ -353,7 +353,11 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         val changed = try {
             mutation()
         } catch (error: Exception) {
-            Result(false, error = error.message ?: "轨道命令执行失败")
+            Result(
+                false,
+                error = error.message ?: "轨道命令执行失败",
+                stateMayHaveChanged = true
+            )
         }
         if (!changed.ok) {
             return@withEditorStateLock Result(
@@ -639,7 +643,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             ) { Unit }
             if (!changed.ok) {
                 return@withEditorStateLock Result(false, error = changed.error ?: "设置播放速度失败",
-                    stateMayHaveChanged = changed.stateMayHaveChanged, stateMayHaveChanged = changed.stateMayHaveChanged)
+                    stateMayHaveChanged = changed.stateMayHaveChanged)
             }
             readEditorStateAfterMutationLocked()
         }
@@ -1399,10 +1403,18 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         val changed = try {
             mutation()
         } catch (error: Exception) {
-            Result(false, error = error.message ?: "历史命令执行失败")
+            Result(
+                false,
+                error = error.message ?: "历史命令执行失败",
+                stateMayHaveChanged = true
+            )
         }
         if (!changed.ok) {
-            return@withEditorStateLock Result(false, error = changed.error ?: "历史命令执行失败")
+            return@withEditorStateLock Result(
+                false,
+                error = changed.error ?: "历史命令执行失败",
+                stateMayHaveChanged = changed.stateMayHaveChanged
+            )
         }
 
         // Undo/redo has already changed the engine history at this point. If
@@ -1537,12 +1549,26 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         val changed = try {
             mutation()
         } catch (error: Exception) {
-            Result(false, error = error.message ?: "编辑命令执行失败")
+            Result(
+                false,
+                error = error.message ?: "编辑命令执行失败",
+                stateMayHaveChanged = true
+            )
         }
         if (!changed.ok) {
-            return@withEditorStateLock Result(false, error = changed.error ?: "编辑命令失败")
+            return@withEditorStateLock Result(
+                false,
+                error = changed.error ?: "编辑命令失败",
+                stateMayHaveChanged = changed.stateMayHaveChanged
+            )
         }
-        readAnimationState(target)
+        val refreshed = readAnimationState(target)
+        if (refreshed.ok && refreshed.value != null) refreshed
+        else Result(
+            false,
+            error = refreshed.error ?: "编辑已提交，但关键帧状态刷新失败",
+            stateMayHaveChanged = true
+        )
     }
 
     /**
@@ -1872,8 +1898,16 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             Result(
                 true,
                 ClipColorGradeMutationResult(
-                    grade = authoritativeGrade.value ?: return@withEditorStateLock Result(false, error = "RGB 曲线回读数据缺失"),
-                    editorState = editorState.value ?: return@withEditorStateLock Result(false, error = "编辑器状态回读数据缺失")
+                    grade = authoritativeGrade.value ?: return@withEditorStateLock Result(
+                        false,
+                        error = "RGB 曲线回读数据缺失",
+                        stateMayHaveChanged = true
+                    ),
+                    editorState = editorState.value ?: return@withEditorStateLock Result(
+                        false,
+                        error = "编辑器状态回读数据缺失",
+                        stateMayHaveChanged = true
+                    )
                 )
             )
         }
@@ -1931,7 +1965,13 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                 targetArgs(target).put("path", path).put("strength", strength)
             ) { Unit }
             if (!changed.ok) return@withEditorStateLock Result(false, error = changed.error ?: "设置 LUT 失败", stateMayHaveChanged = changed.stateMayHaveChanged)
-            readClipLut(target)
+            val refreshed = readClipLut(target)
+            if (refreshed.ok && refreshed.value != null) refreshed
+            else Result(
+                false,
+                error = refreshed.error ?: "LUT 已设置，但回读状态失败",
+                stateMayHaveChanged = true
+            )
         }
     }
 
@@ -2129,7 +2169,13 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                     .put("invert", if (mask.invert) 1 else 0)
             ) { Unit }
             if (!changed.ok) return@withEditorStateLock Result(false, error = changed.error, stateMayHaveChanged = changed.stateMayHaveChanged)
-            readClipMask(target)
+            val refreshed = readClipMask(target)
+            if (refreshed.ok && refreshed.value != null) refreshed
+            else Result(
+                false,
+                error = refreshed.error ?: "蒙版已设置，但回读状态失败",
+                stateMayHaveChanged = true
+            )
         }
     }
 
@@ -2170,7 +2216,13 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                 targetArgs(target).put("style", style).put("intensity", intensity)
             ) { Unit }
             if (!changed.ok) return@withEditorStateLock Result(false, error = changed.error, stateMayHaveChanged = changed.stateMayHaveChanged)
-            readClipFilter(target)
+            val refreshed = readClipFilter(target)
+            if (refreshed.ok && refreshed.value != null) refreshed
+            else Result(
+                false,
+                error = refreshed.error ?: "滤镜已设置，但回读状态失败",
+                stateMayHaveChanged = true
+            )
         }
     }
 
