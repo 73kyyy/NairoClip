@@ -113,6 +113,7 @@ bool AudioMixer::prepare(const ExportPlan& plan, const Project& project) {
             tc.timelineEnd = renderClip.timelineEnd;
             tc.sourceIn = renderClip.sourceIn;
             tc.speed = renderClip.speed;
+            tc.speedCurve = renderClip.speedCurve;
             tc.reversed = renderClip.reversed;
             tc.linearGain = 1.0;
             tc.trackId = track.trackId;
