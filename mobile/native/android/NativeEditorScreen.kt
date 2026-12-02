@@ -954,6 +954,11 @@ fun NativeEditorScreen(
                             activeTool = tool
                             activeSubTool = subTool
                         }
+                        tool == "背景" && subTool == "颜色" &&
+                            onPickImages != null && onRemoveImage != null &&
+                            onSetBackgroundColor != null -> {
+                            showImageBackgroundPanel = true
+                        }
                         tool == "剪辑" && subTool == "分割" &&
                             selectedTarget != null && onSplitClip != null -> {
                             onSplitClip(selectedTarget.first, selectedTarget.second, playheadUs)
