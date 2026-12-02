@@ -405,3 +405,12 @@
 - 对提交 bc54a718 的 CI 日志复核：Kotlin/Compose 编译、Release APK 构建与 APK smoke checks、ASAN、UBSan 均通过。C++ 全量测试唯一失败仍为 tests/test_audio_denoise.cpp:576 的语音音调保留率断言（1805/1806 用例执行）；本次非编辑器 UI 工作未触碰 DSP 或时间轴代码。
 - Valgrind 分片 14 的日志同样显示该测试断言失败，但 XML 报告为 0 个 Memcheck error，definite/indirect/possible lost 均为 0；因此该分片 job failure 是测试断言失败，不是 Valgrind 检出的内存错误。分片 3、4、5 在本次复核时仍处于运行状态，未宣称 Valgrind 全部通过。
 - 本节所述语言选择器修改提交后仍需重新运行 Kotlin/Compose 编译与 APK 构建；当前尚无本次新提交的 CI 结果，也未进行真机验收。
+
+
+### 12.19 移除未接入任务系统的空进度页（2026-12-02）
+
+- 审查发现 NcRoute.PROGRESS 没有任何导航入口，页面仅显示“暂无正在运行的任务”，其“取消任务”按钮也只弹出“没有活动任务”，没有连接真实任务队列或取消 API。
+- 已从非编辑器原生 UI 中移除该不可达 route 和伪取消按钮，避免保留看似可操作但无实际任务语义的控件。未来接入真实导出/AI 任务观察器和取消接口后，再按真实任务状态实现进度页。
+- 本次未触碰 C++ 音频 DSP、时间轴、编辑器源码、正式 Activity 入口或 WebView fallback。
+- 最新 CI 的 C++ 测试失败为 AudioDenoise.MixerAppliesDenoiseToRealMedia（tests/test_audio_denoise.cpp:576）；Valgrind 对应分片 14 的 XML 显示 0 Memcheck errors、0 definite/indirect/possible leaks，失败由同一测试断言导致。该问题不在本非编辑器 UI 范围内。
+- 本次代码清理提交后仍需重新运行 Android Kotlin/Compose 编译与 APK 构建，尚未真机验收。
