@@ -545,3 +545,9 @@ QQ 授权回调完成后同步释放静态 SDK listener 引用，避免进程级
 - NativeSupportActions.shareCrashLogResult() 现在返回日志可读性、是否有内容、分享面板是否打开及错误说明；旧 shareCrashLog() 保留布尔兼容契约，供 WebView bridge 继续使用。
 - Compose 诊断页分别反馈上述结果；“已打开系统分享面板”明确不等于用户已经发送日志。
 - 该修复只涉及 Android 原生支持逻辑、Compose 诊断页面及本映射文档，不改正式 Activity 入口、WebView fallback、编辑器/时间轴、DSP 或 JNI 公共 API。需要由本次提交触发的 Kotlin/Compose 编译、APK 构建及设备分享面板测试验证。
+
+### Compose 原生反馈入口文案校准（2026-12-02）
+- 原生反馈页使用 Android `ACTION_SEND` 系统分享面板准备文本报告；这不是服务端反馈提交，也不能保证用户已发送。
+- 按钮文案统一为“准备反馈内容”，避免将打开分享面板误称为“提交反馈”。
+- 分享面板无法打开时，错误文案改为“无法打开系统分享面板，反馈未发送”，不再错误地限定为邮件应用不可用。
+- 本次仅校准 Compose 原生反馈页的状态披露，不新增网络提交接口，不修改 WebView fallback、正式 Activity 入口或编辑器功能。
