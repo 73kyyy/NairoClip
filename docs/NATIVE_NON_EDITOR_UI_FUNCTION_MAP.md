@@ -503,3 +503,5 @@ QQ 授权回调完成后同步释放静态 SDK listener 引用，避免进程级
 - 本修复仅涉及非编辑器宿主交接协调与说明文档，不修改正式 Activity 入口、WebView fallback、编辑器/时间轴页面或 DSP。需要最新 Kotlin/Compose 编译、APK 构建及生命周期取消测试验证；尚未完成真机验收。
 
 - 同步修订 WebView fallback 的 FAQ 数据源 mobile/assets/faq.js，使其与 Compose 常见问题一致：不再声称固定代理预览策略、全离线处理、模型首次使用必定自动下载、每 30 秒快照、后台导出或已提供重新链接功能。
+
+- 进一步核对 AndroidManifest.xml 发现 android:allowBackup=true 且未配置备份排除规则。法律文本已如实说明 Android 系统云备份/换机迁移可能按系统策略包含应用私有数据；本轮没有擅自关闭系统备份，以免改变用户换机恢复行为。正式发布前需由产品明确是否保留系统备份，并对云备份与设备迁移规则分别验证。
