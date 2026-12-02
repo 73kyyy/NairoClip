@@ -543,17 +543,7 @@ private data class NativeStorageSummary(
             }
         }
         NcAccordion("通知", expandedGroup == "notifications", { onToggleGroup("notifications") }) {
-            NcToggleRow("草稿提醒", preferences.draftNotifications) {
-                scope.launch { NativePreferencesRepository.setDraftNotifications(context, it) }
-            }
-            NcToggleRow("导出完成提醒", preferences.exportNotifications) {
-                scope.launch { NativePreferencesRepository.setExportNotifications(context, it) }
-            }
-            NcToggleRow("会员与活动", preferences.membershipNotifications) {
-                scope.launch { NativePreferencesRepository.setMembershipNotifications(context, it) }
-            }
-            NcMutedText("应用内开关只控制通知偏好；系统通知权限仍由 Android 系统管理。")
-            NcAction("打开系统权限设置") { NativeSupportActions.openAppSettings(context) }
+            NcMutedText("草稿、导出完成及会员活动的通知投递服务尚未接入，当前没有可生效的通知开关。")
         }
         NcAccordion("剪辑偏好", expandedGroup == "editing", { onToggleGroup("editing") }) {
             NcMutedText("默认画幅、帧率与导出偏好将在编辑器配置接口接通后生效；当前不修改编辑工作台。")
