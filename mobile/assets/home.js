@@ -51,6 +51,8 @@ const isLoggedIn = () => {
     return false;
   }
 };
+// Clear legacy local-only login flags as soon as the fallback home is loaded.
+isLoggedIn();
 
 function toast(text, ms = 2000) {
   document.querySelectorAll('.toast').forEach((n) => n.remove());
