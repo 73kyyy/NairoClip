@@ -391,3 +391,8 @@
 - 若编辑器主文档加载失败，清除待切换标记、保持 WebView 暂停/隐藏并重新显示 Compose 首页；已经落盘的工程草稿身份保留，用户可以重试，不会让旧首页脚本在新工程句柄上运行。
 - 该修复只调整 Activity 内部 WebView 导航时序，不创建第二个引擎，不改变正式入口、法律协议门禁、屏幕方向、WebView fallback 页面或编辑器/时间轴源码。
 - 该提交之后需要重新运行 Android Kotlin/Compose 编译和 APK 构建；提交前分支 head 的 Kotlin 编译与 APK 构建成功，不代表本提交已验证。仍需真机验证编辑器页面加载成功/失败、快速返回、后台切换及重试。
+
+
+### 12.17 编辑器主文档 HTTP 错误回退
+
+原有 handoff 仅依赖 `WebViewClientCompat.onReceivedError` 捕获编辑器主文档加载失败；HTTP 4xx/5xx 响应由 `onReceivedHttpError` 单独回调，不能假设一定会进入网络错误回调。现在两个回调统一进入 `handleEditorDocumentLoadFailure`，并同时校验主框架、AssetLoader 主机、既有 `10-editor.html` 路径和 `pendingEditorPageLoad` 状态。失败时清除 pending 标记、暂停并隐藏 WebView、恢复 Compose 首页，保留已保存草稿供重试。子资源 HTTP 错误不会触发整个编辑器页面回退。此变更不改变正式 Activity 入口、不删除 WebView fallback，也不修改编辑器页面或时间轴代码。
