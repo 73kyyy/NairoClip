@@ -21,6 +21,12 @@ import org.json.JSONObject
  * It prepares the core project state only. The Activity/Compose host remains
  * responsible for navigating to the editor UI after a successful result.
  */
+data class NativeMissingMaterial(
+    val assetId: Long,
+    val name: String,
+    val expectedType: String
+)
+
 data class NativeEditorSessionResult(
     val success: Boolean,
     val mode: NativeEditorEntryMode,
@@ -29,6 +35,8 @@ data class NativeEditorSessionResult(
     val failedMaterials: List<String> = emptyList(),
     /** Asset paths retained in the project document but absent from local storage. */
     val missingMaterials: List<String> = emptyList(),
+    /** Stable asset IDs and expected media types for an explicit system-picker relink flow. */
+    val missingMaterialEntries: List<NativeMissingMaterial> = emptyList(),
     val savedDraftFile: String? = null,
     /** False means the previous live engine state could not be restored; keep WebView paused. */
     val fallbackSafe: Boolean = true
@@ -286,7 +294,8 @@ class NativeEditorSessionAdapter(
         val fileName = request.projectFile ?: return failure(request.mode, "缺少草稿文件名")
         val text = NativeProjectRepository.readDraftText(context, fileName)
             ?: return failure(request.mode, "草稿不存在、为空或无法读取")
-        val missingMaterials = findMissingProjectAssets(text)
+        val missingMaterialEntries = findMissingProjectAssets(text)
+        val missingMaterials = missingMaterialEntries.map { it.name }
         // Always load into a fresh handle so a failed/partial load cannot contaminate
         // the previously active native project session.
         if (!engine.startNewProjectSession()) {
@@ -306,6 +315,7 @@ class NativeEditorSessionAdapter(
                 "工程已载入，但有 " + missingMaterials.size + " 个素材文件缺失；对应片段可能无法预览或导出"
             },
             missingMaterials = missingMaterials,
+            missingMaterialEntries = missingMaterialEntries,
             savedDraftFile = fileName
         )
     }
@@ -416,12 +426,14 @@ class NativeEditorSessionAdapter(
      * not file existence, so detect offline media before handing the session to UI.
      * Missing media is a warning, not a load blocker: the project remains editable.
      */
-    private fun findMissingProjectAssets(projectText: String): List<String> {
+    private fun findMissingProjectAssets(projectText: String): List<NativeMissingMaterial> {
         val assets = runCatching { JSONObject(projectText).optJSONArray("assets") }.getOrNull()
             ?: return emptyList()
-        val missing = linkedSetOf<String>()
+        val missing = linkedMapOf<Long, NativeMissingMaterial>()
         for (index in 0 until assets.length()) {
             val asset = assets.optJSONObject(index) ?: continue
+            val assetId = asset.optLong("id", 0L)
+            if (assetId <= 0L) continue
             val path = asset.optString("path").trim()
             val localPath = if (path.startsWith("file://", ignoreCase = true)) {
                 runCatching { android.net.Uri.parse(path).path }.getOrNull().orEmpty()
@@ -430,10 +442,14 @@ class NativeEditorSessionAdapter(
                 val name = asset.optString("name").ifBlank {
                     java.io.File(path).name.ifBlank { "未命名素材" }
                 }
-                missing += name
+                missing[assetId] = NativeMissingMaterial(
+                    assetId = assetId,
+                    name = name,
+                    expectedType = asset.optString("type").lowercase()
+                )
             }
         }
-        return missing.toList()
+        return missing.values.toList()
     }
 
     /** Restore the pre-handoff project into a fresh handle after a failed transaction. */
