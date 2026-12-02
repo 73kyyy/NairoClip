@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -511,10 +512,14 @@ fun NativeNonEditorUi(
                 Modifier.fillMaxWidth()
                     .padding(12.dp)
                     .background(if (selected) NcSurface2 else NcSurface, RoundedCornerShape(10.dp))
-                    .clickable(role = Role.Checkbox) { onToggleAsset(asset.fileName) },
+                    .toggleable(
+                        value = selected,
+                        role = Role.Checkbox,
+                        onValueChange = { onToggleAsset(asset.fileName) }
+                    ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Checkbox(checked = selected, onCheckedChange = { onToggleAsset(asset.fileName) })
+                Checkbox(checked = selected, onCheckedChange = null)
                 Column(Modifier.weight(1f)) {
                     Text(asset.displayName, color = NcText, fontSize = 13.sp)
                     Text(
@@ -846,7 +851,7 @@ private data class NativeStorageSummary(
 @Composable private fun NcMutedText(text: String) { Text(text, color = NcMuted, fontSize = 13.sp) }
 @Composable private fun NcChoice(selected: Boolean, label: String, onClick: () -> Unit) {
     Box(
-        Modifier.defaultMinSize(minHeight = 44.dp)
+        Modifier.defaultMinSize(minHeight = 48.dp)
             .background(if (selected) NcSurface2 else NcSurface, RoundedCornerShape(18.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
