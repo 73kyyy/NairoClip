@@ -32,8 +32,9 @@ make_manifest() {
       sha256: "0000000000000000000000000000000000000000000000000000000000000000",
       precision: "fp16",
       storage_precision: "fp16",
-      license: "MIT",
-      license_url: "https://opensource.org/license/mit/",
+      license: "CC-BY-4.0",
+      license_url: "https://creativecommons.org/licenses/by/4.0/",
+      attribution_text: "Fixture model author, CC BY 4.0; source checkpoint unchanged.",
       runtime_version: "onnxruntime-test",
       opset: 17,
       input_signature: [{"name":"input","dtype":"float32","shape":[1,3,64,64]}],
@@ -151,4 +152,4 @@ if grep -q "超过当前 delivery 分区预算" "$TMP/apk-run.log"; then
   exit 1
 fi
 
-echo "Signed-manifest rights and APK >500 MiB preflight: OK"
+echo "Signed-manifest rights, CC-BY-4.0 attribution and APK >500 MiB preflight: OK"
