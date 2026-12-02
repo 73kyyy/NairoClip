@@ -3,6 +3,8 @@ package com.nairoclip.app
 import android.os.Bundle
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,6 +48,9 @@ class MainActivity : AppCompatActivity() {
     private var activeDraftFile: String? = null
     private var editorHandoffInProgress = false
     private var editorExitSaveInProgress = false
+    private lateinit var relinkDocumentPicker: ActivityResultLauncher<Array<String>>
+    private val pendingOfflineRelinks = mutableListOf<NativeOfflineAsset>()
+
     /** Keep the fallback page paused until the newly requested editor document finishes loading. */
     private var pendingEditorPageLoad = false
 
@@ -66,6 +71,28 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        relinkDocumentPicker = registerForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            val asset = pendingOfflineRelinks.firstOrNull()
+            val draftFile = activeDraftFile
+            if (uri != null && asset != null && !draftFile.isNullOrBlank()) {
+                lifecycleScope.launch {
+                    val coordinator = sessionCoordinator
+                    val result = coordinator?.relinkAsset(draftFile, asset.assetId, uri)
+                        ?: NativeMediaRelinkResult(false, "工程会话不可用")
+                    android.widget.Toast.makeText(
+                        this@MainActivity,
+                        result.message + (result.warning?.let { "；" + it } ?: ""),
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    if (result.success) pendingOfflineRelinks.removeAt(0)
+                    showNextOfflineRelinkPrompt()
+                }
+            } else if (uri == null) {
+                android.widget.Toast.makeText(this, "未选择文件，素材仍保持离线状态", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
         nativeUiPreviewEnabled = intent.getBooleanExtra(EXTRA_ENABLE_NATIVE_NON_EDITOR_UI, false)
 
         // libnc_jni.so：NativeEngineBridge 里 external 方法的实现
@@ -406,6 +433,22 @@ class MainActivity : AppCompatActivity() {
         nativeComposeView.visibility = android.view.View.VISIBLE
     }
 
+    private fun showNextOfflineRelinkPrompt() {
+        val asset = pendingOfflineRelinks.firstOrNull() ?: return
+        val mimeTypes = when (asset.mediaType) {
+            "video" -> arrayOf("video/*")
+            "audio" -> arrayOf("audio/*")
+            "image" -> arrayOf("image/*")
+            else -> arrayOf("video/*", "audio/*", "image/*")
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("素材文件缺失")
+            .setMessage("“" + asset.name + "”无法在原路径找到。请选择对应的原始文件；系统会校验已记录的内容摘要，并保留原素材 ID 与片段引用。")
+            .setPositiveButton("选择文件") { _, _ -> relinkDocumentPicker.launch(mimeTypes) }
+            .setNegativeButton("稍后处理") { _, _ -> pendingOfflineRelinks.clear() }
+            .show()
+    }
+
     private fun launchNativeEditor(request: NativeEditorLaunchRequest) {
         val coordinator = sessionCoordinator ?: return
         if (editorHandoffInProgress) return
@@ -461,6 +504,18 @@ class MainActivity : AppCompatActivity() {
                         "。工程已打开，可继续编辑；缺失素材相关片段可能无法预览或导出。",
                     android.widget.Toast.LENGTH_LONG
                 ).show()
+            }
+            if (result.missingMaterials.isNotEmpty()) {
+                val draftFile = activeDraftFile
+                if (!draftFile.isNullOrBlank()) {
+                    lifecycleScope.launch {
+                        pendingOfflineRelinks.clear()
+                        pendingOfflineRelinks.addAll(
+                            sessionCoordinator?.listMissingAssets(draftFile).orEmpty()
+                        )
+                        showNextOfflineRelinkPrompt()
+                    }
+                }
             }
                 webView.loadUrl("https://appassets.androidplatform.net/assets/pages/10-editor.html")
             } catch (error: kotlinx.coroutines.CancellationException) {
