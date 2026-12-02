@@ -162,9 +162,23 @@ class NativeEditorSessionAdapter(
             copiedFileName = selected.fileName
             val file = NativeMediaRepository.resolveAsset(context, selected.fileName)
                 ?: return NativeMediaRelinkResult(false, "导入文件无法安全定位")
+            val previousProject = engine.saveProjectText()?.takeIf { it.isNotBlank() }
+                ?: return NativeMediaRelinkResult(false, "无法备份当前工程，未执行重新链接")
+            val expectedType = runCatching {
+                val assets = JSONObject(previousProject).optJSONArray("assets") ?: return@runCatching ""
+                (0 until assets.length()).asSequence()
+                    .mapNotNull { assets.optJSONObject(it) }
+                    .firstOrNull { it.optLong("id", 0L) == assetId }
+                    ?.optString("type")
+                    .orEmpty()
+            }.getOrDefault("")
+            if (expectedType !in setOf("video", "audio", "image")) {
+                return NativeMediaRelinkResult(false, "工程中找不到该素材，未执行重新链接")
+            }
+            if (!selected.mimeType.startsWith("$expectedType/")) {
+                return NativeMediaRelinkResult(false, "所选文件类型与原素材不一致，未更改工程")
+            }
             return withContext(Dispatchers.IO + NonCancellable) {
-                val previousProject = engine.saveProjectText()?.takeIf { it.isNotBlank() }
-                    ?: return@withContext NativeMediaRelinkResult(false, "无法备份当前工程，未执行重新链接")
                 val args = JSONObject()
                     .put("asset_id", assetId)
                     .put("new_path", file.absolutePath)
