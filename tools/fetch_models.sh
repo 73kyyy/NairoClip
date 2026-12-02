@@ -100,7 +100,7 @@ while IFS= read -r item; do
   [[ "$expected_size" =~ ^[0-9]+$ ]] && (( expected_size > 0 )) || die "无效 size_bytes：$model_id"
   [[ "$expected_sha" =~ ^[a-fA-F0-9]{64}$ ]] || die "无效 SHA-256：$model_id/$rel"
   [[ "$precision" == "fp16" ]] || die "生产模型只允许 FP16：$model_id/$rel"
-  [[ "$license" =~ ^(Apache-2\.0|MIT|BSD-2-Clause|BSD-3-Clause|ISC|Zlib|CC-BY-4\.0)$ ]] || die "模型许可证不在闭源商用白名单中：$model_id/$rel"
+  [[ "$license" =~ ^(Apache-2\.0|MIT|BSD-2-Clause|BSD-3-Clause|ISC|Zlib|CC-BY-4\.0)$ ]] || die "模型许可证不在商业使用白名单中：$model_id/$rel"
   [[ "$license_url" == https://* ]] || die "模型许可证链接缺失：$model_id/$rel"
   [[ -n "$attribution_text" ]] || die "模型权重署名/版权声明缺失：$model_id/$rel"
   [[ -n "$version" && "$revision" =~ ^[a-fA-F0-9]{7,64}$ && -n "$runtime_version" ]] || die "模型版本/不可变上游 commit revision/运行时版本缺失或无效：$model_id/$rel"
