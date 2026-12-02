@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace nairoclip {
 namespace core {
@@ -17,6 +18,30 @@ constexpr long long kDenoiseHistoryRetainSeconds = 1;
 /// 降噪流前跳重置阈值（源采样率秒数）：请求位置超过「已产出前沿」该距离时
 /// 重置重建（直接 seek 到目标，避免长时间空转处理）；正常连续播放不触发。
 constexpr long long kDenoiseForwardResetSeconds = 2;
+
+/// 与 export_executor 的时间映射保持一致：曲线定义源位置上的播放速度，
+/// 对时间轴局部时长做 64 步积分，得到对应源时间。倒放与曲线互斥。
+Time audioSourceTimeAtLocal(const Time& sourceIn, const Time& localTime,
+                            const Time& clipDuration, const Rational& speed,
+                            const SpeedCurve& speedCurve, bool reversed) {
+    if (reversed) {
+        return sourceIn + Time{(clipDuration - localTime) * speed};
+    }
+    if (speedCurve.empty()) {
+        return sourceIn + Time{localTime * speed};
+    }
+    constexpr int kSteps = 64;
+    const double localSeconds = localTime.toDouble();
+    const double step = localSeconds / static_cast<double>(kSteps);
+    double sourceSeconds = sourceIn.toDouble();
+    for (int i = 0; i < kSteps; ++i) {
+        const Time cursor = fromMicroseconds(
+            static_cast<std::int64_t>(std::llround(sourceSeconds * 1000000.0)));
+        sourceSeconds += speedCurve.speedAt(cursor, speed) * step;
+    }
+    return fromMicroseconds(
+        static_cast<std::int64_t>(std::llround(sourceSeconds * 1000000.0)));
+}
 
 }  // namespace
 
@@ -291,43 +316,119 @@ void AudioMixer::mixInto(std::vector<float>& buffer, const Time& blockStart) {
             outCount = blockFrames - outOffset;
         }
 
-        // 源时间（含 speed 映射与倒放；文档「剪辑 → 倒放」）
-        const Time local = overlapStart - clip.timelineStart;
-        const Time sourceTime =
-            clip.reversed ? clip.sourceIn +
-                                Time{(clip.timelineEnd - clip.timelineStart - local) * clip.speed}
-                          : clip.sourceIn + Time{local * clip.speed};
-        // 读取源块：降噪片段走连续降噪流（专用读取器；仅正放——倒放时源时间
-        // 递减，连续流语义不适用，走逐块 seek 的普通路径）；其余片段走共享
-        // 读取器逐块 seek + 读取。
+        // 按每个输出采样点计算源时间。变速曲线与导出端采用同一积分规则；
+        // 倒放按离散采样帧的左侧样本取值，避免从 sourceOut 这个排他边界开始读。
+        const int sourceRate = reader->probe().sampleRate > 0
+                                   ? reader->probe().sampleRate
+                                   : format_.sampleRate;
+        if (sourceRate <= 0) {
+            continue;
+        }
+        const Time clipDuration = clip.timelineEnd - clip.timelineStart;
+        std::vector<Time> sourceTimes;
+        sourceTimes.reserve(static_cast<std::size_t>(outCount));
+        double minSourceSeconds = std::numeric_limits<double>::max();
+        double maxSourceSeconds = std::numeric_limits<double>::lowest();
+        for (std::int64_t i = 0; i < outCount; ++i) {
+            const Time frameTime =
+                overlapStart + Time{Rational::make(i, format_.sampleRate)};
+            const Time localTime = frameTime - clip.timelineStart;
+            Time sourceTime = audioSourceTimeAtLocal(
+                clip.sourceIn, localTime, clipDuration, clip.speed, clip.speedCurve,
+                clip.reversed);
+            if (clip.reversed) {
+                sourceTime = sourceTime - Time{Rational::make(1, sourceRate)};
+            }
+            if (sourceTime.isNegative()) {
+                sourceTime = Time{};
+            }
+            const double seconds = sourceTime.toDouble();
+            sourceTimes.push_back(sourceTime);
+            minSourceSeconds = std::min(minSourceSeconds, seconds);
+            maxSourceSeconds = std::max(maxSourceSeconds, seconds);
+        }
+
+        const long long firstRequestedFrame = std::max(
+            0LL, static_cast<long long>(std::floor(minSourceSeconds * sourceRate)));
+        // 多取一个尾帧供线性插值；解码器 seek 可能落在更早的关键帧，
+        // 因此后续按 AudioBlock.start 计算实际缓冲区基准，而不假设 seek 精确。
+        const long long endRequestedFrame = std::max(
+            firstRequestedFrame + 1,
+            static_cast<long long>(std::floor(maxSourceSeconds * sourceRate)) + 2);
+        const std::int64_t sourceFramesNeeded =
+            endRequestedFrame - firstRequestedFrame;
+        const Time sourceReadStart = Rational::make(firstRequestedFrame, sourceRate);
+
+        // 降噪器也按连续的升序源区间工作；倒放只在最终采样索引上反向，
+        // 不把降噪输入流倒过来。普通路径收集完整源区间，覆盖 0.1x–10x。
         AudioBlock sourceBlock;
-        if (clip.denoise != DenoiseStrength::Off && !clip.reversed) {
-            if (!serveDenoisedBlock(clip, sourceTime, outCount, sourceBlock) ||
+        if (clip.denoise != DenoiseStrength::Off) {
+            if (!serveDenoisedBlock(clip, sourceReadStart, sourceFramesNeeded, sourceBlock) ||
                 sourceBlock.samples.empty()) {
                 continue;
             }
         } else {
-            if (!reader->seek(sourceTime).isOk()) {
+            if (!reader->seek(sourceReadStart).isOk()) {
                 continue;
             }
-            if (!reader->readAudioBlock(sourceBlock) || sourceBlock.samples.empty()) {
+            bool haveFirstBlock = false;
+            long long sourceBufferFirstFrame = 0;
+            for (int readGuard = 0; readGuard < 256; ++readGuard) {
+                const long long bufferedFrames =
+                    static_cast<long long>(sourceBlock.frameCount());
+                if (haveFirstBlock &&
+                    sourceBufferFirstFrame + bufferedFrames >= endRequestedFrame) {
+                    break;
+                }
+                AudioBlock part;
+                if (!reader->readAudioBlock(part) || part.frameCount() == 0 ||
+                    part.sampleRate <= 0 || part.channels <= 0) {
+                    break;
+                }
+                if (part.sampleRate != sourceRate) {
+                    break;
+                }
+                if (!haveFirstBlock) {
+                    sourceBlock.start = part.start;
+                    sourceBlock.sampleRate = part.sampleRate;
+                    sourceBlock.channels = part.channels;
+                    sourceBufferFirstFrame = static_cast<long long>(
+                        std::llround(part.start.toDouble() * sourceRate));
+                    haveFirstBlock = true;
+                } else if (part.channels != sourceBlock.channels) {
+                    break;
+                }
+                sourceBlock.samples.insert(sourceBlock.samples.end(),
+                                            part.samples.begin(), part.samples.end());
+            }
+            if (!haveFirstBlock || sourceBlock.samples.empty()) {
                 continue;
             }
         }
-        const std::int64_t srcFrames = static_cast<std::int64_t>(sourceBlock.frameCount());
-        if (srcFrames <= 0) continue;
 
-        // 拷贝/混入：源块样本 
-        // 采样率不一致时按比率取样（线性近似；精确重采样在平台层）
+        const std::int64_t srcFrames =
+            static_cast<std::int64_t>(sourceBlock.frameCount());
+        if (srcFrames <= 0 || sourceBlock.sampleRate <= 0 || sourceBlock.channels <= 0) {
+            continue;
+        }
+        const long long sourceBufferFirstFrame = static_cast<long long>(
+            std::llround(sourceBlock.start.toDouble() * sourceBlock.sampleRate));
+
+        // 采样率转换 + 变速/倒放：源位置由时间映射决定，不再错误地使用 srcIndex=i。
         for (std::int64_t i = 0; i < outCount; ++i) {
-            std::int64_t srcIndex = i;
-            if (sourceBlock.sampleRate != format_.sampleRate && sourceBlock.sampleRate > 0) {
-                srcIndex = static_cast<std::int64_t>(
-                    static_cast<double>(i) * sourceBlock.sampleRate / format_.sampleRate);
+            const double sourcePosition =
+                sourceTimes[static_cast<std::size_t>(i)].toDouble() *
+                    sourceBlock.sampleRate -
+                static_cast<double>(sourceBufferFirstFrame);
+            if (sourcePosition < 0.0 || sourcePosition > static_cast<double>(srcFrames - 1)) {
+                continue;
             }
-            if (srcIndex < 0 || srcIndex >= srcFrames) {
-                break;  // 源块耗尽
-            }
+            const std::int64_t srcIndex0 =
+                static_cast<std::int64_t>(std::floor(sourcePosition));
+            const std::int64_t srcIndex1 = std::min(srcIndex0 + 1, srcFrames - 1);
+            const float fraction = static_cast<float>(sourcePosition -
+                                                       static_cast<double>(srcIndex0));
+
             // 淡入淡出包络（本地时间）
             const Time frameTime = overlapStart + Time{Rational::make(i, format_.sampleRate)};
             const Time localTime = frameTime - clip.timelineStart;
@@ -343,7 +444,6 @@ void AudioMixer::mixInto(std::vector<float>& buffer, const Time& blockStart) {
                 }
             }
             if (envelope < 0.0) envelope = 0.0;
-            // 自动闪避：被压低轨在该时刻应用闪避增益（真实联动旁白）
             if (clip.ducked) {
                 for (const auto& duckPlan : duckPlans_) {
                     if (duckPlan.trackId == clip.trackId) {
@@ -352,18 +452,29 @@ void AudioMixer::mixInto(std::vector<float>& buffer, const Time& blockStart) {
                     }
                 }
             }
-            const float gain = static_cast<float>(clip.linearGain * clip.trackGain * envelope);
-            // 声道映射（源声道不足时用通道 0 复制）
+            const float gain =
+                static_cast<float>(clip.linearGain * clip.trackGain * envelope);
             for (int ch = 0; ch < format_.channels; ++ch) {
                 const int srcCh = ch < sourceBlock.channels ? ch : 0;
-                const float sample = sourceBlock.samples[
-                    static_cast<std::size_t>(srcIndex) *
-                        static_cast<std::size_t>(sourceBlock.channels) +
-                    static_cast<std::size_t>(srcCh)];
+                const std::size_t channelOffset =
+                    static_cast<std::size_t>(srcCh);
+                const std::size_t frameOffset0 =
+                    static_cast<std::size_t>(srcIndex0) *
+                    static_cast<std::size_t>(sourceBlock.channels) + channelOffset;
+                const std::size_t frameOffset1 =
+                    static_cast<std::size_t>(srcIndex1) *
+                    static_cast<std::size_t>(sourceBlock.channels) + channelOffset;
+                if (frameOffset1 >= sourceBlock.samples.size()) {
+                    continue;
+                }
+                const float a = sourceBlock.samples[frameOffset0];
+                const float b = sourceBlock.samples[frameOffset1];
+                const float sample = a + (b - a) * fraction;
                 buffer[static_cast<std::size_t>(outOffset + i) *
                            static_cast<std::size_t>(format_.channels) +
                        static_cast<std::size_t>(ch)] += sample * gain;
             }
+        }
         }
     }
     // 硬限幅（防削顶保护）；先应用主输出增益（混音台「主输出」推子）
