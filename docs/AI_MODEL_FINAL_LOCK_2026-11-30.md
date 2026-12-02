@@ -165,3 +165,10 @@ To prevent a permissive top-level dataset label from masking third-party terms, 
 - Common Voice v27.0 and FLEURS provide commercial-usable Chinese speech, but they are predominantly read/scripted speech. Common Voice Spontaneous Speech v5.0 Chinese contains only one clip (121.91 KB), so it does not provide a spontaneous-Mandarin training corpus.
 - The locked Zipformer2 architecture remains the final bilingual ASR choice; do not replace it with a research-only Chinese checkpoint. To reach robust conversational Mandarin performance, the training manifest must additionally include NairoClip-owned spontaneous Mandarin recordings with speaker consent, transcript rights, and explicit commercial ML training/derived-weight permission.
 - The same clean Mandarin recordings may supplement DeepFilterNet3 speech-enhancement training. Until that in-house corpus exists, spontaneous Chinese accuracy is an unvalidated limitation; do not advertise it as benchmark-proven.
+
+
+## 14. SfM bundle-adjustment implementation boundary
+
+- Do not add Ceres Solver, g2o, TheiaSfM, COLMAP, Eigen, SuiteSparse or any other dependency whose normal build introduces MPL/GPL/LGPL or an unreviewed licence.
+- Implement NairoClip bundle adjustment using a custom block-sparse Schur-complement solver (camera 6-DoF blocks and 3D point blocks), with OpenCV core matrix primitives only for small block operations. Keep the solver code NairoClip-owned and covered by the project's permissive licence.
+- Required validation before production: reprojection-error convergence, degeneracy handling, rolling-shutter scenes, loop-closure drift, scale ambiguity, low-texture failure handling, and Android/iOS memory/runtime profiling. No quality claim is made until this benchmark suite runs.
