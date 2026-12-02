@@ -32,6 +32,7 @@ add_library(nairoclip_core STATIC
     src/effects.cpp
     src/color_grade.cpp
     src/audio_mixer.cpp
+    src/playback_session.cpp
     src/preview.cpp
     src/reference_style.cpp
     src/transition_render.cpp
