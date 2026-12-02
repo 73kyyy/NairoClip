@@ -411,14 +411,27 @@ fun NativeNonEditorUi(
         NcAction("开始创作") { onCreate() }
         Spacer(Modifier.height(22.dp))
         Text("快捷创作", color = NcMuted, fontSize = 13.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NcTile("智能成片", Modifier.weight(1f), onTemplates)
-            NcTile("参考仿剪", Modifier.weight(1f), onReference)
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NcTile("音乐卡点", Modifier.weight(1f), onBeat)
-            NcTile("智能抠像", Modifier.weight(1f), onCutout)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact = maxWidth < 360.dp
+            if (compact) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NcTile("智能成片", Modifier.fillMaxWidth(), onTemplates)
+                    NcTile("参考仿剪", Modifier.fillMaxWidth(), onReference)
+                    NcTile("音乐卡点", Modifier.fillMaxWidth(), onBeat)
+                    NcTile("智能抠像", Modifier.fillMaxWidth(), onCutout)
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        NcTile("智能成片", Modifier.weight(1f), onTemplates)
+                        NcTile("参考仿剪", Modifier.weight(1f), onReference)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        NcTile("音乐卡点", Modifier.weight(1f), onBeat)
+                        NcTile("智能抠像", Modifier.weight(1f), onCutout)
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(26.dp))
         Text("我的草稿", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
@@ -707,7 +720,7 @@ private data class NativeStorageSummary(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 NcBackButton(onClick = onBack)
-                Text(title, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                Text(title, modifier = Modifier.weight(1f), fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
             }
             content()
         }
@@ -751,7 +764,7 @@ private data class NativeStorageSummary(
     }
 }
 @Composable private fun NcTile(label: String, modifier: Modifier, onClick: () -> Unit) {
-    Box(modifier.height(82.dp).background(NcSurface, RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(12.dp), contentAlignment = Alignment.CenterStart) {
+    Box(modifier.defaultMinSize(minHeight = 82.dp).background(NcSurface, RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(12.dp), contentAlignment = Alignment.CenterStart) {
         Text(label, color = NcText, fontWeight = FontWeight.Medium)
     }
 }
@@ -783,8 +796,13 @@ private data class NativeStorageSummary(
 @Composable private fun NcAccordion(title: String, expanded: Boolean, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val muted = NcMuted
     Column(Modifier.fillMaxWidth().background(NcSurface, RoundedCornerShape(12.dp)).padding(14.dp)) {
-        Row(Modifier.fillMaxWidth().clickable(onClick = onClick), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(title, fontWeight = FontWeight.Medium)
+        Row(
+            Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+                .clickable(role = Role.Button, onClick = onClick),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(title, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
             Canvas(Modifier.size(18.dp)) {
                 val cx = size.width / 2f
                 val cy = size.height / 2f
