@@ -101,6 +101,23 @@ class ManifestPreflightTests(unittest.TestCase):
         data["artifacts"][0]["input_signature"] = [{"name": "input"}]
         self.assertTrue(any("input_signature entries" in error for error in validate(data)))
 
+    def test_accepts_dynamic_tensor_dimensions(self):
+        data = fixture()
+        data["artifacts"][0]["input_signature"][0]["shape"] = [1, 3, None, None]
+        self.assertEqual(validate(data), [])
+
+    def test_rejects_zero_tensor_dimension(self):
+        data = fixture()
+        data["artifacts"][0]["input_signature"][0]["shape"] = [1, 3, 0, 64]
+        self.assertTrue(any("positive integers or null" in error for error in validate(data)))
+
+    def test_rejects_duplicate_tensor_names(self):
+        data = fixture()
+        data["artifacts"][0]["input_signature"].append(
+            {"name": "input", "dtype": "float32", "shape": [1, 3, 64, 64]}
+        )
+        self.assertTrue(any("duplicates a tensor name" in error for error in validate(data)))
+
     def test_rejects_manifest_total_over_budget(self):
         data = fixture()
         data["artifacts"][0]["size_bytes"] = 1025
