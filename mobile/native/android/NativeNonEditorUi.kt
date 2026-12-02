@@ -404,10 +404,9 @@ fun NativeNonEditorUi(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
         contentAlignment = Alignment.TopCenter
     ) {
-        val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-        val compactWidth = 360.dp * fontScale
-        val mediumWidth = 600.dp * fontScale
-        val expandedWidth = 900.dp * fontScale
+        val compactWidth = 360.dp
+        val mediumWidth = 600.dp
+        val expandedWidth = 900.dp
         val horizontalPadding = when {
             maxWidth < compactWidth -> 12.dp
             maxWidth < mediumWidth -> 16.dp
@@ -510,9 +509,9 @@ fun NativeNonEditorUi(
             val selected = asset.fileName in selectedFiles
             Row(
                 Modifier.fillMaxWidth()
+                    .padding(12.dp)
                     .background(if (selected) NcSurface2 else NcSurface, RoundedCornerShape(10.dp))
-                    .clickable(role = Role.Checkbox) { onToggleAsset(asset.fileName) }
-                    .padding(12.dp),
+                    .clickable(role = Role.Checkbox) { onToggleAsset(asset.fileName) },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Checkbox(checked = selected, onCheckedChange = { onToggleAsset(asset.fileName) })
@@ -665,8 +664,9 @@ private data class NativeStorageSummary(
 @Composable private fun PlanCard(title: String, price: String, detail: String, selected: Boolean, onClick: () -> Unit) {
     Column(
         Modifier.fillMaxWidth()
-            .defaultMinSize(minHeight = 112.dp)
             .padding(vertical = 6.dp)
+            .defaultMinSize(minHeight = 112.dp)
+            .padding(16.dp)
             .background(if (selected) NcSurface2 else NcSurface, RoundedCornerShape(14.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(16.dp)
@@ -763,10 +763,9 @@ private data class NativeStorageSummary(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
         contentAlignment = Alignment.TopCenter
     ) {
-        val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
         val horizontalPadding = when {
-            maxWidth < 360.dp * fontScale -> 12.dp
-            maxWidth < 600.dp * fontScale -> 16.dp
+            maxWidth < 360.dp -> 12.dp
+            maxWidth < 600.dp -> 16.dp
             else -> 24.dp
         }
         Column(
@@ -825,26 +824,36 @@ private data class NativeStorageSummary(
 }
 
 @Composable private fun NcAction(label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth().background(NcSurface, RoundedCornerShape(10.dp)).padding(2.dp)) {
-        Text(label, modifier = Modifier.padding(8.dp), color = NcText)
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .background(NcSurface, RoundedCornerShape(10.dp))
+    ) {
+        Text(label, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), color = NcText)
     }
 }
 @Composable private fun NcTile(label: String, modifier: Modifier, onClick: () -> Unit) {
-    Box(modifier.defaultMinSize(minHeight = 82.dp).clickable(role = Role.Button, onClick = onClick).background(NcSurface, RoundedCornerShape(12.dp)).padding(12.dp), contentAlignment = Alignment.CenterStart) {
+    Box(
+        modifier.defaultMinSize(minHeight = 82.dp)
+            .background(NcSurface, RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(12.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
         Text(label, color = NcText, fontWeight = FontWeight.Medium)
     }
 }
 @Composable private fun NcMutedText(text: String) { Text(text, color = NcMuted, fontSize = 13.sp) }
 @Composable private fun NcChoice(selected: Boolean, label: String, onClick: () -> Unit) {
-    Text(
-        label,
+    Box(
         Modifier.defaultMinSize(minHeight = 44.dp)
-            .clickable(role = Role.Button, onClick = onClick)
             .background(if (selected) NcSurface2 else NcSurface, RoundedCornerShape(18.dp))
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
-        color = if (selected) NcText else NcMuted,
-        fontSize = 12.sp
-    )
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = if (selected) NcText else NcMuted, fontSize = 12.sp)
+    }
 }
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable private fun NcOptionRow(title: String, options: List<String>, value: String, onSelect: (String) -> Unit) {
