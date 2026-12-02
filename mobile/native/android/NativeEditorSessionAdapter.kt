@@ -11,9 +11,10 @@ import org.json.JSONObject
 /**
  * Native editor session adapter.
  *
- * This adapter must receive a NativeEngineBridge exclusively owned by the native
- * editor session. Do not pass MainActivity's live WebView fallback bridge: resetting
- * a session would invalidate the editor handle currently used by WebView.
+ * This adapter borrows the single NativeEngineBridge owned by MainActivity and
+ * shared with the WebView JavaScript interface. It must only mutate that bridge
+ * while NativeNonEditorSessionCoordinator has paused WebView page work and timers;
+ * it must never create or own a parallel bridge.
  *
  * It prepares the core project state only. The Activity/Compose host remains
  * responsible for navigating to the editor UI after a successful result.
