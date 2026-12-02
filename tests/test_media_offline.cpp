@@ -357,20 +357,36 @@ NC_TEST(MediaOffline, RelinkWithoutProbeFailsClosedWhenDigestExpected) {
 NC_TEST(MediaOffline, RelinkUndoRedoRoundTrip) {
     OfflineFixture fx;
     fx.project.findAsset(fx.assetId)->offline = true;
+    const AssetId stableAssetId = fx.assetId;
+    Sequence sequence;
+    sequence.id = SequenceId{fx.project.ids.next()};
+    Track track;
+    track.id = TrackId{fx.project.ids.next()};
+    Clip clip;
+    clip.id = ClipId{fx.project.ids.next()};
+    clip.asset = stableAssetId;
+    clip.duration = Rational::make(10);
+    track.clips.push_back(clip);
+    sequence.tracks.push_back(track);
+    fx.project.sequences.push_back(sequence);
+
     MemoryProbe probe;
     probe.files["/new/a.mp4"] = "hello";
     const std::string oldDigest = fx.asset()->contentSha256;
-    NC_CHECK(relinkAsset(*fx.editor, fx.project, fx.assetId, "/new/a.mp4", &probe).result.isOk());
+    NC_CHECK(relinkAsset(*fx.editor, fx.project, stableAssetId, "/new/a.mp4", &probe).result.isOk());
     NC_CHECK_EQ(fx.asset()->path, std::string("/new/a.mp4"));
-    // 撤销 → 完整还原（路径 + 离线标记 + 摘要）
+    NC_CHECK_EQ(fx.project.sequences[0].tracks[0].clips[0].asset.value, stableAssetId.value);
+    // 撤销 → 完整还原（路径 + 离线标记 + 摘要），片段仍引用同一素材 ID。
     NC_CHECK(fx.editor->undo().isOk());
     NC_CHECK_EQ(fx.asset()->path, std::string("/old/a.mp4"));
     NC_CHECK(fx.asset()->offline);
     NC_CHECK_EQ(fx.asset()->contentSha256, oldDigest);
-    // 重做 → 再次生效
+    NC_CHECK_EQ(fx.project.sequences[0].tracks[0].clips[0].asset.value, stableAssetId.value);
+    // 重做 → 再次生效，片段引用仍保持稳定。
     NC_CHECK(fx.editor->redo().isOk());
     NC_CHECK_EQ(fx.asset()->path, std::string("/new/a.mp4"));
     NC_CHECK(!fx.asset()->offline);
+    NC_CHECK_EQ(fx.project.sequences[0].tracks[0].clips[0].asset.value, stableAssetId.value);
     // 历史面板显示事务名
     const auto names = fx.editor->undoHistoryNames();
     NC_CHECK(!names.empty());
