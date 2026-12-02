@@ -64,6 +64,8 @@ NC_TEST(PlaybackSession, OwnsSnapshotAndRunsLifecycle) {
     NC_CHECK_EQ(session.state(), PlaybackSession::State::Ready);
     NC_CHECK_EQ(session.sourceRevision(), std::uint64_t(42));
     NC_CHECK(session.prepare());
+    NC_CHECK(!session.prepare());
+    NC_CHECK_EQ(session.state(), PlaybackSession::State::Ready);
     NC_CHECK(session.hasAudio());
     NC_CHECK_EQ(session.state(), PlaybackSession::State::Ready);
 
@@ -95,6 +97,7 @@ NC_TEST(PlaybackSession, RejectsNegativeSeekAndInvalidPrepare) {
     NC_CHECK(!session.seek(Rational::make(-1)));
     NC_CHECK(session.prepare());
     NC_CHECK(!session.seek(Rational::make(-1)));
+    NC_CHECK(!session.seek(Rational::make(6)));
     NC_CHECK(session.state() == PlaybackSession::State::Ready);
     session.close();
 }
