@@ -276,7 +276,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
                 self.assertTrue(any("not on the commercial-use allowlist" in item for item in report["blockers"]))
 
     def test_restricted_training_data_licenses_are_rejected(self):
-        for license_id in ("CC-BY-NC-4.0", "CC-BY-ND-4.0", "CC-BY-NC-ND-4.0", "CC-BY-SA-4.0", "LicenseRef-Research-Only", "LicenseRef-Custom"):
+        for license_id in ("CC-BY-2.0", "CC-BY-3.0", "CC-BY-NC-4.0", "CC-BY-ND-4.0", "CC-BY-NC-ND-4.0", "CC-BY-SA-4.0", "LicenseRef-Research-Only", "LicenseRef-Custom"):
             with self.subTest(license=license_id):
                 self.write_manifest()
                 data = json.loads(self.manifest.read_text(encoding="utf-8"))
