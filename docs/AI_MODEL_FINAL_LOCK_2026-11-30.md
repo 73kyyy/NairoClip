@@ -158,3 +158,10 @@ To prevent a permissive top-level dataset label from masking third-party terms, 
 - **Explicitly excluded restoration/tracking/matting datasets and weights:** Vimeo-90K/REDS, GoPro/DAVIS, PointOdyssey, Kubric-trained public checkpoints, PPM/VideoMatte/Storyblocks-derived public matting weights, ImageNet/KITTI pretrained depth weights, and any checkpoint with an incomplete training-data chain.
 - Every training sample must have: source dataset/version, original file ID or asset ID, source URL or asset pack path, exact licence and attribution, any required consent/model-release evidence, original SHA-256, transformation recipe/version, derived sample SHA-256, split assignment and exclusion reason where applicable. No sample with a missing field enters training.
 - CC-BY attribution notices and OFL font notices are preserved in the model/source notices package. Common Voice raw data is never bundled or re-hosted. No external dataset is included in the mobile application.
+
+
+## 13. Mandarin speech coverage constraint
+
+- Common Voice v27.0 and FLEURS provide commercial-usable Chinese speech, but they are predominantly read/scripted speech. Common Voice Spontaneous Speech v5.0 Chinese contains only one clip (121.91 KB), so it does not provide a spontaneous-Mandarin training corpus.
+- The locked Zipformer2 architecture remains the final bilingual ASR choice; do not replace it with a research-only Chinese checkpoint. To reach robust conversational Mandarin performance, the training manifest must additionally include NairoClip-owned spontaneous Mandarin recordings with speaker consent, transcript rights, and explicit commercial ML training/derived-weight permission.
+- The same clean Mandarin recordings may supplement DeepFilterNet3 speech-enhancement training. Until that in-house corpus exists, spontaneous Chinese accuracy is an unvalidated limitation; do not advertise it as benchmark-proven.
