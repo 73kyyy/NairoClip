@@ -283,12 +283,22 @@ void AudioMixer::buildDuckPlans(const ExportPlan& plan, const Project& project) 
                 const double remainingSourceSeconds =
                     (renderClip.sourceOut - block.start).toDouble();
                 if (remainingSourceSeconds <= 0.0) break;
-                const std::size_t validFrames = std::min(
+                const double leadingSourceSeconds =
+                    (renderClip.sourceIn - block.start).toDouble();
+                const std::size_t validFirst = leadingSourceSeconds > 0.0
+                    ? std::min(frames, static_cast<std::size_t>(std::ceil(
+                          leadingSourceSeconds * sourceRate)))
+                    : 0;
+                const std::size_t validEnd = std::min(
                     frames, static_cast<std::size_t>(std::ceil(
                         remainingSourceSeconds * sourceRate)));
+                if (validEnd <= validFirst) continue;
+                const std::size_t validFrames = validEnd - validFirst;
                 for (std::size_t offset = 0; offset < validFrames; offset += kDuckMapFrames) {
                     const std::size_t count = std::min(kDuckMapFrames, validFrames - offset);
-                    const std::size_t first = renderClip.reversed ? frames - offset - count : offset;
+                    const std::size_t first = renderClip.reversed
+                        ? validEnd - offset - count
+                        : validFirst + offset;
                     const Time firstSourceTime = block.start +
                         Time{Rational::make(static_cast<std::int64_t>(first), sourceRate)};
                     const Time lastSourceTime = block.start +
