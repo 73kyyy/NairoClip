@@ -152,7 +152,7 @@ async function paintAbout() {
     if ($('about-core')) $('about-core').textContent = '未连接';
   }
 
-  /* AI 引擎：有模型清单即视为在线 */
+  /* AI 本地模型清单状态；不以模型列表存在推断网络在线状态。 */
   try {
     const list = readModels();
     const ready = list.filter((m) => m.status === 2).length;
