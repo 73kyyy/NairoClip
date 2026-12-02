@@ -577,3 +577,85 @@ ViDNet's published pretrained models are trained on five-frame grayscale clips e
 No new video denoising or super-resolution checkpoint passed the complete commercial training-data and mobile-artifact gates in this pass. Preserve the capabilities and continue clean-room/permissively sourced research rather than accepting a code-only permissive license.
 
 **Batch status remains unchanged:** no production model set is approved; no model or corpus binary has been downloaded into NairoClip; no final FP16 artifacts, signed manifest, exact aggregate installed footprint or Android/iOS batch validation results exist.
+
+
+## 2026-12-02 continuation — new source findings and hard exclusions
+
+This is an append-only source audit for the independent AI model/runtime track. It does not change the production catalog, admit a candidate, download a binary, or authorize training. The mandatory commercial-use, data-rights, true-FP16, Android/iOS byte-identity and 1.8 GiB gates above remain unchanged.
+
+### DPDFNet speech enhancement — strong technical lead, checkpoint excluded
+
+Primary sources:
+- Official implementation and Apache-2.0 project: https://github.com/ceva-ip/DPDFNet
+- Official model card / checkpoint license and file listings: https://huggingface.co/Ceva-IP/DPDFNet
+- Official DPDFNet paper, training section: https://ceva-ip.github.io/DPDFNet/paper/DPDFNet.pdf
+- Microsoft DNS Challenge source-data license inventory: https://github.com/microsoft/DNS-Challenge
+
+DPDFNet is a technically strong causal speech-enhancement family with 16 kHz and 48 kHz ONNX/TFLite variants. Its paper reports competitive results on its own multilingual low-SNR evaluation set; these are upstream results, not NairoClip measurements. The official paper says training used DNS4, approximately 4,000 hours of Multilingual LibriSpeech, DPCRN processing to clean speech, and noise clips from MUSAN and FSD50K. The official DNS Challenge inventory identifies mixed source terms, including ODbL and CC-BY-SA 3.0 material (among other licenses). Those terms are outside NairoClip's accepted training-data allowlist. The teacher/processed-target lineage and every underlying corpus also need clearance.
+
+**Disposition: EXCLUDE THE PUBLISHED CHECKPOINT; ARCHITECTURE REFERENCE ONLY.** The Apache-2.0 model/code declaration does not override training-data and teacher provenance. Do not bundle the published DPDFNet checkpoint or its ONNX/TFLite derivatives. A clean-room NairoClip implementation/training run may be investigated only if it uses a fully itemized CC0/otherwise-approved corpus, no uncleared DPCRN teacher or pseudo-labels, and independently documented training code/dependency rights. No DPDFNet artifact was downloaded.
+
+### DeepFilterNet3 and GTCRN — training-data gate remains failed
+
+Primary sources:
+- DeepFilterNet: https://github.com/Rikorose/DeepFilterNet
+- GTCRN: https://github.com/Xiaobin-Rong/gtcrn
+- DNS Challenge data-source inventory: https://github.com/microsoft/DNS-Challenge
+
+DeepFilterNet3's upstream weight/code declaration is permissive, but its published training recipe uses the full multilingual DNS4 dataset plus PTDB and VCTK. GTCRN's released weights likewise identify DNS3 and VCTK-DEMAND. The DNS Challenge itself explains that constituent datasets retain their original terms and lists ODbL and CC-BY-SA sources. VCTK also has its own ODC-By terms. These mixed terms do not satisfy the current allowlist, and a checkpoint-level MIT/Apache label cannot cure the upstream data restrictions.
+
+**Disposition: DO NOT SHIP THE PUBLISHED CHECKPOINTS.** Keep both out of the production model manifest. Do not infer commercial rights from a code or weight license alone. A separately trained NairoClip speech denoiser remains possible using cleared CC0 speech plus synthetic noise/RIR augmentation, with no restricted teacher.
+
+### Longpipe video matting — AISegment asset provenance is a concrete blocker
+
+Primary sources:
+- Longpipe official licensing statement: https://longpipe.dev/docs/licensing/
+- Longpipe official model card and ONNX release notes: https://huggingface.co/Longpipe/longpipe
+- AISegment dataset's own README: https://github.com/aisegmentcn/matting_human_datasets
+
+Longpipe's publisher declares MIT for its code and released weights, lists P3M-10k, AISegment, COCO, OpenImages, Z-Image synthetic data, Prolific participant video and BiRefNet pseudo-labels. P3M-10k has a separately published MIT dataset release agreement. However, AISegment's own README says its 34,427 source images originate from Flickr, Baidu and Taobao, while the surfaced repository-level MIT label does not provide an itemized per-image license/rightsholder ledger for those underlying photographs. A dataset repository license is not, by itself, evidence that the dataset publisher owns or can sublicense every third-party photograph. The Prolific consent description also needs the exact participant grant checked for commercial product use and derived-weight distribution.
+
+**Disposition: CONDITIONAL LEAD REMAINS BLOCKED; NOT SELECTED.** Longpipe's MIT weight declaration and ONNX parity information are useful, but AISegment per-image rights and participant-consent scope are not cleared. Do not download or ship the Longpipe checkpoint unless the publisher supplies evidence covering these gaps, or a future clean-room checkpoint omits the uncleared sources and teachers. No binary downloaded.
+
+### Real-ESRGAN super-resolution — published training recipe not cleared
+
+Primary sources:
+- Official training guide: https://github.com/xinntao/Real-ESRGAN/blob/master/docs/Training.md
+- Official source repository: https://github.com/xinntao/Real-ESRGAN
+
+The official recipe uses DF2K (DIV2K + Flickr2K) and OST, and initializes the first training stage from a pretrained ESRGAN model. The reviewed sources do not establish a complete, pinned commercial training/derived-weight rights ledger for every source image and the ESRGAN initialization checkpoint. The code's BSD-3-Clause license is not a substitute for those rights.
+
+**Disposition: EXCLUDE PUBLISHED REAL-ESRGAN WEIGHTS AND DERIVATIVES.** The architecture may be studied, but no pretrained checkpoint or teacher may enter a NairoClip training lineage until all source rights are documented. Image SR and temporal video SR remain without a production-approved checkpoint.
+
+### Model-free tracking route — promising engineering path, not a model selection
+
+Primary sources:
+- OpenCV license: https://opencv.org/LICENSE/
+- OpenCV optical-flow API: https://docs.opencv.org/4.x/dc/d6b/group__video__track.html
+- COLMAP license and dependency warning: https://colmap.github.io/license.html
+
+OpenCV 4.5.0 and newer is Apache-2.0. Its pyramidal Lucas–Kanade sparse optical-flow API can propagate explicitly user-selected points without any pretrained model or training dataset. A production implementation can combine forward/backward flow consistency, feature quality, local affine checks, occlusion/lost-point state, and user reinitialization. This is a classical CV pipeline, not an AI checkpoint; it may satisfy the user-selected multi-point tracking feature if quality and device tests meet the agreed bar.
+
+For 3D camera tracking, a sparse SfM pipeline can be built from feature matching, essential-matrix estimation, pose recovery, triangulation and bundle adjustment. COLMAP is BSD-3-Clause but explicitly warns that dependencies have separate licenses. A minimal NairoClip implementation using the already-approved OpenCV runtime primitives is a potential route; no COLMAP dependency or binary is approved by this note.
+
+**Disposition: ENGINEERING ALTERNATIVE TO INVESTIGATE; NOT YET ACCEPTED.** Keep 2D selected-point tracking, 3D camera pose solving and monocular depth estimation as three separate capabilities. Do not create fake neural model IDs for classical algorithms. Validate accuracy, occlusion recovery, drift, rolling-shutter behavior, solve time, memory and thermal stability on real Android/iOS devices before product acceptance.
+
+### Roboflow trackers — not a substitute for user-selected point tracking
+
+Primary sources:
+- https://github.com/roboflow/trackers
+
+The library provides Apache-2.0 implementations of multi-object trackers such as SORT/ByteTrack/OC-SORT. It is detection-box/object-ID tracking, not dense point trajectory tracking for user-selected feature points. Its documented MOT17 dataset is CC-BY-NC-SA 3.0, outside the dataset allowlist. Do not substitute this library or MOT17-trained artifacts for TAPIR/TAPNext-style user-selected point tracking. The source code may be reviewed independently if no restricted data/checkpoint is used.
+
+**Disposition: NOT SELECTED FOR THE REQUIRED POINT-TRACKING FEATURE.**
+
+### PP-OCRv6, SIDD/NAFNet, depth and ASR — no gate change
+
+- PP-OCRv6 Small remains blocked pending complete training-data and dictionary/sidecar rights, exact artifact verification, FP16 graph conversion and mobile parity.
+- SIDD is a promising MIT-licensed still-image denoising dataset source, but a clean NairoClip-trained checkpoint has not been trained; the NAFNet-SIDD repackaged checkpoint remains unverified for the full original weight and data lineage.
+- Depth Anything V2 Small and Longpipe remain unapproved until their complete training-source and derived-weight rights are evidenced.
+- X-ASR-zh-en remains blocked by its undisclosed in-house corpus rights. Clean-room bilingual Zipformer2 training on pinned, cleared Mandarin/English data remains a possible build path, not an existing model.
+
+### 2026-12-02 disposition
+
+No new model has passed every legal, technical, mobile and capacity gate. No production model is selected by this update. No model or dataset binary was downloaded; no training or FP16 conversion was performed; no exact installed footprint or Android/iOS batch test is claimed. The complete model set remains fail-closed. Continue source research and rights verification; do not merge PR #33 or alter PR #32 as part of this audit.
