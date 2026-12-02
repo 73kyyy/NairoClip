@@ -365,7 +365,15 @@ fun NativeNonEditorUi(
                         )
                     }
                     NcAction("导出诊断日志") {
-                        NcNotice(if (NativeSupportActions.shareCrashLog(context)) "已打开系统分享面板" else "没有可导出的崩溃日志或分享目标")
+                        val result = NativeSupportActions.shareCrashLogResult(context)
+                        NcNotice(
+                            when {
+                                !result.logAvailable -> result.errorMessage ?: "诊断日志读取失败"
+                                !result.hasContent -> "当前没有可导出的崩溃日志记录"
+                                result.chooserOpened -> "已打开系统分享面板；是否发送由你在系统面板中决定"
+                                else -> result.errorMessage ?: "无法打开系统分享面板"
+                            }
+                        )
                     }
                     NcAction("清除崩溃日志") {
                         if (NativeSupportActions.clearCrashLog(context)) {
