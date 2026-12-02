@@ -55,7 +55,8 @@ data class NativeOfflineAsset(
 data class NativeMediaRelinkResult(
     val success: Boolean,
     val message: String,
-    val warning: String? = null
+    val warning: String? = null,
+    val engineStateSafe: Boolean = true
 )
 
 class NativeEditorSessionAdapter(
@@ -150,6 +151,7 @@ class NativeEditorSessionAdapter(
         if (assetId <= 0L) return NativeMediaRelinkResult(false, "素材标识无效")
         operationMutex.lock()
         var copiedFileName: String? = null
+        var preserveCopyForRecovery = false
         try {
             val imported = withContext(Dispatchers.IO) {
                 NativeMediaRepository.importUris(context, listOf(selectedUri))
@@ -182,10 +184,12 @@ class NativeEditorSessionAdapter(
                 }
                 if (NativeProjectRepository.saveDraft(context, projectFileName, engine.saveProjectText().orEmpty()) == null) {
                     val restored = restoreProjectSnapshot(previousProject)
+                    if (!restored) preserveCopyForRecovery = true
                     return@withContext NativeMediaRelinkResult(
                         false,
                         if (restored) "工程保存失败，已恢复原素材路径"
-                        else "工程保存失败且引擎回滚失败；请勿继续操作"
+                        else "工程保存失败且引擎回滚失败；请勿继续操作",
+                        engineStateSafe = restored
                     )
                 }
                 NativeMediaRelinkResult(
@@ -212,7 +216,9 @@ class NativeEditorSessionAdapter(
                         }
                     } == true
                 }.getOrDefault(false)
-                if (!referenced) NativeMediaRepository.deleteImportedAsset(context, copiedFileName!!)
+                if (!referenced && !preserveCopyForRecovery) {
+                    NativeMediaRepository.deleteImportedAsset(context, copiedFileName!!)
+                }
             }
             operationMutex.unlock()
         }
