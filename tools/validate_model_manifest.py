@@ -24,10 +24,23 @@ PLATFORMS = {"android-arm64", "ios-arm64", "windows-x64", "macos-arm64", "macos-
 
 
 def https(value: Any) -> bool:
-    if not isinstance(value, str):
+    if not isinstance(value, str) or not value or any(ch.isspace() or ord(ch) < 0x20 for ch in value):
         return False
-    parsed = urlparse(value)
-    return parsed.scheme == "https" and bool(parsed.netloc)
+    try:
+        parsed = urlparse(value)
+        # Require a real HTTPS authority; reject credential-bearing URLs and
+        # malformed/out-of-range ports instead of accepting netloc alone.
+        hostname = parsed.hostname
+        port = parsed.port
+    except ValueError:
+        return False
+    return (
+        parsed.scheme == "https"
+        and bool(hostname)
+        and parsed.username is None
+        and parsed.password is None
+        and (port is None or 1 <= port <= 65535)
+    )
 
 
 def nonempty(value: Any) -> bool:
