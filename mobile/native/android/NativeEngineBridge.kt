@@ -424,11 +424,6 @@ class NativeEngineBridge(
     }
 
     /**
-     * 一次性取出时间轴快照（工程/轨道/片段/素材/字幕/标记），
-     * 由 native 侧直接调 nc_project_*、nc_track_*、nc_clip_info、nc_asset_*
-     * 组装，避免 JS 侧发几十次调用。
-     */
-    /**
      * Create an immutable native playback snapshot while the editor state lock is held.
      * The returned opaque handle is owned by this bridge until explicitly released or
      * release() is called. This does not start playback.
@@ -456,6 +451,11 @@ class NativeEngineBridge(
         }
     }
 
+    /**
+     * 一次性取出时间轴快照（工程/轨道/片段/素材/字幕/标记），
+     * 由 native 侧直接调 nc_project_*、nc_track_*、nc_clip_info、nc_asset_*
+     * 组装，避免 JS 侧发几十次调用。
+     */
     @JavascriptInterface
         fun state(): String = try {
         synchronized(stateLock) {
