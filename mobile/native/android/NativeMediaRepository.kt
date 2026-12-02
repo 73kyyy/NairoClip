@@ -37,6 +37,43 @@ object NativeMediaRepository {
             .asSequence()
             .filter { it.isFile && !it.name.startsWith(".") && !it.name.endsWith(".part") }
             .map { file ->
+                // New imports persist the provider-confirmed MIME type in the
+                // opaque filename token. Older UUID__name files remain readable
+                // and continue to use extension-based MIME detection.
+                val parts = file.name.split("__", limit = 3)
+                val hasMimeToken = parts.size == 3
+                val originalName = if (hasMimeToken) parts[2] else file.name.substringAfter("__", file.name)
+                val storedMime = if (hasMimeToken) decodeMimeToken(parts[1]) else null
+                val extension = originalName.substringAfterLast('.', "").lowercase()
+                val inferredMime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+                    ?: "application/octet-stream"
+                val mime = storedMime ?: inferredMime
+                NativeMediaAsset(originalName, file.name, mime, file.length(), file.lastModified())
+            }
+            .sortedByDescending { it.modifiedAt }
+            .toList()
+    }.getOrDefault(emptyList())
+
+    private fun encodeMimeToken(mimeType: String): String =
+        android.util.Base64.encodeToString(
+            mimeType.toByteArray(Charsets.UTF_8),
+            android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
+        )
+
+    private fun decodeMimeToken(token: String): String? = runCatching {
+        val mime = String(
+            android.util.Base64.decode(
+                token,
+                android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
+            ),
+            Charsets.UTF_8
+        )
+        mime.takeIf {
+            it.matches(Regex("^(video|image|audio)/[a-z0-9!#    fun listAssets(context: Context): List<NativeMediaAsset> = runCatching {
+        directory(context).listFiles().orEmpty()
+            .asSequence()
+            .filter { it.isFile && !it.name.startsWith(".") && !it.name.endsWith(".part") }
+            .map { file ->
                 val originalName = file.name.substringAfter("__", file.name)
                 val extension = originalName.substringAfterLast('.', "").lowercase()
                 val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
@@ -45,7 +82,9 @@ object NativeMediaRepository {
             }
             .sortedByDescending { it.modifiedAt }
             .toList()
-    }.getOrDefault(emptyList())
+    }.getOrDefault(emptyList())^_.+-]+$"))
+        }
+    }.getOrNull()
 
     /** Resolve an imported media basename without allowing directory traversal. */
     fun resolveAsset(context: Context, fileName: String): File? = runCatching {
@@ -76,11 +115,32 @@ object NativeMediaRepository {
                     .getMimeTypeFromExtension(extensionFromName.orEmpty()).orEmpty()
                 // Some document providers report application/octet-stream for
                 // recognizable media files. Prefer a valid extension in that case.
-                val mime = if (
+                val providerMimeIsSupported = providerMime.matches(
+                    Regex("^(video|image|audio)/[a-z0-9!#                val mime = if (
                     providerMime.startsWith("video/") ||
                     providerMime.startsWith("image/") ||
                     providerMime.startsWith("audio/")
                 ) providerMime else extensionMime.ifBlank { providerMime }
+
+                if (!(mime.startsWith("video/") || mime.startsWith("image/") || mime.startsWith("audio/"))) {^_.+-]+$")
+                )
+                val mime = if (providerMimeIsSupported) providerMime else extensionMime
+                    .takeIf { it.matches(Regex("^(video|image|audio)/[a-z0-9!#                val mime = if (
+                    providerMime.startsWith("video/") ||
+                    providerMime.startsWith("image/") ||
+                    providerMime.startsWith("audio/")
+                ) providerMime else extensionMime.ifBlank { providerMime }
+
+                if (!(mime.startsWith("video/") || mime.startsWith("image/") || mime.startsWith("audio/"))) {^_.+-]+$")) }
+                    ?: providerMime.takeIf {
+                        it.matches(Regex("^(video|image|audio)/[a-z0-9!#                val mime = if (
+                    providerMime.startsWith("video/") ||
+                    providerMime.startsWith("image/") ||
+                    providerMime.startsWith("audio/")
+                ) providerMime else extensionMime.ifBlank { providerMime }
+
+                if (!(mime.startsWith("video/") || mime.startsWith("image/") || mime.startsWith("audio/"))) {^_.+-]+$"))
+                    }.orEmpty()
 
                 if (!(mime.startsWith("video/") || mime.startsWith("image/") || mime.startsWith("audio/"))) {
                     rejected++
@@ -114,7 +174,7 @@ object NativeMediaRepository {
 
                 // Write to a hidden temporary file first. The library only sees
                 // the final asset after the stream has closed and the rename succeeds.
-                val outputFile = File(dir, "${UUID.randomUUID()}__${safeName}")
+                val outputFile = File(dir, "${UUID.randomUUID()}__${encodeMimeToken(mime)}__${safeName}")
                 val temporaryFile = File(dir, ".${UUID.randomUUID()}.part")
                 target = temporaryFile
                 val input = context.contentResolver.openInputStream(uri)
