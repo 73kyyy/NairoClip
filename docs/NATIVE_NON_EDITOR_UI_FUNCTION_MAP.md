@@ -396,3 +396,12 @@
 ### 12.17 编辑器主文档 HTTP 错误回退
 
 原有 handoff 仅依赖 `WebViewClientCompat.onReceivedError` 捕获编辑器主文档加载失败；HTTP 4xx/5xx 响应由 `onReceivedHttpError` 单独回调，不能假设一定会进入网络错误回调。现在两个回调统一进入 `handleEditorDocumentLoadFailure`，并同时校验主框架、AssetLoader 主机、既有 `10-editor.html` 路径和 `pendingEditorPageLoad` 状态。失败时清除 pending 标记、暂停并隐藏 WebView、恢复 Compose 首页，保留已保存草稿供重试。子资源 HTTP 错误不会触发整个编辑器页面回退。此变更不改变正式 Activity 入口、不删除 WebView fallback，也不修改编辑器页面或时间轴代码。
+
+
+### 12.18 非活跃语言选择器与 CI 失败归因（2026-12-02）
+
+- 设置页此前展示简体中文/繁體中文/English 三种语言选择，但当前 Compose 页面文本仍为硬编码简体中文，DataStore 写入语言偏好并不会切换实际界面语言。为避免提供无效控制，本次将该选择器替换为明确状态说明：“界面语言目前仅支持简体中文；多语言界面尚未接入。”底层偏好存储暂时保留，待完整 strings/locale 资源和页面文案迁移完成后再恢复选择器。
+- 通知类别开关仍明确标注为应用内通知偏好；目前没有宣称草稿、导出或会员事件已接入通知投递。系统通知权限入口继续跳转 Android 应用详情设置页。
+- 对提交 bc54a718 的 CI 日志复核：Kotlin/Compose 编译、Release APK 构建与 APK smoke checks、ASAN、UBSan 均通过。C++ 全量测试唯一失败仍为 tests/test_audio_denoise.cpp:576 的语音音调保留率断言（1805/1806 用例执行）；本次非编辑器 UI 工作未触碰 DSP 或时间轴代码。
+- Valgrind 分片 14 的日志同样显示该测试断言失败，但 XML 报告为 0 个 Memcheck error，definite/indirect/possible lost 均为 0；因此该分片 job failure 是测试断言失败，不是 Valgrind 检出的内存错误。分片 3、4、5 在本次复核时仍处于运行状态，未宣称 Valgrind 全部通过。
+- 本节所述语言选择器修改提交后仍需重新运行 Kotlin/Compose 编译与 APK 构建；当前尚无本次新提交的 CI 结果，也未进行真机验收。
