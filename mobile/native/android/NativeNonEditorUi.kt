@@ -88,7 +88,7 @@ fun NativeNonEditorUi(
     var selectedMediaFiles by remember { mutableStateOf(setOf<String>()) }
     var mediaImportStatus by remember { mutableStateOf("") }
     var draftSearch by remember { mutableStateOf("") }
-    var diagnosticLog by remember { mutableStateOf<String?>(null) }
+    var diagnosticLog by remember { mutableStateOf<NativeSupportActions.CrashLogReadResult?>(null) }
     var authStatus by remember { mutableStateOf("尚未登录") }
     val context = LocalContext.current
     val appPreferences by NativePreferencesRepository.observe(context)
@@ -346,18 +346,33 @@ fun NativeNonEditorUi(
                 )
                 NcRoute.DIAGNOSTICS -> SimplePage("诊断信息", { route = NcRoute.SETTINGS }) {
                     NcAction("读取崩溃日志") {
-                        diagnosticLog = NativeSupportActions.readCrashLog(context)
-                        NcNotice(if (diagnosticLog.isNullOrBlank()) "没有崩溃记录" else "已读取崩溃日志")
+                        diagnosticLog = NativeSupportActions.readCrashLogResult(context)
+                        NcNotice(
+                            when {
+                                diagnosticLog?.available == false -> "诊断日志读取失败"
+                                diagnosticLog?.content.isNullOrBlank() -> "当前没有崩溃日志记录"
+                                else -> "已读取崩溃日志"
+                            }
+                        )
                     }
-                    diagnosticLog?.let { log ->
-                        NcMutedText(if (log.isBlank()) "没有崩溃记录" else log.take(6000))
+                    diagnosticLog?.let { result ->
+                        NcMutedText(
+                            when {
+                                !result.available -> result.errorMessage ?: "诊断日志当前不可读取"
+                                result.content.isBlank() -> "当前没有崩溃日志记录"
+                                else -> result.content.take(6000)
+                            }
+                        )
                     }
                     NcAction("导出诊断日志") {
                         NcNotice(if (NativeSupportActions.shareCrashLog(context)) "已打开系统分享面板" else "没有可导出的崩溃日志或分享目标")
                     }
                     NcAction("清除崩溃日志") {
                         if (NativeSupportActions.clearCrashLog(context)) {
-                            diagnosticLog = ""
+                            diagnosticLog = NativeSupportActions.CrashLogReadResult(
+                                available = true,
+                                content = ""
+                            )
                             NcNotice("崩溃日志已清除")
                         } else NcNotice("清除崩溃日志失败")
                     }
