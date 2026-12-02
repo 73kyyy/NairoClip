@@ -195,6 +195,13 @@ public:
 
     PreviewFrame renderAt(const Time& timelineTime);
 
+    /// 启用/关闭严格顺序播放解码优化。
+    /// 只允许在时间轴帧严格递增时启用；暂停、拖动、seek 或倒放前必须关闭。
+    /// 只有同素材、恒速 1x、正向且恰好连续的源帧才跳过底层解码器 seek；
+    /// 不满足条件时自动回退随机 seek，不改变帧正确性。
+    void setSequentialPlayback(bool enabled);
+    bool sequentialPlayback() const { return sequentialPlayback_; }
+
     /// 便捷：只取字幕。
     std::vector<std::string> subtitlesAt(const Time& timelineTime) const;
 
@@ -271,6 +278,9 @@ private:
     const Project& project_;
     MediaReaderFactory& readerFactory_;
     std::map<std::uint64_t, std::unique_ptr<MediaReader>> readers_;
+    /// 最近一次成功解码的源帧时间戳；用于验证下一次请求是否真正连续。
+    std::map<std::uint64_t, Time> sequentialLastFrameTimes_;
+    bool sequentialPlayback_ = false;
 
     /// 帧缓存：键 = 时间轴微秒。用 list 维护 LRU 顺序，
     /// map 做 O(log n) 查找。容量固定，满时淘汰最久未用的。

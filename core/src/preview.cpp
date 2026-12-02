@@ -10,6 +10,7 @@
 #include "nairoclip/core/blend_modes.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace nairoclip {
@@ -33,6 +34,25 @@ PreviewRenderer::PreviewRenderer(const Project& project, MediaReaderFactory& rea
     : project_(project), readerFactory_(readerFactory) {}
 
 PreviewRenderer::~PreviewRenderer() = default;
+
+void PreviewRenderer::setSequentialPlayback(bool enabled) {
+    if (sequentialPlayback_ == enabled) {
+        return;
+    }
+    sequentialPlayback_ = enabled;
+    sequentialLastFrameTimes_.clear();
+    if (enabled) {
+        // 避免预览缓存命中绕过解码器读取，导致顺序游标与缓存内容脱节。
+        clearFrameCache();
+        return;
+    }
+    // 暂停/拖动/随机 seek 后，显式撤销每个 reader 的顺序承诺。
+    for (auto& entry : readers_) {
+        if (entry.second) {
+            entry.second->suggestSequential(SequentialHint{});
+        }
+    }
+}
 
 MediaReader* PreviewRenderer::readerFor(AssetId asset) {
     auto it = readers_.find(asset.value);
@@ -425,24 +445,41 @@ bool PreviewRenderer::readClipSourceFrame(const Clip& clip, const Time& timeline
     }
     const Time sourceTime = clip.sourceTimeAtTimeline(timelineTime);
 
-    /* **预览不启用顺序访问提示**（PD 的可选能力，只有导出用）。
-       ----------------------------------------------------------------
-       为什么不给预览也开：预览的访问模式**不确定** ——
-         · 播放：顺序
-         · 拖动时间轴：任意跳
-         · 转场：同一时刻交替读**两路不同素材**，各自的 nextExpected 会
-           来回跳变
-         · 单帧刷新 / 面板改参数：任意跳
-       顺序提示一旦被误用于非顺序访问，后果是**返回错帧**（画面卡在旧位置），
-       这种 bug 极难定位，代价远大于省下的那点解码时间。
-
-       导出没有这个问题：帧严格按时间递增，素材区间连续，
-       是天然的顺序访问。所以只在 export_executor 开启。
-       预览要提速应走 P2（代理渲染）—— 那条路不改变帧的正确性。 */
+    /* 顺序播放优化仅在调用方显式声明播放模式时启用。
+       不能只凭「正在播放」就盲信顺序：倒放、速度曲线、变速跳帧、
+       转场同素材双路读取、时间跳转都必须回退真实 seek。
+       这里以 reader 实际返回的上一帧时间戳为锚，只接受 1x 正向且
+       下一帧恰好相邻的请求；不满足条件即撤销提示并执行正常 seek。 */
+    SequentialHint hint;
+    const std::uint64_t assetKey = clip.asset.value;
+    const double sourceFps = reader->probe().frameRate.toDouble();
+    const bool simpleForwardRate =
+        !clip.reversed && clip.speedCurve.empty() &&
+        std::abs(clip.speed.toDouble() - 1.0) < 1e-9;
+    if (sequentialPlayback_ && simpleForwardRate && sourceFps > 0.0) {
+        const auto previous = sequentialLastFrameTimes_.find(assetKey);
+        if (previous != sequentialLastFrameTimes_.end()) {
+            const double frameDuration = 1.0 / sourceFps;
+            const double expected = previous->second.toDouble() + frameDuration;
+            if (std::abs(sourceTime.toDouble() - expected) <= frameDuration * 0.5) {
+                hint.active = true;
+                hint.nextExpected = sourceTime;
+                hint.tolerance = frameDuration * 0.5;
+            }
+        }
+    }
+    reader->suggestSequential(hint);
     if (!reader->seek(sourceTime).isOk()) {
+        sequentialLastFrameTimes_.erase(assetKey);
         return false;
     }
-    return reader->readVideoFrame(out);
+    const bool decoded = reader->readVideoFrame(out);
+    if (sequentialPlayback_ && decoded && simpleForwardRate && sourceFps > 0.0) {
+        sequentialLastFrameTimes_[assetKey] = out.timestamp;
+    } else {
+        sequentialLastFrameTimes_.erase(assetKey);
+    }
+    return decoded;
 }
 
 bool PreviewRenderer::rasterizeTextClip(const Clip& clip, VideoFrame& out) {

@@ -1,6 +1,8 @@
 #include "test_framework.h"
 #include "nairoclip/core/preview.h"
 #include "nairoclip/core/editor.h"
+#include <memory>
+#include <vector>
 using namespace nairoclip::core;
 namespace {
 class PreviewMockFactory : public MediaReaderFactory {
@@ -15,6 +17,55 @@ public:
         cfg.videoFrameCount = 100000;
         return std::make_unique<MockMediaReader>(cfg);
     }
+};
+
+struct PreviewSequentialTrace {
+    std::vector<SequentialHint> hints;
+    int actualSeeks = 0;
+};
+
+class PreviewSequentialReader final : public MockMediaReader {
+public:
+    explicit PreviewSequentialReader(std::shared_ptr<PreviewSequentialTrace> trace)
+        : MockMediaReader(makeConfig()), trace_(std::move(trace)) {}
+
+    void suggestSequential(const SequentialHint& hint) override {
+        currentHint_ = hint;
+        trace_->hints.push_back(hint);
+    }
+
+    Result seek(const Time& sourceTime) override {
+        if (currentHint_.active) {
+            // 模拟 FFmpeg 顺序快路径：解码器已处于下一帧位置，不重置游标。
+            return Result::ok();
+        }
+        ++trace_->actualSeeks;
+        return MockMediaReader::seek(sourceTime);
+    }
+
+private:
+    static MockMediaReader::Config makeConfig() {
+        MockMediaReader::Config cfg;
+        cfg.probe.type = MediaType::Video;
+        cfg.probe.frameRate = fps30();
+        cfg.probe.width = 64;
+        cfg.probe.height = 48;
+        cfg.probe.duration = Rational::make(60);
+        cfg.videoFrameCount = 100000;
+        return cfg;
+    }
+
+    std::shared_ptr<PreviewSequentialTrace> trace_;
+    SequentialHint currentHint_;
+};
+
+class PreviewSequentialFactory final : public MediaReaderFactory {
+public:
+    PreviewSequentialFactory() : trace(std::make_shared<PreviewSequentialTrace>()) {}
+    std::unique_ptr<MediaReader> create() override {
+        return std::make_unique<PreviewSequentialReader>(trace);
+    }
+    std::shared_ptr<PreviewSequentialTrace> trace;
 };
 struct Fixture {
     Project project;
@@ -49,6 +100,37 @@ struct Fixture {
     }
 };
 }  // namespace
+NC_TEST(Preview, SequentialPlaybackOnlySkipsSeekForContiguousForwardFrames) {
+    Fixture f;
+    f.addClip(Rational::make(0), Rational::make(3));
+    PreviewSequentialFactory factory;
+    PreviewRenderer renderer(f.project, factory);
+
+    renderer.setSequentialPlayback(true);
+    NC_CHECK(renderer.sequentialPlayback());
+    NC_CHECK(!renderer.renderAt(timeAtFrame(fps30(), 0)).rgba.empty());
+    NC_CHECK(!renderer.renderAt(timeAtFrame(fps30(), 1)).rgba.empty());
+    NC_CHECK(!renderer.renderAt(timeAtFrame(fps30(), 2)).rgba.empty());
+
+    NC_CHECK_EQ(factory.trace->hints.size(), std::size_t(3));
+    NC_CHECK(!factory.trace->hints[0].active);  // 首帧必须真实 seek
+    NC_CHECK(factory.trace->hints[1].active);
+    NC_CHECK(factory.trace->hints[2].active);
+    NC_CHECK_EQ(factory.trace->actualSeeks, 1);
+
+    // 时间跳跃不允许沿用顺序游标，必须回退随机 seek。
+    NC_CHECK(!renderer.renderAt(Rational::make(1)).rgba.empty());
+    NC_CHECK(!factory.trace->hints.back().active);
+    NC_CHECK_EQ(factory.trace->actualSeeks, 2);
+
+    // 关闭播放模式后，提示必须撤销，后续刷新总是随机访问。
+    renderer.setSequentialPlayback(false);
+    NC_CHECK(!renderer.sequentialPlayback());
+    NC_CHECK(!renderer.renderAt(Rational::make(2)).rgba.empty());
+    NC_CHECK(!factory.trace->hints.back().active);
+    NC_CHECK_EQ(factory.trace->actualSeeks, 3);
+}
+
 NC_TEST(Preview, RendersActiveClip) {
     Fixture f;
     f.addClip(Rational::make(0), Rational::make(2));
