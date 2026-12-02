@@ -74,7 +74,7 @@ def validate(manifest: Any) -> list[str]:
         if not isinstance(item, dict):
             errors.append(f"{prefix} must be an object")
             continue
-        allowed_artifact = {"model_id", "version", "upstream_revision", "path", "url", "size_bytes", "sha256", "precision", "storage_precision", "license", "license_url", "attribution_text", "runtime_version", "opset", "input_signature", "output_signature", "platforms", "delivery", "depends_on", "commercial_use_approved", "weight_redistribution_approved", "training_data_rights"}
+        allowed_artifact = {"model_id", "version", "upstream_revision", "upstream_repo_url", "model_card_url", "path", "url", "size_bytes", "sha256", "precision", "storage_precision", "license", "license_url", "attribution_text", "runtime_version", "opset", "input_signature", "output_signature", "platforms", "delivery", "depends_on", "commercial_use_approved", "weight_redistribution_approved", "training_data_rights"}
         if set(item) - allowed_artifact:
             errors.append(f"{prefix} contains unknown properties")
         required_artifact = allowed_artifact - {"storage_precision", "depends_on"}
@@ -98,6 +98,10 @@ def validate(manifest: Any) -> list[str]:
             errors.append(f"{prefix} version is missing")
         if not isinstance(item.get("upstream_revision"), str) or not REVISION_RE.fullmatch(item["upstream_revision"]):
             errors.append(f"{prefix} upstream_revision must be an immutable hexadecimal revision")
+        if not https(item.get("upstream_repo_url")):
+            errors.append(f"{prefix} upstream_repo_url must be HTTPS")
+        if not https(item.get("model_card_url")):
+            errors.append(f"{prefix} model_card_url must be HTTPS")
         if not https(item.get("url")):
             errors.append(f"{prefix} url must be HTTPS")
         size = item.get("size_bytes")
@@ -158,7 +162,7 @@ def validate(manifest: Any) -> list[str]:
                 if not isinstance(dataset, dict):
                     errors.append(f"{dp} must be an object")
                     continue
-                allowed_dataset = {"name", "version", "license", "license_url", "commercial_use", "derived_weights_allowed", "source_url", "attribution_text", "content_manifest_sha256"}
+                allowed_dataset = {"name", "version", "license", "license_url", "commercial_use", "derived_weights_allowed", "source_url", "attribution_text", "content_manifest_sha256", "content_manifest_url"}
                 if set(dataset) != allowed_dataset:
                     errors.append(f"{dp} has missing or unknown properties")
                 for field in ("name", "version", "attribution_text"):
@@ -170,6 +174,8 @@ def validate(manifest: Any) -> list[str]:
                     errors.append(f"{dp} source_url and license_url must be HTTPS")
                 if not isinstance(dataset.get("content_manifest_sha256"), str) or not SHA256_RE.fullmatch(dataset["content_manifest_sha256"]):
                     errors.append(f"{dp} content_manifest_sha256 must be 64 hexadecimal characters")
+                if not https(dataset.get("content_manifest_url")):
+                    errors.append(f"{dp} content_manifest_url must be HTTPS")
                 if dataset.get("commercial_use") is not True or dataset.get("derived_weights_allowed") is not True:
                     errors.append(f"{dp} commercial use and derived-weight distribution must be approved")
         evidence = rights.get("evidence_urls")
