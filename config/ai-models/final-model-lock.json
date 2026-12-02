@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "project": "NairoClip",
-  "decisionDate": "2026-12-02",
-  "selectionStatus": "ARCHITECTURE_AND_TRAINING_SOURCE_LOCKED_WEIGHTS_NOT_PRODUCED",
+  "decisionDate": "2026-11-30",
+  "selectionStatus": "ARCHITECTURE_LOCKED_WEIGHTS_NOT_PRODUCED",
   "commercialPolicy": {
     "thirdPartyPretrainedWeights": "NOT_SELECTED",
     "trainingMode": "FROM_SCRATCH",
@@ -31,9 +31,9 @@
   },
   "models": [
     {
-      "id": "nairoclip_image_sr_span4x",
+      "id": "nairoclip_image_sr_rrdb4x",
       "capability": "image_super_resolution",
-      "architecture": "SPAN 6-SPAB parameter-free-attention SISR architecture, 48 feature channels, 4x PixelShuffle output; trained from scratch; no pretrained weights",
+      "architecture": "RRDB-style 4x residual dense network",
       "training": "from_scratch",
       "inputOutput": "single image to 4x image",
       "artifactStatus": "NOT_PRODUCED",
@@ -41,214 +41,104 @@
       "legacyModelIds": [
         "real_esrgan_x4plus_fp16",
         "hat_s_x4_fp16"
-      ],
-      "referenceArchitecture": "hongyuanyu/SPAN",
-      "referenceCodeLicense": "Apache-2.0",
-      "publicPretrainedWeights": "NOT_USED",
-      "trainingDataSources": [
-        "LUCID CC0 v2 source PxHere photographs only after per-image exclusion/review of identifiable people, brands, protected artworks/property and creation of a source-image-to-crop SHA-256 manifest",
-        "NairoClip-owned portrait/photo captures with explicit commercial ML training and derived-weight rights",
-        "Poly Haven CC0 textures/HDRIs for synthetic detail augmentation"
-      ],
-      "constraints": [
-        "Do not ingest the pre-tiled LUCID shards unless every tile can be traced to its source image and rights review",
-        "Do not use the public SPAN checkpoint or DIV2K/Flickr2K/OST-based weights"
       ]
     },
     {
       "id": "nairoclip_video_temporal_sr",
       "capability": "video_super_resolution",
-      "architecture": "NanoVSR-1.7M bidirectional recurrent video super-resolution architecture (20 blocks, 64 channels) with reparameterized multi-branch training blocks fused to plain 3x3 convolutions for inference; 4x output; trained from scratch",
+      "architecture": "compact recurrent alignment and multi-frame residual fusion network",
       "training": "from_scratch",
-      "inputOutput": "video frames to temporally consistent 4x frames; 2x output is derived by deterministic high-quality downsampling of the 4x result",
+      "inputOutput": "video frames to temporally consistent 2x/4x frames",
       "artifactStatus": "NOT_PRODUCED",
       "productionEnabled": false,
       "legacyModelIds": [
         "nanovsr_644k_fp16"
-      ],
-      "referenceArchitecture": "filippawlicki/nanovsr",
-      "referenceCodeLicense": "MIT",
-      "publicPretrainedWeights": "NOT_USED",
-      "trainingDataSources": [
-        "TartanAir V2 CC-BY-4.0 RGB video sequences with per-sequence source manifest",
-        "Spring CC-BY-4.0 high-resolution movie sequences with attribution",
-        "NairoClip-owned 4K/1080p video captures with commercial ML training and derived-weight rights"
-      ],
-      "constraints": [
-        "Do not use Vimeo-90K or REDS training splits unless their original rights holders grant explicit commercial ML training and derived-weight rights",
-        "Do not use the public NanoVSR checkpoints",
-        "NanoVSR reference architecture is natively 4x; do not claim a native 2x head unless a separately trained and validated 2x artifact is added"
       ]
     },
     {
       "id": "nairoclip_image_denoise",
       "capability": "image_denoise",
-      "architecture": "NAFNet width-32 image-restoration encoder-decoder (4-stage; SIDD denoising configuration) trained from scratch",
+      "architecture": "compact multi-scale residual encoder-decoder",
       "training": "from_scratch",
       "inputOutput": "noisy image to restored image",
       "artifactStatus": "NOT_PRODUCED",
       "productionEnabled": false,
-      "legacyModelIds": [],
-      "referenceArchitecture": "megvii-research/NAFNet",
-      "referenceCodeLicense": "MIT (NAFNet) + Apache-2.0 (BasicSR)",
-      "publicPretrainedWeights": "NOT_USED",
-      "trainingDataSources": [
-        "Official SIDD dataset and associated code under MIT, after per-file visual/privacy screening and exact archive hash capture",
-        "Synthetic sensor-noise pairs generated from approved CC0 source images",
-        "NairoClip-owned multi-ISO paired still-image captures with commercial ML training and derived-weight rights"
-      ],
-      "constraints": [
-        "Do not use public NAFNet-SIDD weights until the author clarifies checkpoint licensing; this lock uses no third-party weights"
-      ]
+      "legacyModelIds": []
     },
     {
       "id": "nairoclip_video_denoise",
       "capability": "video_denoise",
-      "architecture": "FastDVDnet 5-frame, two-stage, no-optical-flow video denoising topology; mobile tile inference; trained from scratch with NairoClip-owned realistic camera-noise synthesis",
+      "architecture": "recurrent multi-frame feature-fusion network",
       "training": "from_scratch",
       "inputOutput": "noisy video to temporally stable restored video",
       "artifactStatus": "NOT_PRODUCED",
       "productionEnabled": false,
-      "legacyModelIds": [],
-      "referenceArchitecture": "m-tassano/fastdvdnet",
-      "referenceCodeLicense": "MIT",
-      "publicPretrainedWeights": "NOT_USED",
-      "trainingDataSources": [
-        "TartanAir V2 CC-BY-4.0 RGB video sequences",
-        "Spring CC-BY-4.0 sequences",
-        "NairoClip-owned paired or burst-averaged video captures with commercial ML training and derived-weight rights",
-        "NairoClip-generated shot/read/row/temporal noise"
-      ],
-      "constraints": [
-        "Do not use the upstream GoPro-trained checkpoint or GoPro/DAVIS/REDS footage without explicit commercial training rights",
-        "FastDVDnet mobile latency remains a mandatory device benchmark"
-      ]
+      "legacyModelIds": []
     },
     {
       "id": "nairoclip_speech_enhance",
       "capability": "audio_denoise",
-      "architecture": "DeepFilterNet3 full-band 48 kHz causal speech-enhancement architecture with deep filtering; train from scratch",
+      "architecture": "compact causal complex-spectral recurrent mask network",
       "training": "from_scratch",
       "inputOutput": "streaming 48 kHz speech enhancement",
       "artifactStatus": "NOT_PRODUCED",
       "productionEnabled": false,
       "legacyModelIds": [
         "gtcrn_fp16"
-      ],
-      "referenceArchitecture": "Rikorose/DeepFilterNet",
-      "referenceCodeLicense": "MIT OR Apache-2.0 (dual-licensed)",
-      "publicPretrainedWeights": "NOT_USED",
-      "trainingDataSources": [
-        "Common Voice Scripted Speech v27.0 English and Chinese validated clips, CC0-1.0, accessed only through Mozilla Data Collective and never re-hosted",
-        "LibriSpeech clean English speech, CC-BY-4.0, with attribution",
-        "FLEURS Mandarin/English train split, CC-BY-4.0, with attribution",
-        "MUSAN noise-only clips after per-file license filtering to CC0/Public Domain/CC-BY and SHA-256 manifest",
-        "NairoClip-recorded environmental noise with rights documentation"
-      ],
-      "constraints": [
-        "This model is speech enhancement/noise suppression, not music source separation",
-        "Do not use DNS4/DeepFilterNet public checkpoints or any training corpus without per-file source rights"
       ]
     },
     {
       "id": "nairoclip_ocr_zh_en",
       "capability": "ocr",
-      "architecture": "Mobile DBNet text detector plus SVTR-Tiny recognizer for simplified/traditional Chinese and English; train from scratch",
+      "architecture": "DB-style detector plus compact SVTR-style recognizer",
       "training": "from_scratch",
       "inputOutput": "Chinese/English text regions, transcription and confidence",
       "artifactStatus": "NOT_PRODUCED",
       "productionEnabled": false,
       "legacyModelIds": [
         "pp_ocrv6_small_fp16"
-      ],
-      "referenceArchitecture": "PaddleOCR DBNet/SVTR components",
-      "referenceCodeLicense": "Apache-2.0",
-      "publicPretrainedWeights": "NOT_USED",
-      "trainingDataSources": [
-        "NairoClip-generated Chinese/English text strings and templates",
-        "Individually pinned Noto fonts under OFL-1.1 for synthetic rendering, with font notices retained",
-        "NairoClip-owned scene/document captures with explicit commercial ML training and derived-weight rights"
-      ],
-      "constraints": [
-        "Do not use PP-OCRv6 pretrained weights or UniRec40M until all component-corpus/tokenizer/sidecar rights are cleared"
       ]
     },
     {
       "id": "nairoclip_alpha_matting",
       "capability": "video_human_subject_matting",
-      "architecture": "MODNet-style trimap-free portrait matte decomposition with lightweight encoder, detail/semantic/alpha branches and recurrent temporal refinement; trained from scratch",
+      "architecture": "lightweight MobileNetV3-class encoder, multi-scale alpha decoder and temporal refinement",
       "training": "from_scratch",
       "inputOutput": "video frames to continuous soft alpha matte",
       "artifactStatus": "NOT_PRODUCED",
       "productionEnabled": false,
       "legacyModelIds": [
         "edgetam_fp16"
-      ],
-      "referenceArchitecture": "ZHKKKe/MODNet",
-      "referenceCodeLicense": "Apache-2.0",
-      "publicPretrainedWeights": "NOT_USED",
-      "trainingDataSources": [
-        "MakeHuman core graphical assets only (CC0-1.0; no MakeHuman/MPFB AGPL/GPL code)",
-        "Poly Haven CC0 environments and props",
-        "NairoClip procedural human animation/cloth/hair scenes with ground-truth alpha",
-        "NairoClip-owned consenting portrait videos with commercial ML training and derived-weight rights"
-      ],
-      "constraints": [
-        "Do not use PPM alpha mattes, MODNet public weights, MatAnyone/MatAnyone2 or any other weights with unclear/non-commercial training provenance",
-        "Offline renderer dependency closure must be audited before data generation"
       ]
     },
     {
       "id": "nairoclip_mobile_depth",
       "capability": "depth_map",
-      "architecture": "Lite-Mono 3.1M lightweight CNN/transformer monocular depth architecture trained from scratch with supervised depth and temporal consistency losses",
+      "architecture": "compact encoder with lightweight multi-scale depth decoder",
       "training": "from_scratch",
       "inputOutput": "image/video frame to relative depth map",
       "artifactStatus": "NOT_PRODUCED",
       "productionEnabled": false,
       "legacyModelIds": [
         "depth_anything_3_small_fp16"
-      ],
-      "referenceArchitecture": "noahzn/Lite-Mono",
-      "referenceCodeLicense": "MIT",
-      "publicPretrainedWeights": "NOT_USED",
-      "trainingDataSources": [
-        "TartanAir V2 CC-BY-4.0 RGB/depth/pose sequences",
-        "Spring CC-BY-4.0 depth/stereo sequences where released",
-        "NairoClip procedural CC0 scenes and own capture evaluation set"
-      ],
-      "constraints": [
-        "Do not use ImageNet-pretrained encoder weights or KITTI-derived checkpoints"
       ]
     },
     {
       "id": "nairoclip_point_tracker",
       "capability": "user_selected_multi_point_tracking",
-      "architecture": "TAPNext++ recurrent next-token point-tracking architecture at 512 input resolution, multi-query points with visibility/occlusion and re-detection; train from scratch",
+      "architecture": "TAPIR-style correspondence, trajectory and visibility network",
       "training": "from_scratch",
       "inputOutput": "user seed points to per-frame trajectories and occlusion visibility",
       "artifactStatus": "NOT_PRODUCED",
       "productionEnabled": false,
       "legacyModelIds": [
         "tapnextpp_512_fp16"
-      ],
-      "referenceArchitecture": "google-deepmind/tapnet TAPNext++",
-      "referenceCodeLicense": "Apache-2.0",
-      "publicPretrainedWeights": "NOT_USED",
-      "trainingDataSources": [
-        "TartanAir V2 CC-BY-4.0 trajectories/flow/pose",
-        "Spring CC-BY-4.0 point/scene-flow sequences",
-        "NairoClip-generated MakeHuman CC0 human and Poly Haven CC0 object motion with exact point trajectories",
-        "NairoClip-owned consenting video sequences"
-      ],
-      "constraints": [
-        "Do not use TAPNext++ checkpoints trained on PointOdyssey/Kubric until rights are cleared; Kubric only if a separate per-source commercial rights review passes"
       ]
     },
     {
       "id": "nairoclip_bilingual_asr_zipformer2",
       "capability": "speech_to_text",
-      "architecture": "Compact bilingual Zipformer2 encoder with RNN-T predictor/joiner, 16 kHz input, Chinese/English shared subword vocabulary; target approximately 40M parameters; train from scratch",
+      "architecture": "compact Zipformer2 encoder with RNN-T predictor and joiner",
       "training": "from_scratch",
       "languages": [
         "zh",
@@ -260,18 +150,6 @@
       "productionEnabled": false,
       "legacyModelIds": [
         "x_asr_zh_en_zipformer2"
-      ],
-      "referenceArchitecture": "k2-fsa/icefall Zipformer2",
-      "referenceCodeLicense": "Apache-2.0",
-      "publicPretrainedWeights": "NOT_USED",
-      "trainingDataSources": [
-        "Common Voice Scripted Speech v27.0 English and Chinese validated clips, CC0-1.0, via Mozilla Data Collective only",
-        "FLEURS Mandarin/English train split, CC-BY-4.0, with attribution",
-        "LibriSpeech English train-clean/train-other splits, CC-BY-4.0, with attribution"
-      ],
-      "constraints": [
-        "No forced-alignment model, translation model, WenetSpeech, AISHELL-1 or non-commercial Chinese speech corpora",
-        "Do not use pretrained Whisper/Zipformer or any checkpoint with an unclear training-data chain"
       ]
     }
   ],
@@ -279,11 +157,10 @@
     {
       "id": "nairoclip_camera_tracking_3d",
       "capability": "camera_tracking_3d",
-      "implementation": "NairoClip-owned incremental classical structure-from-motion pipeline using a pinned Apache-2.0 OpenCV subset for calibrated geometry primitives (essential matrix, recoverPose, triangulation, PnP), with NairoClip-owned incremental mapping, loop handling and bundle adjustment",
+      "implementation": "COLMAP-based classical structure-from-motion pipeline",
       "isAiModel": false,
       "licenseAndDependencyAuditRequired": true,
-      "productionEnabled": false,
-      "dependencyPolicy": "Exclude COLMAP/Eigen MPL-2.0 and any dependency outside Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC, Zlib"
+      "productionEnabled": false
     }
   ],
   "acceptance": {
@@ -296,5 +173,5 @@
     "requiresMeasuredCombinedInstalledFootprint": true,
     "releaseGate": "ONE_COORDINATED_FULL_MODEL_SUITE_BATCH"
   },
-  "idPolicy": "Preserve legacy IDs as blocked compatibility aliases until an explicit migration updates all callers and tests. New artifact IDs name NairoClip-owned weights trained from scratch; reference repositories provide architecture/code only, never pre-trained weights."
+  "idPolicy": "Do not delete or silently remap existing C++ model IDs. Keep legacy IDs as blocked compatibility aliases until an explicit migration updates all callers and tests; final artifact IDs are the new NairoClip-owned IDs above."
 }
