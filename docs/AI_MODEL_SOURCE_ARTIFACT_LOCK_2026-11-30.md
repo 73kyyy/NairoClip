@@ -886,3 +886,36 @@ The dataset card declares CC-BY-4.0, names NVIDIA Corporation as dataset owner, 
 This materially improves the OCR clean-room data lead compared with SynthText, but the card does not provide a detailed provenance ledger for the source text corpora, font files/licenses, generator dependency/license inventory or any human/automated source material in its hybrid collection-method field. The published CC-BY-4.0 grant is promising, but NairoClip must verify the actual downloadable repository owner/release identity, file hashes, attribution requirements, text/font inputs and full generator provenance before using the corpus or derived weights. Its 5.45 TB size also makes wholesale training-data mirroring impractical; a documented, rights-audited subset may be evaluated after approval.
 
 **Disposition: NVIDIA OCR-Synthetic-Multilingual-v1 is upgraded to a high-priority rights-audit lead, not approved training data or a selected model.** Do not use Nemotron OCR v2 weights as a shortcut; this audit concerns the dataset only. No corpus downloaded and no training performed.
+
+
+### Commercial synthetic video-data lead — NVIDIA PhysicalAI SynHuman / OpenMDW-1.1 (2026-12-02)
+
+Primary sources:
+- NVIDIA PhysicalAI-WorldModel-Synthetic-Digital-Human-Scenes dataset card: https://huggingface.co/datasets/nvidia/PhysicalAI-WorldModel-Synthetic-Digital-Human-Scenes
+- Dataset files/shards listing: https://huggingface.co/datasets/nvidia/PhysicalAI-WorldModel-Synthetic-Digital-Human-Scenes/tree/main/shards
+- OpenMDW-1.1 license FAQ: https://github.com/OpenMDW/OpenMDW/blob/main/1.1/FAQ-1.1.md
+- OpenMDW-1.1 FAQ: https://openmdw.ai/faq/
+- NVIDIA PhysicalAI Synthetic Physical Interaction Scenes: https://huggingface.co/datasets/nvidia/PhysicalAI-WorldModel-Synthetic-Physical-Interaction-Scenes
+
+The NVIDIA SynHuman card states that v1.0.0 is fully synthetic, contains no real-world imagery, personally identifiable information or real human subjects, and is released for commercial/non-commercial use under OpenMDW-1.1. Its documented records include 236,937 synthetic video samples (~5,841 hours), RGB H.264 MP4 at 1080p/30fps, lossless FFV1 metric-depth MKV, per-frame camera intrinsics/extrinsics, scene configuration and asset provenance metadata. It reports ~155.98 TB total storage (the current Hugging Face repository listing reports 171 TB), so it is a large training source and not a deployable model or a corpus to mirror wholesale.
+
+OpenMDW-1.1 FAQ describes a permissive, royalty-free grant covering copyright, patent, database and trade-secret rights in the distributed Model Materials, with no field-of-use or share-alike restriction; redistribution requires retaining the license and applicable origin notices. However, OpenMDW is a relatively new, non-SPDX-listed license and its FAQ explicitly says providers remain responsible for clearing applicable third-party rights; the license cannot override external rights. Therefore the dataset's OpenMDW tag is not treated as a substitute for checking its referenced SceneSmith environments, Blender CityGenerator outputs, digital-human assets, animations, and each per-sample asset-provenance record.
+
+**Disposition: HIGH-PRIORITY CONDITIONAL DATA LEAD, NOT YET APPROVED.** If the per-asset provenance and NVIDIA's authority to grant the required rights are confirmed, a small, version-pinned subset could support synthetic human-scene depth/camera-motion training and clean-video degradation synthesis. The public card documents RGB/depth/camera data, but does not establish a ready-made alpha-matte ground truth; do not claim it solves video matting. H.264 RGB source clips are lossy, so they are not automatically pristine denoising targets; prefer lossless rerender/source frames if available and model sensor noise/compression separately. No bulk download or training has been performed.
+
+The companion NVIDIA PhysicalAI Synthetic Physical Interaction Scenes dataset is also marked OpenMDW-1.1 and fully synthetic, with RGB video, depth and per-frame segmentation/physics metadata, but it is an object/physics scene corpus rather than a human-hair matting dataset. It may be useful for generic depth, motion and restoration augmentation only after its own asset provenance and subset audit. Its listed total is ~15.27 TB.
+
+### Video-denoising benchmark rights correction
+
+The official CRVD/RViDeNet repository explicitly states that CRVD data and software are CC-BY-NC-SA 4.0 and for academic/non-commercial use only. **CRVD is excluded** from NairoClip commercial model training and weight derivation. The UVG official dataset page likewise explicitly states that all sequences are non-commercial CC-BY-NC. DAVIS video rights remain unclear despite differing license statements for annotations and page metadata; do not use DAVIS frames for commercial training absent written clarification. Benchmark availability is not commercial permission.
+
+**Disposition:** do not use CRVD, UVG or DAVIS as training sources for released NairoClip weights. Continue with rights-cleared commissioned footage and/or a narrowly selected synthetic corpus whose per-asset rights are verified; maintain separate synthetic-noise training and real-device held-out evaluation sets.
+
+### Updated status
+
+- NVIDIA SynHuman / OpenMDW-1.1: conditional lead for synthetic depth/camera/motion and possibly clean-video degradation training; third-party asset provenance and legal grant verification required; no alpha labels established.
+- NVIDIA Synthetic Physical Interaction Scenes / OpenMDW-1.1: conditional object/physics/depth/motion data lead; not a human matting dataset; audit its source assets separately.
+- CRVD: confirmed CC-BY-NC-SA 4.0; excluded.
+- UVG: confirmed CC-BY-NC; excluded.
+- DAVIS: video-media rights unresolved; excluded pending written permission.
+- No new checkpoint or training corpus approved; no downloads/training/export/runtime changes or device tests performed.
