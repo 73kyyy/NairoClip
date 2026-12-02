@@ -700,3 +700,34 @@ This is materially stronger than adopting the third-party NAFNet-SIDD checkpoint
 ### Video denoise remains a separate unresolved task
 
 Do not extend the still-image SIDD/NAFNet result to video denoising by simply processing frames independently. Temporal video denoise requires motion-aware temporal consistency and explicit tests for ghosting, detail loss, occlusion/disocclusion, scene cuts and flicker. Published ViDNet weights remain excluded pending complete DAVIS/Vimeo-90K rights and mobile FP16 support. A clean temporal model may be trained from procedurally generated, rights-cleared video sequences, but the synthetic asset/source ledger and generalization to real mobile footage must be established before it can be selected.
+
+
+### CC0-trained SISR family: NERVE / HEART / PULSE — strongest new image-SR provenance lead, not yet admitted
+
+Primary sources:
+- NERVE model card and release files: https://huggingface.co/Phips/NERVE
+- HEART model card and release files: https://huggingface.co/Phips/HEART
+- PULSE model card and release files: https://huggingface.co/Phips/PULSE
+- LUCID CC0 training corpus: https://huggingface.co/datasets/Phips/lucid-cc0-v2
+- High-complexity 512px corpus: https://huggingface.co/datasets/Phips/lucid-cc0-v2-hc-512
+- Upstream PxHere terms: https://pxhere.com/en/terms
+
+This is the strongest new still-image super-resolution source trail found in this pass. The publisher states that NERVE and HEART released checkpoints were trained only on LUCID CC0 v2 HC 512; PULSE states its pretrains use curated CC0/public-domain images. The LUCID dataset card declares CC0-1.0 and traces its source images to the PxHere dataset, which also declares CC0-1.0. The upstream PxHere terms say images are released CC0 and commercial use is permitted, but explicitly warn that identifiable-person publicity/privacy rights and third-party rights (including trademarks/property rights) may still require separate clearance. Therefore a CC0 dataset label alone is not a complete model-release/personality-rights clearance for every image.
+
+Technical comparison from the publisher's BODY suite report (upstream results, not NairoClip measurements): NERVE is about 1.80M parameters and has a dynamic ONNX path plus ncnn FP16 files; its model card says CoreML and actual on-device Android/iOS benchmarks have not been tested. HEART is about 16.68M parameters and reports stronger image-SR quality than NERVE, but its own documentation positions it as a desktop/workstation tier, and CoreML/mobile device performance is not tested. PULSE is much smaller but explicitly trades quality for size/speed. These are still-image SISR models; none is a temporal video-SR model.
+
+**Disposition: PRIORITY SOURCE/TECHNICAL LEAD; NOT A FINAL MODEL.** Do not silently admit the published weights. First pin exact model/dataset revisions and all hashes; obtain or build a source-image manifest linking each used PxHere image ID to the platform CC0 grant; exclude identifiable persons without adequate model releases and images with unresolved trademarks/property rights; verify the dataset processing pipeline and all architecture/training dependencies; then convert one chosen variant to a single true-FP16-compute ONNX artifact and test that identical file on Android and iOS. Compare NERVE and HEART quality/runtime on the same NairoClip test suite before deciding. No NERVE/HEART/PULSE files or dataset shards downloaded.
+
+### Temporal video denoise / video super-resolution — newly checked public datasets remain blocked
+
+Primary sources:
+- PVDD paper and dataset release: https://journal.hep.com.cn/fcs/EN/10.1007/s11704-025-50966-0 and https://github.com/Marinyyt/PVDD
+- FastDVDnet repository: https://github.com/m-tassano/fastdvdnet
+- UVG dataset terms: https://ultravideo.fi/dataset.html
+- DOVE-VSR training data instructions: https://github.com/zdyshine/DOVE-VSR
+- OpenVid-1M dataset card: https://huggingface.co/datasets/ad1t7a/OpenVid-1M
+
+PVDD is technically relevant because it provides 200 noisy/clean dynamic-video pairs in sRGB and RAW and a recent video-denoising network, but its paper describes the data/code as released for research and the public repo does not provide a clear commercial dataset grant. FastDVDnet code is MIT in the primary repository, but the README says its sequences are Copyright GoPro 2018 and does not establish a commercial training grant for those videos. The UVG 4K video dataset is explicitly CC-BY-NC and is excluded. DOVE-VSR's HQ-VSR training corpus is extracted from OpenVid-1M; OpenVid-1M's card requires users to follow upstream source licenses and explicitly identifies CelebvHQ as unknown, so a blanket CC-BY-4.0 label does not clear all source videos.
+
+**Disposition: DO NOT USE THESE PUBLISHED DATASETS/CHECKPOINTS FOR COMMERCIAL TRAINING OR SHIPPING.** Continue with a rights-cleared synthetic temporal-video corpus or obtain explicit commercial permissions for every upstream video. No PVDD, FastDVDnet, UVG, OpenVid or DOVE artifacts downloaded.
+
