@@ -215,27 +215,17 @@ class MainActivity : AppCompatActivity() {
                 error: WebResourceErrorCompat
             ) {
                 super.onReceivedError(view, request, error)
-                val uri = request.url
-                val isEditorDocument = request.isForMainFrame &&
-                    uri.host == "appassets.androidplatform.net" &&
-                    uri.path?.endsWith("/assets/pages/10-editor.html") == true
-                if (pendingEditorPageLoad && isEditorDocument) {
-                    pendingEditorPageLoad = false
-                    // Keep the native home available and the failed WebView document paused.
-                    // The prepared draft remains addressable so the user can retry.
-                    nativeUiShowing = true
-                    view.stopLoading()
-                    view.onPause()
-                    view.pauseTimers()
-                    view.visibility = android.view.View.GONE
-                    nativeUiRefreshKey += 1
-                    nativeComposeView.visibility = android.view.View.VISIBLE
-                    android.widget.Toast.makeText(
-                        this@MainActivity,
-                        "编辑器页面加载失败，工程草稿已保留；请重试打开",
-                        android.widget.Toast.LENGTH_LONG
-                    ).show()
-                }
+                handleEditorDocumentLoadFailure(view, request.isForMainFrame, request.url)
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView,
+                request: android.webkit.WebResourceRequest,
+                errorResponse: android.webkit.WebResourceResponse
+            ) {
+                super.onReceivedHttpError(view, request, errorResponse)
+                // HTTP 4xx/5xx responses do not reliably arrive through onReceivedError.
+                handleEditorDocumentLoadFailure(view, request.isForMainFrame, request.url)
             }
         }
 
@@ -374,6 +364,33 @@ class MainActivity : AppCompatActivity() {
 
         // Load only after the host hierarchy and NCNativeHost bridge are ready.
         webView.loadUrl("https://appassets.androidplatform.net/assets/pages/01-home.html")
+    }
+
+    private fun handleEditorDocumentLoadFailure(
+        view: WebView,
+        isMainFrame: Boolean,
+        uri: android.net.Uri
+    ) {
+        val isEditorDocument = isMainFrame &&
+            uri.host == "appassets.androidplatform.net" &&
+            uri.path?.endsWith("/assets/pages/10-editor.html") == true
+        if (!pendingEditorPageLoad || !isEditorDocument) return
+
+        pendingEditorPageLoad = false
+        // Keep the native home available and the failed WebView document paused.
+        // The prepared draft remains addressable so the user can retry.
+        nativeUiShowing = true
+        view.stopLoading()
+        view.onPause()
+        view.pauseTimers()
+        view.visibility = android.view.View.GONE
+        nativeUiRefreshKey += 1
+        nativeComposeView.visibility = android.view.View.VISIBLE
+        android.widget.Toast.makeText(
+            this,
+            "编辑器页面加载失败，工程草稿已保留；请重试打开",
+            android.widget.Toast.LENGTH_LONG
+        ).show()
     }
 
     private fun showNativeHome() {
