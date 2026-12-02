@@ -67,6 +67,7 @@ private:
         Time timelineStart;
         Time timelineEnd;
         Time sourceIn;
+        Time sourceOut;
         Rational speed = Rational::make(1);
         /// 与导出计划一致的源时间变速曲线快照。
         SpeedCurve speedCurve;
