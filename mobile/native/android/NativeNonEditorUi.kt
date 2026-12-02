@@ -516,9 +516,6 @@ fun NativeNonEditorUi(
             NcOptionRow("外观", listOf("跟随系统", "深色", "浅色"), preferences.appearance) {
                 scope.launch { NativePreferencesRepository.setAppearance(context, it) }
             }
-            NcToggleRow("显示新手引导", preferences.showGuide) {
-                scope.launch { NativePreferencesRepository.setShowGuide(context, it) }
-            }
         }
         NcAccordion("通知", expandedGroup == "notifications", { onToggleGroup("notifications") }) {
             NcToggleRow("草稿提醒", preferences.draftNotifications) {
