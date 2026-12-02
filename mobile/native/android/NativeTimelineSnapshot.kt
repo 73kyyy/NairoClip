@@ -30,7 +30,9 @@ data class NativeTimelineSnapshot(
     val tracks: List<NativeTimelineTrack>,
     val markers: List<NativeTimelineMarker> = emptyList(),
     val assets: List<NativeTimelineAsset> = emptyList(),
-    val backgroundRgba: Long? = null
+    val backgroundRgba: Long? = null,
+    val canvasWidth: Int = 1080,
+    val canvasHeight: Int = 1920
 ) {
     companion object {
         /**
@@ -65,6 +67,12 @@ data class NativeTimelineSnapshot(
                 val duration = project.longField("duration_us")?.takeIf { it > 0L } ?: return null
                 val projectName = project.optString("name", "未命名工程")
                     .ifBlank { "未命名工程" }
+                val canvasWidth = project.longField("width")?.takeIf {
+                    it in 16L..8192L
+                }?.toInt() ?: return null
+                val canvasHeight = project.longField("height")?.takeIf {
+                    it in 16L..8192L
+                }?.toInt() ?: return null
                 val sourceTracks = state.optJSONArray("tracks") ?: return null
 
                 val assetNames = HashMap<Long, String>()
@@ -213,7 +221,16 @@ data class NativeTimelineSnapshot(
                     )
                 }
                 if (!hasUniqueNativeTimelineIdentities(tracks)) return null
-                NativeTimelineSnapshot(projectName, duration, tracks, markers, parsedAssets, backgroundRgba)
+                NativeTimelineSnapshot(
+                    projectName = projectName,
+                    durationUs = duration,
+                    tracks = tracks,
+                    markers = markers,
+                    assets = parsedAssets,
+                    backgroundRgba = backgroundRgba,
+                    canvasWidth = canvasWidth,
+                    canvasHeight = canvasHeight
+                )
             } catch (_: Exception) {
                 null
             }
