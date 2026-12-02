@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.webkit.WebViewClientCompat
+import androidx.webkit.WebResourceErrorCompat
 
 /**
  * NairoClip 主界面：全屏 WebView + 两个原生桥。
@@ -211,7 +212,7 @@ class MainActivity : AppCompatActivity() {
             override fun onReceivedError(
                 view: WebView,
                 request: android.webkit.WebResourceRequest,
-                error: android.webkit.WebResourceError
+                error: WebResourceErrorCompat
             ) {
                 super.onReceivedError(view, request, error)
                 val uri = request.url
