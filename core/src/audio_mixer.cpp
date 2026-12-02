@@ -413,6 +413,9 @@ void AudioMixer::mixInto(std::vector<float>& buffer, const Time& blockStart) {
         if (sourceRate <= 0) {
             continue;
         }
+        if (!(clip.sourceOut > clip.sourceIn)) {
+            continue;
+        }
         const Time clipDuration = clip.timelineEnd - clip.timelineStart;
         std::vector<Time> sourceTimes;
         sourceTimes.reserve(static_cast<std::size_t>(outCount));
@@ -430,9 +433,6 @@ void AudioMixer::mixInto(std::vector<float>& buffer, const Time& blockStart) {
             }
             if (sourceTime < clip.sourceIn) {
                 sourceTime = clip.sourceIn;
-            }
-            if (!(clip.sourceOut > clip.sourceIn)) {
-                continue;
             }
             if (sourceTime >= clip.sourceOut) {
                 sourceTime = clip.sourceOut - Time{Rational::make(1, sourceRate)};
