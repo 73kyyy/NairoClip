@@ -195,3 +195,11 @@ To prevent a permissive top-level dataset label from masking third-party terms, 
 - The SPAN repository is Apache-2.0 and its official span_arch.py implements the selected 48-feature, six-SPAB, 4x architecture using ordinary PyTorch operations. Reuse only this reviewed architecture file or a clean NairoClip port of it.
 - Do not import the whole SPAN/BasicSR repository or its unrelated training/evaluation components. The repository's own acknowledgement identifies separate third-party components, including DFDNet under CC-BY-NC-SA 4.0 and StyleGAN2 under a separate NVIDIA licence, plus other borrowed code. None of those components is needed by the SPAN architecture file.
 - Replace BasicSR's registry with a small NairoClip-owned registration wrapper and implement the training/data pipeline independently. Do not use SPAN's public checkpoints or its upstream training datasets.
+
+
+## 18. Chinese speech corpus licence-conflict clarification
+
+- **WenetSpeech is definitively excluded**: its own project page says downloads are for non-commercial purposes only and that the audio copyright remains with original YouTube/podcast owners. The CC-BY-4.0 label does not override the explicit non-commercial access restriction.
+- **AISHELL-1 is definitively excluded**: the publisher's own data portal says the database is academic-research-only and commercial use is prohibited without permission, even though mirrors/OpenSLR metadata may show Apache-2.0.
+- **THCHS-30 is excluded pending written clarification**, not labelled definitively non-commercial: OpenSLR metadata lists Apache-2.0, while the publisher's own description says it is a toy database for academic users. The conflicting primary descriptions prevent approval under the strict source-rights policy until the rights holder confirms commercial ML training and derived-weight distribution in writing.
+- This clarification supersedes any wording elsewhere in this audit that describes THCHS-30 as unambiguously academic-only.
