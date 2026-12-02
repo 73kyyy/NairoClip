@@ -919,3 +919,33 @@ The official CRVD/RViDeNet repository explicitly states that CRVD data and softw
 - UVG: confirmed CC-BY-NC; excluded.
 - DAVIS: video-media rights unresolved; excluded pending written permission.
 - No new checkpoint or training corpus approved; no downloads/training/export/runtime changes or device tests performed.
+
+
+### User-selected point tracking / 3D camera tracking — TAPNext++ rights-lineage check (2026-12-02)
+
+Primary sources:
+- Official Google DeepMind TAP repository: https://github.com/google-deepmind/tapnet
+- Official TAPNext++ checkpoint/training README: https://github.com/google-deepmind/tapnet/blob/main/tapnet/tapnextpp/README.md
+- Official PointOdyssey repository: https://github.com/y-zheng18/point_odyssey
+- PointOdyssey dataset card mirror: https://huggingface.co/datasets/aharley/pointodyssey
+- COLMAP license and dependency notice: https://colmap.github.io/license.html
+
+TAPNext++ is technically relevant: it supports per-frame point tracking, long occlusion handling and re-detection; the official Google model card reports 256px and 512px checkpoints and declares the checkpoints Apache-2.0. The official TAPNext++ README explicitly states, however, that the released checkpoint was fine-tuned on PointOdyssey v1.2 and Kubric-1024. The official PointOdyssey project download page identifies the dataset as CC-BY-NC-SA 4.0 and says it contains RGB, depth, instance segmentation, 2D/3D point trajectories and camera parameters. A Hugging Face mirror has a 129-byte dataset card with an MIT metadata badge, which conflicts with the official project page. Do not treat that mirror badge as overriding the original dataset terms.
+
+**Disposition: DO NOT ADOPT THE PUBLISHED TAPNext++ CHECKPOINT under the current strict training-lineage policy.** This is a conservative provenance exclusion because its fine-tuning set includes PointOdyssey CC-BY-NC-SA 4.0; it is not a claim that CC-BY-NC-SA automatically attaches to every model weight under all legal interpretations. Do not use PointOdyssey frames/annotations for NairoClip training or validation unless a separate commercial permission is obtained. TAPNext++ architecture and inference design may be studied without copying restricted weights or data.
+
+A clean-room point tracker remains possible: train from scratch using a rights-cleared long-sequence synthetic set (e.g. a provenance-cleared subset of NVIDIA SynHuman if its asset-level grant is verified, plus NairoClip-generated synthetic sequences). For user-selected point trajectories, required labels include 2D tracks, visibility/occlusion, re-detection, and preferably world-space 3D tracks/camera poses. SynHuman publicly documents depth and camera intrinsics/extrinsics but does not document ready-made point-trajectory labels; those labels would need to be generated from verified scene geometry or by a clean-room renderer. Kubric-1024 itself requires its exact asset list and licenses (including Google Scanned Objects and Polyhaven HDRIs) to be pinned before it can enter the approved corpus.
+
+### 3D camera tracking / SfM — classical fallback, not a selected learned model
+
+COLMAP's own library is BSD-3-Clause and provides incremental Structure-from-Motion to recover camera poses and sparse 3D structure from ordered or unordered images. Its license page explicitly warns that third-party dependencies have separate licenses and can affect the resulting build. The official dependency manifest includes Ceres, Eigen, Boost, glog, gflags, OpenImageIO and other packages; each exact version/build feature must be audited before embedding. COLMAP is a desktop/general-purpose pipeline, not yet demonstrated as a low-latency Android/iOS editor component.
+
+**Disposition: COLMAP is an architecture/reference candidate for offline camera reconstruction only, not an approved mobile runtime.** For NairoClip, investigate a minimal BSD-3/Apache/BSD dependency subset and a mobile-optimized incremental SfM implementation; preserve a CPU geometric fallback. No learned 3D camera-tracking checkpoint is approved by this update.
+
+### Updated tracking status
+
+- TAPNext++ public weights: Apache-2.0 checkpoint declaration, but PointOdyssey v1.2 fine-tuning lineage is officially CC-BY-NC-SA 4.0; excluded under current conservative policy.
+- PointOdyssey: excluded as a training/validation corpus absent commercial permission; official license conflicts with a minimal HF mirror metadata badge.
+- SynHuman: conditional synthetic data source for depth/camera/motion; point labels not documented and asset-rights audit still required.
+- COLMAP: BSD-3-Clause library reference; dependency-by-dependency audit and Android/iOS performance work outstanding.
+- No point-tracking or 3D camera model is selected, downloaded, converted or device-tested.
