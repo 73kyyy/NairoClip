@@ -70,6 +70,9 @@ class NativeAuthBridge(
         var pendingWeChatAuth: ((Result) -> Unit)? = null
 
         @Volatile
+        var pendingWeChatState: String? = null
+
+        @Volatile
         var qqListener: IUiListener? = null
     }
 
@@ -109,13 +112,16 @@ class NativeAuthBridge(
         }
         pendingWeChatAuth = { r -> finish("wechat", r) }
 
+        val requestState = java.util.UUID.randomUUID().toString()
+        pendingWeChatState = requestState
         val req = SendAuth.Req().apply {
             scope = "snsapi_userinfo"
-            state = System.currentTimeMillis().toString()   // 防 CSRF，回调需校验
+            state = requestState
         }
         val sent = wxApi.sendReq(req)
         if (!sent) {
             pendingWeChatAuth = null
+            pendingWeChatState = null
             finish("wechat", Result(ok = false, error = "调起微信失败"))
         }
     }
