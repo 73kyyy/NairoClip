@@ -126,6 +126,28 @@ grep -q "签名模型清单结构预检失败" "$TMP/schema-run.log" || { cat "$
 [[ ! -e "$TMP/curl-called" ]] || { echo "curl ran before structural manifest validation." >&2; exit 1; }
 [[ ! -e "$TMP/invalid-schema-models" ]] || { echo "Output directory was created for invalid manifest." >&2; exit 1; }
 
+assert_provenance_blocked() {
+  local jq_filter="$1" name="$2"
+  make_manifest true true true
+  jq "$jq_filter" "$TMP/manifest.json" > "$TMP/manifest.bad.json"
+  mv "$TMP/manifest.bad.json" "$TMP/manifest.json"
+  openssl dgst -sha256 -sign "$TMP/private.pem" -out "$TMP/manifest.json.sig" "$TMP/manifest.json" >/dev/null 2>&1
+  rm -f "$TMP/curl-called"
+  if PATH="$TMP/bin:$PATH" CURL_MARKER="$TMP/curl-called" \
+    NC_MODEL_DELIVERY=download NC_MODEL_MANIFEST="$TMP/manifest.json" \
+    NC_MODEL_SIGNATURE="$TMP/manifest.json.sig" NC_MODEL_PUBLIC_KEY="$TMP/public.pem" \
+    NC_MODELS_DIR="$TMP/$name" bash "$ROOT/tools/fetch_models.sh" > "$TMP/$name.log" 2>&1; then
+    echo "Expected missing provenance evidence to be rejected: $name" >&2
+    exit 1
+  fi
+  [[ ! -e "$TMP/curl-called" ]] || { echo "curl ran before provenance rejection: $name" >&2; exit 1; }
+  [[ ! -e "$TMP/$name" ]] || { echo "Output directory created before provenance rejection: $name" >&2; exit 1; }
+}
+
+# Missing canonical model source or dataset-subset manifest must fail before any network request.
+assert_provenance_blocked 'del(.artifacts[0].upstream_repo_url)' "missing-upstream-repo"
+assert_provenance_blocked 'del(.artifacts[0].training_data_rights.datasets[0].content_manifest_url)' "missing-dataset-manifest"
+
 # Case 1: model weights have no explicit commercial-use approval.
 assert_blocked_before_download false true true
 # Case 2: the model is approved, but its training dataset does not clear derivative-weight distribution.
