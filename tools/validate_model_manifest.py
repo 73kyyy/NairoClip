@@ -130,8 +130,24 @@ def validate(manifest: Any) -> list[str]:
             signature = item.get(field)
             if not isinstance(signature, list) or not signature:
                 errors.append(f"{prefix} {field} must be a non-empty array")
-            elif any(not isinstance(t, dict) or not nonempty(t.get("name")) or not nonempty(t.get("dtype")) or not isinstance(t.get("shape"), list) or not t["shape"] for t in signature):
-                errors.append(f"{prefix} {field} entries require name, dtype and non-empty shape")
+            else:
+                names: set[str] = set()
+                for tensor_index, tensor in enumerate(signature):
+                    tp = f"{prefix} {field}[{tensor_index}]"
+                    if not isinstance(tensor, dict) or set(tensor) != {"name", "dtype", "shape"}:
+                        errors.append(f"{tp} must contain only name, dtype and shape")
+                        continue
+                    if not nonempty(tensor.get("name")) or not nonempty(tensor.get("dtype")):
+                        errors.append(f"{tp} name and dtype are required")
+                    elif tensor["name"] in names:
+                        errors.append(f"{tp} duplicates a tensor name")
+                    else:
+                        names.add(tensor["name"])
+                    shape = tensor.get("shape")
+                    if not isinstance(shape, list) or not shape:
+                        errors.append(f"{tp} shape must be a non-empty array")
+                    elif any(dim is not None and (not isinstance(dim, int) or isinstance(dim, bool) or dim <= 0) for dim in shape):
+                        errors.append(f"{tp} shape dimensions must be positive integers or null for dynamic dimensions")
         platforms = item.get("platforms")
         if not isinstance(platforms, list) or any(not isinstance(p, str) or p not in PLATFORMS for p in platforms) or len(platforms) != len(set(platforms)):
             errors.append(f"{prefix} platforms contains invalid or duplicate values")
