@@ -145,6 +145,21 @@ private:
         std::vector<DuckRegion> regions;
     };
     std::vector<DuckPlan> duckPlans_;
+    /// 普通音频连续解码缓存（每片段独立，避免同素材多片段互相 seek）。
+    struct MixReadState {
+        bool valid = false;
+        int sampleRate = 0;
+        int channels = 0;
+        long long firstFrame = 0;
+        std::vector<float> samples;
+        long long endFrame() const {
+            return firstFrame + (channels > 0
+                ? static_cast<long long>(samples.size() / static_cast<std::size_t>(channels))
+                : 0);
+        }
+    };
+    std::map<ClipId, MixReadState> mixReadStates_;
+    std::map<ClipId, std::unique_ptr<MediaReader>> mixReaders_;
     /// 降噪流状态（每片段；仅在启用降噪的片段上使用）。
     std::map<ClipId, DenoiseState> denoiseStates_;
     /// 降噪专用读取器（每片段一个；连续顺序读取，避免与共享读取器互相 seek 干扰）。
