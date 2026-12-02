@@ -1,6 +1,7 @@
 #pragma once
 
 #include "nairoclip/core/effects.h"
+#include "nairoclip/core/color_grade.h"
 #include "nairoclip/core/shake_effect.h"
 #include "nairoclip/core/frame_fit.h"
 #include "nairoclip/core/xform.h"
@@ -46,6 +47,8 @@ struct RenderClip {
     /// 导出用：该片段的动画采样（关键属性，逐帧渲染时重采样）。
     /// 这里仅携带标记；具体采样由渲染器在每帧调用 animation 完成。
     bool hasAnimation = false;
+    /// 片段调色快照（导出单帧、转场两侧及多层混合均消费）。
+    ColorGrade colorGrade;
     /// 特效栈快照（颜色变换在导出时逐帧应用）。
     EffectStack effects;
     /// 蒙版快照（hasMask 时导出逐帧裁剪可见区域）。
@@ -132,6 +135,21 @@ struct ExportPlan {
     /// 由 planReframe 生成；为空则走 frameFit 路径。
     ReframeTrack reframe;
 };
+
+/// 独立播放快照：拥有工程深拷贝与对应的渲染计划。
+/// 创建时调用方必须在保护源工程的同一把锁内执行；返回后快照可由播放线程
+/// 独立读取，不再依赖 UI 正在修改的 Project / TimelineEditor。
+/// sourceRevision 用于播放会话识别快照对应的编辑版本。
+struct PlaybackSnapshot {
+    Project project;
+    ExportPlan plan;
+    std::uint64_t sourceRevision = 0;
+};
+
+/// 从指定序列创建独立播放快照。
+/// 返回 false 表示参数无效或序列不存在；失败时不修改 out。
+bool compilePlaybackSnapshot(const Project& source, SequenceId sequenceId,
+                             std::uint64_t sourceRevision, PlaybackSnapshot* out);
 
 /// 将序列编译为导出计划。
 /// - 跳过 muted/hidden 轨道

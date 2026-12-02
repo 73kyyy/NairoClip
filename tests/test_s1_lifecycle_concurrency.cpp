@@ -28,9 +28,11 @@ bool dispatchTouchesEditor(NcEditor* ed) {
     const std::string commandId =
         "s1-lifecycle-probe-" + std::to_string(nextProbeId.fetch_add(1));
     const std::string request =
-        R"({"schemaVersion":1,"commandId":")" + commandId +
-        R"(","projectId":1,"expectedRevision":0,"commandType":"clip.remove",)"
-        R"("payload":{"sequenceId":1,"trackId":1,"clipId":1},"origin":"user"})";
+        std::string("{\"schemaVersion\":1,\"commandId\":\"") + commandId +
+        "\",\"projectId\":1,\"expectedRevision\":0,"
+        "\"commandType\":\"clip.remove\","
+        "\"payload\":{\"sequenceId\":1,\"trackId\":1,\"clipId\":1},"
+        "\"origin\":\"user\"}";
     char* result = nc_apply_command(ed, request.c_str());
     if (result == nullptr) return false;
     const bool dispatched = std::string(result).find(commandId) != std::string::npos;

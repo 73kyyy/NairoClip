@@ -67,7 +67,10 @@ private:
         Time timelineStart;
         Time timelineEnd;
         Time sourceIn;
+        Time sourceOut;
         Rational speed = Rational::make(1);
+        /// 与导出计划一致的源时间变速曲线快照。
+        SpeedCurve speedCurve;
         /// 倒放（文档「剪辑 → 倒放」）：源时间映射反转。
         bool reversed = false;
         double linearGain = 1.0;
@@ -104,6 +107,9 @@ private:
         long long fedCount = 0;        ///< 累计喂入帧数（输入前沿 = baseToken + fedCount）
         long long bufFirst = 0;        ///< buf[0] 的源帧号
         std::vector<float> buf;        ///< 已产出输出（交错，srcChannels）
+        AudioBlock pendingSourceBlock; ///< 未消费完的解码块，避免跨 feed 边界丢弃尾部样本
+        long long pendingSourceOffsetFrames = 0; ///< pendingSourceBlock 中已消费帧数
+        bool hasPendingSourceBlock = false; ///< 是否持有待消费解码块
         bool sourceExhausted = false;  ///< 源已耗尽（此后以零填充喂入）
         bool flushed = false;          ///< 已发送终块（此后仅消费 buf）
     };
@@ -139,6 +145,21 @@ private:
         std::vector<DuckRegion> regions;
     };
     std::vector<DuckPlan> duckPlans_;
+    /// 普通音频连续解码缓存（每片段独立，避免同素材多片段互相 seek）。
+    struct MixReadState {
+        bool valid = false;
+        int sampleRate = 0;
+        int channels = 0;
+        long long firstFrame = 0;
+        std::vector<float> samples;
+        long long endFrame() const {
+            return firstFrame + (channels > 0
+                ? static_cast<long long>(samples.size() / static_cast<std::size_t>(channels))
+                : 0);
+        }
+    };
+    std::map<ClipId, MixReadState> mixReadStates_;
+    std::map<ClipId, std::unique_ptr<MediaReader>> mixReaders_;
     /// 降噪流状态（每片段；仅在启用降噪的片段上使用）。
     std::map<ClipId, DenoiseState> denoiseStates_;
     /// 降噪专用读取器（每片段一个；连续顺序读取，避免与共享读取器互相 seek 干扰）。

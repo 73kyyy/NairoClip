@@ -76,6 +76,11 @@ NC_TEST(CrossTrack, UndoRestoresBothTracks) {
     NC_CHECK(editor.redo().isOk());
     NC_CHECK_EQ(f.track(f.videoTrack1)->clips.size(), std::size_t(0));
     NC_CHECK_EQ(f.track(f.videoTrack2)->clips.size(), std::size_t(2));
+    const Clip* movedAgain = f.track(f.videoTrack2)->findClip(a);
+    NC_CHECK(movedAgain != nullptr);
+    NC_CHECK(movedAgain != nullptr && movedAgain->start == Rational::make(12));
+    NC_CHECK(f.track(f.videoTrack2)->invariantsHold());
+    NC_CHECK(f.track(f.videoTrack1)->invariantsHold());
 }
 NC_TEST(CrossTrack, RejectsSameTrack) {
     Fixture f;
@@ -120,6 +125,60 @@ NC_TEST(CrossTrack, RejectsLockedTarget) {
     NC_CHECK(!r.isOk());
     NC_CHECK(r.code == ErrorCode::Locked);
 }
+NC_TEST(CrossTrack, AllowsVideoOnAudioTrackForAudioExtraction) {
+    Fixture f;
+    TimelineEditor editor(f.project);
+    ClipId id;
+    NC_CHECK(editor.insertClip(f.seqId, f.videoTrack1,
+                               makeClip(f.assetId, Rational::make(0), Rational::make(5)), &id)
+                 .isOk());
+    NC_CHECK(editor.moveClipToTrack(f.seqId, f.videoTrack1, f.audioTrack, id,
+                                    Rational::make(2))
+                 .isOk());
+    NC_CHECK_EQ(f.track(f.videoTrack1)->clips.size(), std::size_t(0));
+    NC_CHECK_EQ(f.track(f.audioTrack)->clips.size(), std::size_t(1));
+    NC_CHECK(f.track(f.audioTrack)->clips[0].id == id);
+    NC_CHECK(f.track(f.audioTrack)->clips[0].start == Rational::make(2));
+}
+
+NC_TEST(CrossTrack, RejectsImageOnAudioTrackWithoutMutation) {
+    Fixture f;
+    TimelineEditor editor(f.project);
+    MediaAsset image;
+    image.id = AssetId{f.project.ids.next()};
+    image.name = "still.png";
+    image.type = MediaType::Image;
+    image.duration = Rational::make(60);
+    f.project.assets.push_back(image);
+    ClipId id;
+    NC_CHECK(editor.insertClip(f.seqId, f.videoTrack1,
+                               makeClip(image.id, Rational::make(0), Rational::make(5)), &id)
+                 .isOk());
+    const Result r =
+        editor.moveClipToTrack(f.seqId, f.videoTrack1, f.audioTrack, id, Rational::make(1));
+    NC_CHECK(!r.isOk());
+    NC_CHECK(r.code == ErrorCode::InvalidArgument);
+    NC_CHECK_EQ(f.track(f.videoTrack1)->clips.size(), std::size_t(1));
+    NC_CHECK_EQ(f.track(f.audioTrack)->clips.size(), std::size_t(0));
+    NC_CHECK(f.track(f.videoTrack1)->clips[0].id == id);
+}
+
+NC_TEST(CrossTrack, RejectsLockedSourceWithoutMutation) {
+    Fixture f;
+    TimelineEditor editor(f.project);
+    ClipId id;
+    NC_CHECK(editor.insertClip(f.seqId, f.videoTrack1,
+                               makeClip(f.assetId, Rational::make(0), Rational::make(5)), &id)
+                 .isOk());
+    f.track(f.videoTrack1)->locked = true;
+    const Result r =
+        editor.moveClipToTrack(f.seqId, f.videoTrack1, f.videoTrack2, id, Rational::make(1));
+    NC_CHECK(!r.isOk());
+    NC_CHECK(r.code == ErrorCode::Locked);
+    NC_CHECK_EQ(f.track(f.videoTrack1)->clips.size(), std::size_t(1));
+    NC_CHECK_EQ(f.track(f.videoTrack2)->clips.size(), std::size_t(0));
+}
+
 NC_TEST(CrossTrack, HistoryName) {
     Fixture f;
     TimelineEditor editor(f.project);

@@ -10,6 +10,7 @@
 #include "nairoclip/core/blend_modes.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace nairoclip {
@@ -33,6 +34,25 @@ PreviewRenderer::PreviewRenderer(const Project& project, MediaReaderFactory& rea
     : project_(project), readerFactory_(readerFactory) {}
 
 PreviewRenderer::~PreviewRenderer() = default;
+
+void PreviewRenderer::setSequentialPlayback(bool enabled) {
+    if (sequentialPlayback_ == enabled) {
+        return;
+    }
+    sequentialPlayback_ = enabled;
+    sequentialLastFrameTimes_.clear();
+    if (enabled) {
+        // 避免预览缓存命中绕过解码器读取，导致顺序游标与缓存内容脱节。
+        clearFrameCache();
+        return;
+    }
+    // 暂停/拖动/随机 seek 后，显式撤销每个 reader 的顺序承诺。
+    for (auto& entry : readers_) {
+        if (entry.second) {
+            entry.second->suggestSequential(SequentialHint{});
+        }
+    }
+}
 
 MediaReader* PreviewRenderer::readerFor(AssetId asset) {
     auto it = readers_.find(asset.value);
@@ -124,6 +144,15 @@ std::uint64_t mixClipVisuals(std::uint64_t h, const Clip& clip) {
         h = fnvMixDouble(h, effect.value);
         h = fnvMix(h, effect.enabled ? 1u : 0u);
     }
+    const ColorCurve* gradeCurves[] = {&clip.colorGrade.master, &clip.colorGrade.red,
+                                       &clip.colorGrade.green, &clip.colorGrade.blue};
+    for (const ColorCurve* curve : gradeCurves) {
+        h = fnvMix(h, static_cast<std::uint64_t>(curve->points.size()));
+        for (const auto& point : curve->points) {
+            h = fnvMixDouble(h, point.input);
+            h = fnvMixDouble(h, point.output);
+        }
+    }
 
     // 8 槽几何变换：只混启用且有值的槽（关掉的槽不影响像素）
     for (int i = 0; i < static_cast<int>(XformKind::Count); ++i) {
@@ -148,6 +177,14 @@ std::uint64_t mixClipVisuals(std::uint64_t h, const Clip& clip) {
         for (const auto& k : curve->keyframes()) {
             h = fnvMixDouble(h, k.time.toDouble());
             h = fnvMixDouble(h, k.value);
+            // Easing changes the evaluated frame even when key time/value stay
+            // identical. Include the type and all Bezier controls in the cache
+            // fingerprint or curve edits can incorrectly reuse stale pixels.
+            h = fnvMix(h, static_cast<std::uint64_t>(k.easing.type));
+            h = fnvMixDouble(h, k.easing.c1x);
+            h = fnvMixDouble(h, k.easing.c1y);
+            h = fnvMixDouble(h, k.easing.c2x);
+            h = fnvMixDouble(h, k.easing.c2y);
         }
     }
 
@@ -222,9 +259,15 @@ std::uint64_t PreviewRenderer::contentFingerprint(const Time& timelineTime) cons
                         continue;
                     }
                     h = fnvMix(h, static_cast<std::uint64_t>(prop));
+                    h = fnvMix(h, static_cast<std::uint64_t>(curve->size()));
                     for (const auto& k : curve->keyframes()) {
                         h = fnvMixDouble(h, k.time.toDouble());
                         h = fnvMixDouble(h, k.value);
+                        h = fnvMix(h, static_cast<std::uint64_t>(k.easing.type));
+                        h = fnvMixDouble(h, k.easing.c1x);
+                        h = fnvMixDouble(h, k.easing.c1y);
+                        h = fnvMixDouble(h, k.easing.c2x);
+                        h = fnvMixDouble(h, k.easing.c2y);
                     }
                 }
                 h = fnvMixStr(h, track.adjustmentLutPath);
@@ -402,24 +445,41 @@ bool PreviewRenderer::readClipSourceFrame(const Clip& clip, const Time& timeline
     }
     const Time sourceTime = clip.sourceTimeAtTimeline(timelineTime);
 
-    /* **预览不启用顺序访问提示**（PD 的可选能力，只有导出用）。
-       ----------------------------------------------------------------
-       为什么不给预览也开：预览的访问模式**不确定** ——
-         · 播放：顺序
-         · 拖动时间轴：任意跳
-         · 转场：同一时刻交替读**两路不同素材**，各自的 nextExpected 会
-           来回跳变
-         · 单帧刷新 / 面板改参数：任意跳
-       顺序提示一旦被误用于非顺序访问，后果是**返回错帧**（画面卡在旧位置），
-       这种 bug 极难定位，代价远大于省下的那点解码时间。
-
-       导出没有这个问题：帧严格按时间递增，素材区间连续，
-       是天然的顺序访问。所以只在 export_executor 开启。
-       预览要提速应走 P2（代理渲染）—— 那条路不改变帧的正确性。 */
+    /* 顺序播放优化仅在调用方显式声明播放模式时启用。
+       不能只凭「正在播放」就盲信顺序：倒放、速度曲线、变速跳帧、
+       转场同素材双路读取、时间跳转都必须回退真实 seek。
+       这里以 reader 实际返回的上一帧时间戳为锚，只接受 1x 正向且
+       下一帧恰好相邻的请求；不满足条件即撤销提示并执行正常 seek。 */
+    SequentialHint hint;
+    const std::uint64_t assetKey = clip.asset.value;
+    const double sourceFps = reader->probe().frameRate.toDouble();
+    const bool simpleForwardRate =
+        !clip.reversed && clip.speedCurve.empty() &&
+        std::abs(clip.speed.toDouble() - 1.0) < 1e-9;
+    if (sequentialPlayback_ && simpleForwardRate && sourceFps > 0.0) {
+        const auto previous = sequentialLastFrameTimes_.find(assetKey);
+        if (previous != sequentialLastFrameTimes_.end()) {
+            const double frameDuration = 1.0 / sourceFps;
+            const double expected = previous->second.toDouble() + frameDuration;
+            if (std::abs(sourceTime.toDouble() - expected) <= frameDuration * 0.5) {
+                hint.active = true;
+                hint.nextExpected = sourceTime;
+                hint.tolerance = frameDuration * 0.5;
+            }
+        }
+    }
+    reader->suggestSequential(hint);
     if (!reader->seek(sourceTime).isOk()) {
+        sequentialLastFrameTimes_.erase(assetKey);
         return false;
     }
-    return reader->readVideoFrame(out);
+    const bool decoded = reader->readVideoFrame(out);
+    if (sequentialPlayback_ && decoded && simpleForwardRate && sourceFps > 0.0) {
+        sequentialLastFrameTimes_[assetKey] = out.timestamp;
+    } else {
+        sequentialLastFrameTimes_.erase(assetKey);
+    }
+    return decoded;
 }
 
 bool PreviewRenderer::rasterizeTextClip(const Clip& clip, VideoFrame& out) {
@@ -731,47 +791,43 @@ bool PreviewRenderer::renderClipLayer(const Clip& clip, const Time& timelineTime
     out.height = canvasH;
     out.clipId = clip.id.value;
     out.opacity = clip.animation.sample(ClipProperty::Opacity, local);
-    out.scale = clip.animation.sample(ClipProperty::Scale, local);
-    out.posX = clip.animation.sample(ClipProperty::PositionX, local);
-    out.posY = clip.animation.sample(ClipProperty::PositionY, local);
-    out.rotation = clip.animation.sample(ClipProperty::Rotation, local);
 
-    MediaReader* reader = readerFor(clip.asset);
-    if (reader == nullptr) {
-        return false;
-    }
-    const Time sourceTime = clip.sourceTimeAtTimeline(timelineTime);
-    if (!reader->seek(sourceTime).isOk()) {
-        return false;
-    }
-    VideoFrame source;
-    if (!reader->readVideoFrame(source)) {
-        return false;
-    }
-
-    const FrameFit fit = seq != nullptr ? seq->frameFit : FrameFit::Fit;
-    const std::uint32_t background = seq != nullptr ? seq->backgroundRgba : 0x000000FF;
-    /* 画面变换（画中画位置/大小/旋转）的取值优先级：
-       关键帧 > 静态值 > 默认 —— 与 resolveClipXformValue 的契约一致。
-       这里就地解析，避免为一个四元组引入额外结构。 */
+    /* 关键帧 > 静态值 > 默认。每个属性独立判断是否存在曲线；
+       不能因为透明度等其它通道有关键帧，就把静态变换重置为默认值。 */
     const auto resolve = [&](ClipProperty prop, double fallback) {
         if (clip.animation.hasCurve(prop)) {
             return clip.animation.sample(prop, local);
         }
         return fallback;
     };
-    const double xfScale = clip.transform.enabled
-                               ? resolve(ClipProperty::Scale, clip.transform.scale)
-                               : resolve(ClipProperty::Scale, 1.0);
-    const double xfPosX = clip.transform.enabled
-                              ? resolve(ClipProperty::PositionX, clip.transform.posX)
-                              : resolve(ClipProperty::PositionX, 0.0);
-    const double xfPosY = clip.transform.enabled
-                              ? resolve(ClipProperty::PositionY, clip.transform.posY)
-                              : resolve(ClipProperty::PositionY, 0.0);
-    const double xfRot = clip.transform.enabled
-                             ? resolve(ClipProperty::Rotation, clip.transform.rotation)
-                             : resolve(ClipProperty::Rotation, 0.0);
+    out.scale = clip.transform.enabled
+                    ? resolve(ClipProperty::Scale, clip.transform.scale)
+                    : resolve(ClipProperty::Scale, 1.0);
+    out.posX = clip.transform.enabled
+                   ? resolve(ClipProperty::PositionX, clip.transform.posX)
+                   : resolve(ClipProperty::PositionX, 0.0);
+    out.posY = clip.transform.enabled
+                   ? resolve(ClipProperty::PositionY, clip.transform.posY)
+                   : resolve(ClipProperty::PositionY, 0.0);
+    out.rotation = clip.transform.enabled
+                       ? resolve(ClipProperty::Rotation, clip.transform.rotation)
+                       : resolve(ClipProperty::Rotation, 0.0);
+
+    // Keep the ordinary layer path and transition path on the same decoder
+    // policy. In particular, sequential playback hints must reach the reader
+    // for normal timeline frames as well as transition frames.
+    VideoFrame source;
+    if (!readClipSourceFrame(clip, timelineTime, source)) {
+        return false;
+    }
+
+    const FrameFit fit = seq != nullptr ? seq->frameFit : FrameFit::Fit;
+    const std::uint32_t background = seq != nullptr ? seq->backgroundRgba : 0x000000FF;
+    // Rendered pixels and PreviewFrame metadata use the same resolved values.
+    const double xfScale = out.scale;
+    const double xfPosX = out.posX;
+    const double xfPosY = out.posY;
+    const double xfRot = out.rotation;
     const int xfAnchor = clip.transform.enabled ? clip.transform.anchor : 4;
     const Affine2D extra = clipTransformMatrix(xfScale, xfPosX, xfPosY, xfRot, xfAnchor,
                                                canvasW, canvasH);
@@ -807,6 +863,11 @@ bool PreviewRenderer::renderClipLayer(const Clip& clip, const Time& timelineTime
                                 clip.effects, frameIndex,
                                 RenderQuality::previewQuality(),
                                 timelineTime.toDouble());
+    }
+    if (!clip.colorGrade.isIdentity()) {
+        applyColorGradeToRgba(out.rgba.data(),
+                              static_cast<std::size_t>(out.width) * out.height,
+                              clip.colorGrade);
     }
     if (clip.filterStyle != FilterStyle::None && clip.filterIntensity > 0.0) {
         applyFilterToRgba(out.rgba.data(), out.width, out.height,
