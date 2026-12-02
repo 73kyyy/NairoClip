@@ -796,3 +796,26 @@ Hypersim provides high-quality synthetic RGB/depth pairs, but its published lice
 - BackgroundMattingV2: MIT code only; published training data mix not cleared.
 - Hypersim: CC-BY-SA 3.0, outside current dataset allowlist.
 - No new model is approved by this update. No model/data binaries downloaded, no training or conversion performed, and no Android/iOS test or exact aggregate footprint is claimed.
+
+
+### Clean-room bilingual ASR route — Common Voice 27 + Zipformer2 + sherpa-onnx
+
+Primary sources:
+- Mozilla Common Voice dataset access/licensing: https://common-voice.github.io/common-voice-docs/en/datasets/
+- Mozilla Common Voice data rights / CC0 explanation: https://common-voice.github.io/common-voice-docs/en/datasets/data-rights/
+- Mozilla Data Collective Common Voice 27 catalogue: https://commonvoice.mozilla.org/en/datasets
+- k2-fsa/icefall source and Apache-2.0 license: https://github.com/k2-fsa/icefall
+- Official Zipformer2 architecture: https://github.com/k2-fsa/icefall/blob/master/egs/librispeech/ASR/zipformer/zipformer.py
+- sherpa-onnx source, Apache-2.0 and Android/iOS support: https://github.com/k2-fsa/sherpa-onnx
+
+Mozilla's current dataset documentation says Common Voice language datasets are CC0-1.0, and the Common Voice 27 catalogue lists Chinese (China) scripted speech as CC0-1.0. The data-rights page says released recordings and sentences are CC0, while requiring users not to attempt to identify speakers. The 27.0 Chinese (China) scripted corpus is listed at 21.40 GB; this is a training-corpus download size, not an installed model size. Exact English 27.0 corpus version, archive hash, accepted split and size must be pinned before training.
+
+The Zipformer2 architecture and icefall training code are Apache-2.0. sherpa-onnx is Apache-2.0 and supports local streaming/non-streaming ASR on Android and iOS. The official exporter supports FP16 ONNX streaming components. These establish a permissive code/runtime route, not a pre-trained checkpoint that is automatically suitable: previous bilingual Zipformer2/X-ASR weights remain blocked by their original training-data lineage and must not be reused.
+
+**Disposition: PREFERRED CLEAN-ROOM BILINGUAL ASR TRAINING ROUTE; NOT A COMPLETED OR SELECTED MODEL.** Train a new Mandarin + English Zipformer2 from scratch or with only independently cleared initialization; use pinned CC0 Common Voice 27 corpora, maintain the no-speaker-identification constraint, and document each release, split, checksum, transcript normalization, tokenizer/BPE vocabulary and any supplementary corpus. Evaluate Mandarin simplified-script punctuation, code-switching, numbers/names, noisy mobile audio, long-form speech and WER/CER. Export a single shared ONNX model set for Android/iOS, test true FP16 compute and measure the total tokenizer/model/runtime footprint. Common Voice alone may not deliver flagship transcription quality; do not add WenetSpeech, GigaSpeech, LibriSpeech or any other corpus until its exact data rights are separately cleared. No Common Voice data downloaded, no model trained, and no ASR artifact selected.
+
+### 2026-12-02 ASR disposition
+
+- Existing X-ASR-zh-en published weights remain blocked; do not reuse them.
+- Existing Whisper, MMS, SenseVoice and other third-party weights are not admitted by this route.
+- The approved direction is a new NairoClip bilingual Zipformer2 trained on pinned CC0 Mandarin/English Common Voice releases, with Apache-2.0 icefall/sherpa-onnx code/runtime, subject to full corpus/tokenizer/build audit and quality/device validation.
