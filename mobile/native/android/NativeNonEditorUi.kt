@@ -67,7 +67,7 @@ private val NcStroke: Color
 
 private enum class NcRoute {
     HOME, CREATE, SETTINGS, AUTH, PHONE, MEMBERSHIP, TEMPLATES, FILL,
-    PROGRESS, FAQ, FEEDBACK, LEGAL_INDEX, DIAGNOSTICS, TERMS, PRIVACY,
+    FAQ, FEEDBACK, LEGAL_INDEX, DIAGNOSTICS, TERMS, PRIVACY,
     MEMBER_TERMS, SDK_LIST, OPEN_SOURCE, COPYRIGHT, AI_NOTICE, AI_MODELS
 }
 
@@ -268,10 +268,6 @@ fun NativeNonEditorUi(
                     },
                     onBack = { route = NcRoute.TEMPLATES }
                 )
-                NcRoute.PROGRESS -> SimplePage("生成进度", { route = NcRoute.HOME }) {
-                    NcMutedText("暂无正在运行的任务")
-                    NcAction("取消任务") { NcNotice("没有活动任务") }
-                }
                 NcRoute.FAQ -> SimplePage("常见问题", { route = NcRoute.SETTINGS }) {
                     val questions = listOf(
                         "导入的视频没有画面 / 提示引擎未连接" to "当前构建若不包含 FFmpeg 解码器，导入真实视频会失败。正式安装包应完整支持；如果正式版仍如此，请通过意见反馈告知设备型号。",
