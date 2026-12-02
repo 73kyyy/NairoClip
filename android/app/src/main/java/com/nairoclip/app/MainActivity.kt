@@ -88,6 +88,7 @@ class MainActivity : AppCompatActivity() {
                         webView.onResume()
                         webView.resumeTimers()
                     } else {
+                        nativeUiShowing = true
                         webView.visibility = android.view.View.GONE
                         nativeComposeView.visibility = android.view.View.VISIBLE
                     }
@@ -100,7 +101,8 @@ class MainActivity : AppCompatActivity() {
                     if (result.engineStateSafe) showNextOfflineRelinkPrompt()
                 }
             } else if (uri == null) {
-                android.widget.Toast.makeText(this, "未选择文件，素材仍保持离线状态", android.widget.Toast.LENGTH_SHORT).show()
+                pendingOfflineRelinks.clear()
+                android.widget.Toast.makeText(this, "未选择文件，素材仍保持离线状态；可重新打开草稿后处理", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
         nativeUiPreviewEnabled = intent.getBooleanExtra(EXTRA_ENABLE_NATIVE_NON_EDITOR_UI, false)
@@ -243,6 +245,7 @@ class MainActivity : AppCompatActivity() {
                     view.visibility = android.view.View.VISIBLE
                     view.onResume()
                     view.resumeTimers()
+                    showNextOfflineRelinkPrompt()
                 }
             }
 
@@ -523,7 +526,6 @@ class MainActivity : AppCompatActivity() {
                         pendingOfflineRelinks.addAll(
                             sessionCoordinator?.listMissingAssets(draftFile).orEmpty()
                         )
-                        showNextOfflineRelinkPrompt()
                     }
                 }
             }
