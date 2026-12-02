@@ -393,73 +393,96 @@ fun NativeNonEditorUi(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable private fun HomeScreen(
     onSettings: () -> Unit, onAccount: () -> Unit, onCreate: () -> Unit,
     onTemplates: () -> Unit, onReference: () -> Unit, onBeat: () -> Unit,
     onCutout: () -> Unit, drafts: List<NativeDraft>, searchText: String,
     onSearch: (String) -> Unit, onDraft: (String) -> Unit
 ) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-      Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 28.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).background(NcSurface, CircleShape).clickable(role = Role.Button, onClick = onAccount), contentAlignment = Alignment.Center) {
-                Text("N", color = NcText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            }
-            NcGearButton(onClick = onSettings)
+    BoxWithConstraints(
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        val horizontalPadding = when {
+            maxWidth < 360.dp -> 16.dp
+            maxWidth < 600.dp -> 20.dp
+            else -> 28.dp
         }
-        Text("开始创作", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        NcAction("开始创作") { onCreate() }
-        Spacer(Modifier.height(22.dp))
-        Text("快捷创作", color = NcMuted, fontSize = 13.sp)
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val compact = maxWidth < 360.dp
-            if (compact) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NcTile("智能成片", Modifier.fillMaxWidth(), onTemplates)
-                    NcTile("参考仿剪", Modifier.fillMaxWidth(), onReference)
-                    NcTile("音乐卡点", Modifier.fillMaxWidth(), onBeat)
-                    NcTile("智能抠像", Modifier.fillMaxWidth(), onCutout)
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        NcTile("智能成片", Modifier.weight(1f), onTemplates)
-                        NcTile("参考仿剪", Modifier.weight(1f), onReference)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        NcTile("音乐卡点", Modifier.weight(1f), onBeat)
-                        NcTile("智能抠像", Modifier.weight(1f), onCutout)
-                    }
-                }
-            }
+        val columns = when {
+            maxWidth < 360.dp -> 1
+            maxWidth < 600.dp -> 2
+            maxWidth < 900.dp -> 3
+            else -> 4
         }
-        Spacer(Modifier.height(26.dp))
-        Text("我的草稿", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
-        OutlinedTextField(
-            value = searchText, onValueChange = onSearch,
-            modifier = Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text("搜索草稿名称") }
-        )
-        if (drafts.isEmpty()) {
-            NcMutedText(if (searchText.isBlank()) "暂无草稿。创建项目后会显示在这里。" else "没有匹配的草稿，请更换关键词。")
-        } else {
-            drafts.forEach { draft ->
-                Column(
-                    Modifier.fillMaxWidth()
-                        .defaultMinSize(minHeight = 56.dp)
-                        .background(NcSurface, RoundedCornerShape(10.dp))
-                        .clickable(role = Role.Button) { onDraft(draft.fileName) }
-                        .padding(horizontal = 14.dp, vertical = 12.dp)
+        val tileWidthFraction = when (columns) {
+            1 -> 1f
+            2 -> 0.48f
+            3 -> 0.31f
+            else -> 0.23f
+        }
+        Column(
+            Modifier.widthIn(max = 960.dp).fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = horizontalPadding, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .background(NcSurface, CircleShape)
+                        .clickable(role = Role.Button, onClick = onAccount),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(draft.name, color = NcText, fontWeight = FontWeight.Medium)
-                    Text(
-                        "${NativeProjectRepository.formatModified(draft.modifiedAt)} · ${NativeProjectRepository.formatBytes(draft.bytes)}",
-                        color = NcMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
-                    )
+                    Text("N", color = NcText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+                NcGearButton(onClick = onSettings)
+            }
+            Text("开始创作", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            NcAction("开始创作", onCreate)
+            Text("快捷创作", color = NcMuted, fontSize = 13.sp)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                maxItemsInEachRow = columns,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                NcTile("智能成片", Modifier.fillMaxWidth(tileWidthFraction), onTemplates)
+                NcTile("参考仿剪", Modifier.fillMaxWidth(tileWidthFraction), onReference)
+                NcTile("音乐卡点", Modifier.fillMaxWidth(tileWidthFraction), onBeat)
+                NcTile("智能抠像", Modifier.fillMaxWidth(tileWidthFraction), onCutout)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("我的草稿", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+            OutlinedTextField(
+                value = searchText, onValueChange = onSearch,
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text("搜索草稿名称") }
+            )
+            if (drafts.isEmpty()) {
+                NcMutedText(if (searchText.isBlank()) "暂无草稿。创建项目后会显示在这里。" else "没有匹配的草稿，请更换关键词。")
+            } else {
+                drafts.forEach { draft ->
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .defaultMinSize(minHeight = 56.dp)
+                            .background(NcSurface, RoundedCornerShape(10.dp))
+                            .clickable(role = Role.Button) { onDraft(draft.fileName) }
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        Text(draft.name, color = NcText, fontWeight = FontWeight.Medium)
+                        Text(
+                            "${NativeProjectRepository.formatModified(draft.modifiedAt)} · ${NativeProjectRepository.formatBytes(draft.bytes)}",
+                            color = NcMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
                 }
             }
         }
-      }
     }
 }
 
@@ -733,20 +756,38 @@ private data class NativeStorageSummary(
 }
 
 @Composable private fun SimplePage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        val horizontalPadding = when {
+            maxWidth < 360.dp -> 16.dp
+            maxWidth < 600.dp -> 20.dp
+            else -> 28.dp
+        }
         Column(
-            Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.widthIn(max = 720.dp).fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = horizontalPadding, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 NcBackButton(onClick = onBack)
-                Text(title, modifier = Modifier.weight(1f), fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    title,
+                    modifier = Modifier.weight(1f),
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
             content()
         }
     }
 }
+
 @Composable private fun NcBackButton(onClick: () -> Unit) {
     val muted = NcMuted
     Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
