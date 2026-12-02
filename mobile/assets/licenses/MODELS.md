@@ -1,3 +1,5 @@
+> **2026-12-02 policy notice:** The model table below is historical and is not the current production selection. The controlling policy is `docs/AI_PRETRAINED_MODEL_ADOPTION_2026-12-02.md`. Do not bundle any listed model solely because it appears here. Current third-party weights require exact artifact/data-rights approval and a signed manifest. CC-BY-4.0 requires author/copyright attribution, license reference, modification disclosure where applicable, and no additional restrictions.
+
 # NairoClip AI 模型许可与署名
 
 本文件列出当前已选模型家族及其许可义务，不表示转换产物已被下载、集成或正式发布。正式分发必须以 `docs/AI_MODEL_SELECTION_REVIEW_2026-11-29.md` 中的固定 revision、权重许可、FP16 产物和 SHA-256 验收记录为准。
