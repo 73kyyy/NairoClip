@@ -401,7 +401,7 @@ fun NativeNonEditorUi(
     onSearch: (String) -> Unit, onDraft: (String) -> Unit
 ) {
     BoxWithConstraints(
-        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
         contentAlignment = Alignment.TopCenter
     ) {
         val horizontalPadding = when {
