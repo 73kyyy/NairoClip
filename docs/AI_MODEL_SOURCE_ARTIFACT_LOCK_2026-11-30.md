@@ -1043,3 +1043,16 @@ The public Hugging Face dataset viewer currently fails to generate a Parquet pre
 - No data shards were downloaded; no training, conversion, build, or device test was performed.
 
 Evidence reviewed: NVIDIA v2 dataset card (CC-BY-4.0 tag, size, samples, terms); NVIDIA GENERATION.md (sampled source passages and font use); SHARDS.jsonl description (hash/size manifest).
+
+
+### OCR follow-up — NayanaOCR Corpus 2025 and Orus-OCR-1.0-alpha (2026-12-02)
+
+Primary sources:
+- NayanaOCR Corpus 2025 dataset card: https://huggingface.co/datasets/Cognitive-Lab/NayanaOCR_Corpus_2025
+- Orus-OCR source dataset ledger: https://github.com/Orus-Research/Orus-OCR-V1.0/blob/main/docs/DATASETS.md
+
+**NayanaOCR Corpus 2025:** although its README describes approximately 1,006,170 synthetic document-page renderings across 22 languages, the authoritative Hugging Face dataset metadata declares **CC-BY-NC-4.0**. The viewer also exposes source-page text such as Federal Reserve/FOMC transcript content and font identifiers; the dataset is not a clean-room corpus of newly authored text. The non-commercial license alone disqualifies it under NairoClip's commercial-use requirement. **Disposition: EXCLUDED (CC-BY-NC-4.0); do not train on the public release.** A descriptive README's use of "fully synthetic" does not supersede the repository's license metadata or clear underlying text rights.
+
+**Orus-OCR-1.0-alpha:** the maintainers publish an unusually useful per-source training ledger (25 sources: 18 real-data sources and 7 synthetic line types), but the ledger itself confirms multiple non-commercial/research-only sources: BanglaWriting (CC-BY-NC-3.0), IAM (non-commercial research), IMGUR5K (CC-BY-NC-4.0), CROHME (research/competition terms), FUNSD (non-commercial research), and other sources with no stated license. The project consequently releases its weights for non-commercial use. It is also primarily a Bengali/English handwriting OCR effort, not a direct Chinese/English NairoClip solution. **Disposition: EXCLUDED as a model/checkpoint and training recipe under current policy.** Its manifesting approach is a useful process reference only.
+
+No Nayana or Orus data/model files were downloaded; no training, conversion, build or device test was performed.
