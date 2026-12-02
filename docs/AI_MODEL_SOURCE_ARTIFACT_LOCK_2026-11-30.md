@@ -975,3 +975,23 @@ The released RoboTracker checkpoint is 16.5M parameters / 66 MB FP32 and declare
 - RoboTracker-Warp: EXCLUDED (CC-BY-NC 4.0, approximately 1B parameters, CoWTracker non-commercial dependencies).
 - Potential clean-room route: if Ai2 confirms commercial downstream use, train a NairoClip-owned smaller point tracker from scratch using RoboTrack-15M only as object/robot auxiliary data, without Kubric, AllTracker checkpoint, or any restricted initialization. It will still require a separately rights-cleared people/deformable-object synthetic dataset, long-occlusion and real-world evaluation, and a compact Android/iOS runtime. The RoboTrack authors report that training on RoboTrack-15M alone scores lower on real video than their 50/50 Kubric mix, so do not assume its standalone performance is sufficient.
 - No model or dataset was downloaded; no training, conversion, Android/iOS build, or device test was performed.
+
+
+### NVIDIA OCR-Synthetic-Multilingual-v1 / Nemotron OCR v2 — source-chain and model-license audit (2026-12-02)
+
+Primary sources:
+- NVIDIA OCR-Synthetic-Multilingual-v1 official dataset card: https://huggingface.co/datasets/nvidia/OCR-Synthetic-Multilingual-v1
+- NVIDIA Nemotron OCR v2 official model card and LICENSE: https://huggingface.co/nvidia/nemotron-ocr-v2
+- NAVER Donut / SynthDoG upstream repository and NOTICE: https://github.com/clovaai/donut
+
+The NVIDIA dataset card declares CC-BY-4.0, explicitly says the dataset is ready for commercial and non-commercial use, and identifies NVIDIA Corporation as owner. It contains 12,258,146 synthetic samples across English, Japanese, Korean, Russian, Simplified Chinese and Traditional Chinese. The relevant NairoClip language subsets are 1,825,089 English and 2,335,343 Simplified Chinese samples (the card also provides Traditional Chinese). It supplies word-, line- and paragraph-level boxes, quadrilaterals and reading-order relations. Published storage is 5.45 TB, so this is a training-source lead, not a phone-distribution asset.
+
+The card says the corpus was produced by a heavily modified SynthDoG pipeline and used to train Nemotron OCR v2, but it does not publish a per-sample source manifest or a full inventory of text corpora, font files, document backgrounds/templates, image assets, generator modifications, or their exact versions/hashes. The upstream Donut repository is MIT and its NOTICE documents Noto fonts under SIL OFL 1.1, but that upstream NOTICE is not proof that NVIDIA's modified generator used only those assets or that every generated sample inherits only those terms. Dataset-level CC-BY-4.0 plus NVIDIA's explicit commercial-use statement is strong positive evidence, but the provenance gap still requires a direct NVIDIA clarification or a sufficiently detailed component manifest before NairoClip admits the data under its strict source-artifact audit policy.
+
+Nemotron OCR v2's binary weights are governed by the NVIDIA Open Model License Agreement, while its source code is Apache-2.0. NVIDIA describes the model as commercially usable and permits derivative models, but the binary license is a custom NVIDIA agreement rather than a standard Apache-2.0/ MIT/ BSD license. It is therefore not automatically accepted as an open-source model artifact under NairoClip's conservative license gate. Do not confuse the dataset's CC-BY-4.0 license with the model weights' separate NVIDIA Open Model License.
+
+**Disposition:**
+- OCR-Synthetic-Multilingual-v1: HIGH-PRIORITY CONDITIONAL TRAINING-DATA LEAD. Its dataset license explicitly permits commercial use; retain only after NVIDIA confirms the detailed text/font/template/generator provenance and exact immutable dataset revision/shard hashes. Use only English and Simplified Chinese subsets for the current NairoClip language scope unless product requirements change.
+- Nemotron OCR v2 released weights: NOT ADMITTED under the current standard-license-only model-artifact gate because binary weights use NVIDIA Open Model License, not Apache-2.0. Re-evaluate only if the user explicitly accepts that separate custom commercial model license after legal review; do not assume the dataset license applies to weights.
+- Donut/SynthDoG upstream source: MIT code and documented OFL font component are useful generator references only; they do not establish the rights of NVIDIA's modified pipeline assets.
+- No dataset or model weights were downloaded; no training, conversion, Android/iOS build, or device test was performed.
