@@ -122,6 +122,9 @@ fun NativeEditorScreen(
     timelineTracks: List<NativeTimelineTrack> = emptyList(),
     timelineMarkers: List<NativeTimelineMarker> = emptyList(),
     timelineDurationUs: Long = 30_000_000L,
+    canvasWidth: Int = 1080,
+    canvasHeight: Int = 1920,
+    onSetCanvasSize: ((Int, Int) -> Unit)? = null,
     playheadUs: Long = 0L,
     onPlayheadChanged: (Long) -> Unit,
     onPausePlayback: (() -> Unit)? = null,
@@ -471,17 +474,27 @@ fun NativeEditorScreen(
                 }
     
                 if (showMarkerList) {
-                    NativeMarkerListPanel(
-                        markers = timelineMarkers,
-                        onSelect = { marker ->
-                            onPausePlayback?.invoke()
-                            onPlayheadChanged(marker.timeUs)
-                            showMarkerList = false
-                        },
-                        onRemove = onRemoveMarker,
-                        onDismiss = { showMarkerList = false }
-                    )
-                }
+                NativeMarkerListPanel(
+                    markers = timelineMarkers,
+                    onSelect = { marker ->
+                        onPausePlayback?.invoke()
+                        onPlayheadChanged(marker.timeUs)
+                        showMarkerList = false
+                    },
+                    onRemove = onRemoveMarker,
+                    onDismiss = { showMarkerList = false }
+                )
+            }
+            if (activeTool == "比例" && activeSubTool == "自定义") {
+                NativeCanvasRatioPanel(
+                    currentWidth = canvasWidth,
+                    currentHeight = canvasHeight,
+                    onApply = { width, height ->
+                        onSetCanvasSize?.invoke(width, height) ?: onOpenLegacy()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             selectedClip?.let { selection ->
                 val selectedTrack = timelineTracks.firstOrNull { track ->
                     (if (track.engineIndex >= 0) track.engineIndex else timelineTracks.indexOf(track)) == selection.first
@@ -926,6 +939,18 @@ fun NativeEditorScreen(
                             activeSubTool = subTool
                         }
                         tool == "文字" && subTool == "添加文本" && onCreateTextClip != null -> {
+                            activeTool = tool
+                            activeSubTool = subTool
+                        }
+                        tool == "比例" && subTool in NativeCanvasRatioSpec.presetLabels() -> {
+                            val size = NativeCanvasRatioSpec.preset(subTool)
+                            if (size != null && onSetCanvasSize != null) {
+                                onSetCanvasSize.invoke(size.width, size.height)
+                            } else {
+                                onOpenLegacy()
+                            }
+                        }
+                        tool == "比例" && subTool == "自定义" && onSetCanvasSize != null -> {
                             activeTool = tool
                             activeSubTool = subTool
                         }
@@ -3864,3 +3889,81 @@ private fun NativeImageBackgroundPanel(
     }
 }
 
+@Composable
+private fun NativeCanvasRatioPanel(
+    currentWidth: Int,
+    currentHeight: Int,
+    onApply: (Int, Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var widthText by remember(currentWidth, currentHeight) {
+        mutableStateOf(currentWidth.toString())
+    }
+    var heightText by remember(currentWidth, currentHeight) {
+        mutableStateOf(currentHeight.toString())
+    }
+    var validationMessage by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = modifier
+            .background(NcColors.panel, RoundedCornerShape(10.dp))
+            .border(1.dp, NcColors.line, RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Text("自定义画布比例", color = NcColors.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text("当前画布：${currentWidth} × ${currentHeight}", color = NcColors.secondary, fontSize = 9.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("宽度（16–8192）", color = NcColors.secondary, fontSize = 9.sp)
+                BasicTextField(
+                    value = widthText,
+                    onValueChange = { widthText = it.filter(Char::isDigit).take(5); validationMessage = null },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                    textStyle = TextStyle(color = NcColors.text, fontSize = 12.sp),
+                    modifier = Modifier.fillMaxWidth()
+                        .background(NcColors.stage, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 9.dp, vertical = 8.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("高度（16–8192）", color = NcColors.secondary, fontSize = 9.sp)
+                BasicTextField(
+                    value = heightText,
+                    onValueChange = { heightText = it.filter(Char::isDigit).take(5); validationMessage = null },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    textStyle = TextStyle(color = NcColors.text, fontSize = 12.sp),
+                    modifier = Modifier.fillMaxWidth()
+                        .background(NcColors.stage, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 9.dp, vertical = 8.dp)
+                )
+            }
+            Text(
+                "应用",
+                color = NcColors.text,
+                fontSize = 10.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(NcColors.stage)
+                    .clickable {
+                        val size = NativeCanvasRatioSpec.custom(widthText.toIntOrNull() ?: -1, heightText.toIntOrNull() ?: -1)
+                        if (size == null) validationMessage = "宽高必须是 16–8192 的整数"
+                        else {
+                            validationMessage = null
+                            onApply(size.width, size.height)
+                        }
+                    }
+                    .padding(horizontal = 14.dp, vertical = 9.dp)
+            )
+        }
+        validationMessage?.let {
+            Text(it, color = Color(0xFFD69A58), fontSize = 9.sp)
+        }
+    }
+}
