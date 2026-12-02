@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Fail-closed preflight validation for a signed NairoClip model manifest.
+
+This runs before any model download. It intentionally uses only the Python
+standard library so the admission gate does not depend on an optional package.
+The detached signature is verified separately by fetch_models.sh.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path, PurePosixPath
+from typing import Any
+from urllib.parse import urlparse
+
+MAX_MODEL_BYTES = 1_932_735_283  # 1.8 GiB
+SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+REVISION_RE = re.compile(r"^[0-9a-fA-F]{7,64}$")
+MODEL_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{1,63}$")
+MODEL_LICENSES = {"Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "CC-BY-4.0"}
+DATA_LICENSES = {"CC0-1.0", "CC-BY-2.0", "CC-BY-3.0", "CC-BY-4.0", "Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib"}
+PLATFORMS = {"android-arm64", "ios-arm64", "windows-x64", "macos-arm64", "macos-x64", "linux-x64"}
+
+
+def https(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    parsed = urlparse(value)
+    return parsed.scheme == "https" and bool(parsed.netloc)
+
+
+def nonempty(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def safe_path(value: Any) -> bool:
+    if not isinstance(value, str) or not value or "\\" in value:
+        return False
+    parts = value.split("/")
+    path = PurePosixPath(value)
+    return (
+        not path.is_absolute()
+        and path.as_posix() == value
+        and all(part not in ("", ".", "..") for part in parts)
+        and ":" not in parts[0]
+    )
+
+
+def validate(manifest: Any) -> list[str]:
+    errors: list[str] = []
+    if not isinstance(manifest, dict):
+        return ["manifest root must be an object"]
+    if manifest.get("schema_version") != 2:
+        errors.append("schema_version must equal 2")
+    if not nonempty(manifest.get("manifest_version")):
+        errors.append("manifest_version must be a non-empty string")
+    budget = manifest.get("max_models_bytes")
+    if not isinstance(budget, int) or isinstance(budget, bool) or not 0 < budget <= MAX_MODEL_BYTES:
+        errors.append(f"max_models_bytes must be an integer in (0, {MAX_MODEL_BYTES}]")
+        budget = 0
+    artifacts = manifest.get("artifacts")
+    if not isinstance(artifacts, list) or not artifacts:
+        errors.append("artifacts must be a non-empty array")
+        return errors
+
+    seen: set[tuple[str, str]] = set()
+    total = 0
+    for index, item in enumerate(artifacts):
+        prefix = f"artifact[{index}]"
+        if not isinstance(item, dict):
+            errors.append(f"{prefix} must be an object")
+            continue
+        model_id, path = item.get("model_id"), item.get("path")
+        if not isinstance(model_id, str) or not MODEL_ID_RE.fullmatch(model_id):
+            errors.append(f"{prefix} has invalid model_id")
+            model_id = f"invalid-{index}"
+        if not safe_path(path):
+            errors.append(f"{prefix} has unsafe or non-canonical path")
+            path = f"invalid-{index}"
+        key = (model_id, path)
+        if key in seen:
+            errors.append(f"{prefix} duplicates model_id/path")
+        seen.add(key)
+
+        if not nonempty(item.get("version")):
+            errors.append(f"{prefix} version is missing")
+        if not isinstance(item.get("upstream_revision"), str) or not REVISION_RE.fullmatch(item["upstream_revision"]):
+            errors.append(f"{prefix} upstream_revision must be an immutable hexadecimal revision")
+        if not https(item.get("url")):
+            errors.append(f"{prefix} url must be HTTPS")
+        size = item.get("size_bytes")
+        if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
+            errors.append(f"{prefix} size_bytes must be a positive integer")
+        else:
+            total += size
+        if not isinstance(item.get("sha256"), str) or not SHA256_RE.fullmatch(item["sha256"]):
+            errors.append(f"{prefix} sha256 must be 64 hexadecimal characters")
+        if item.get("precision") != "fp16":
+            errors.append(f"{prefix} precision must declare FP16 graph computation")
+        if item.get("storage_precision", "fp16") not in {"fp16", "fp32"}:
+            errors.append(f"{prefix} storage_precision must be fp16 or fp32")
+        if item.get("license") not in MODEL_LICENSES:
+            errors.append(f"{prefix} model-weight license is not on the commercial-use allowlist")
+        if not https(item.get("license_url")):
+            errors.append(f"{prefix} license_url must be HTTPS")
+        if not nonempty(item.get("attribution_text")):
+            errors.append(f"{prefix} model attribution_text is required")
+        if not nonempty(item.get("runtime_version")):
+            errors.append(f"{prefix} runtime_version is required")
+        opset = item.get("opset")
+        if not isinstance(opset, int) or isinstance(opset, bool) or opset <= 0:
+            errors.append(f"{prefix} opset must be a positive integer")
+        for field in ("input_signature", "output_signature"):
+            signature = item.get(field)
+            if not isinstance(signature, list) or not signature:
+                errors.append(f"{prefix} {field} must be a non-empty array")
+            elif any(not isinstance(t, dict) or not nonempty(t.get("name")) or not nonempty(t.get("dtype")) or not isinstance(t.get("shape"), list) or not t["shape"] for t in signature):
+                errors.append(f"{prefix} {field} entries require name, dtype and non-empty shape")
+        platforms = item.get("platforms")
+        if not isinstance(platforms, list) or len(platforms) != len(set(platforms)) or any(p not in PLATFORMS for p in platforms):
+            errors.append(f"{prefix} platforms contains invalid or duplicate values")
+        elif not {"android-arm64", "ios-arm64"}.issubset(platforms):
+            errors.append(f"{prefix} must target both Android arm64 and iOS arm64")
+        if item.get("delivery") not in {"apk", "download"}:
+            errors.append(f"{prefix} delivery must be apk or download")
+        if item.get("commercial_use_approved") is not True:
+            errors.append(f"{prefix} commercial use is not explicitly approved")
+        if item.get("weight_redistribution_approved") is not True:
+            errors.append(f"{prefix} weight redistribution is not explicitly approved")
+
+        rights = item.get("training_data_rights")
+        if not isinstance(rights, dict):
+            errors.append(f"{prefix} training_data_rights is missing")
+            continue
+        if rights.get("status") != "approved" or rights.get("commercial_training_approved") is not True or rights.get("derived_weights_distribution_approved") is not True or rights.get("third_party_assets_reviewed") is not True:
+            errors.append(f"{prefix} training-data, derived-weight or third-party-asset rights are not fully approved")
+        datasets = rights.get("datasets")
+        if not isinstance(datasets, list) or not datasets:
+            errors.append(f"{prefix} training_data_rights.datasets must be non-empty")
+        else:
+            for di, dataset in enumerate(datasets):
+                dp = f"{prefix} dataset[{di}]"
+                if not isinstance(dataset, dict):
+                    errors.append(f"{dp} must be an object")
+                    continue
+                for field in ("name", "version", "attribution_text"):
+                    if not nonempty(dataset.get(field)):
+                        errors.append(f"{dp} {field} is required")
+                if dataset.get("license") not in DATA_LICENSES:
+                    errors.append(f"{dp} license is not on the commercial-use allowlist")
+                if not https(dataset.get("license_url")) or not https(dataset.get("source_url")):
+                    errors.append(f"{dp} source_url and license_url must be HTTPS")
+                if not isinstance(dataset.get("content_manifest_sha256"), str) or not SHA256_RE.fullmatch(dataset["content_manifest_sha256"]):
+                    errors.append(f"{dp} content_manifest_sha256 must be 64 hexadecimal characters")
+                if dataset.get("commercial_use") is not True or dataset.get("derived_weights_allowed") is not True:
+                    errors.append(f"{dp} commercial use and derived-weight distribution must be approved")
+        evidence = rights.get("evidence_urls")
+        if not isinstance(evidence, list) or not evidence or any(not https(url) for url in evidence):
+            errors.append(f"{prefix} training-data evidence_urls must contain HTTPS URLs")
+
+    if total > budget:
+        errors.append(f"manifest artifact total exceeds max_models_bytes: {total} > {budget}")
+    return errors
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print(f"usage: {Path(sys.argv[0]).name} MANIFEST.json", file=sys.stderr)
+        return 2
+    try:
+        manifest = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"ERROR: cannot read manifest: {exc}", file=sys.stderr)
+        return 2
+    errors = validate(manifest)
+    if errors:
+        for error in errors:
+            print(f"ERROR: {error}", file=sys.stderr)
+        return 1
+    print(f"Manifest preflight OK: {len(manifest['artifacts'])} artifact(s), {sum(a['size_bytes'] for a in manifest['artifacts'])} bytes")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
