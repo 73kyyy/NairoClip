@@ -200,3 +200,43 @@ Acceptance still requires Android Kotlin compilation/unit tests, NDK and host CI
 For automatic subtitles, the timeline snapshot now retains each clip's `assetId`. The host accepts an asset-ID-to-`content://` URI resolver, a loaded `NativeSpeechSessionWorker`, and its model-ready state; it maps the selected clip through `NativeSpeechSourceRange` and connects the existing `NativeAutoSubtitleCoordinator` to the native panel. The host takes ownership of a supplied speech worker and closes it when disposed. The model loader/asset repository must supply the worker and URI resolver; this does not change Activity routing.
 
 Full synchronized A/V playback, export/share, media import and AI entry points still use the retained WebView fallback. They are not represented as completed native functions. The host is mounted only through the debug-only, intent-gated pilot; it is not the formal Activity entry.
+
+## Full-page native migration execution record (2026-12-02)
+
+The user has explicitly assigned the complete editor-page migration to the timeline-development workstream as well. This supersedes any narrower interpretation that this workstream owns only the timeline widget.
+
+### Immutable visual source
+
+- Canonical image: ChatGPT Library `/NairoClip/Design References/Editor UI Reference 2026-11-27.png`.
+- Dimensions: 692 × 1536 px.
+- The image is a complete page reference, not a suggestion or a generic inspiration image. It must remain immutable.
+- The repository copy of this specification is not a substitute for comparing the implementation with the actual PNG.
+
+### Page scope
+
+The native page includes the top share/export row, centered 9:16 preview and circular expand affordance, eleven circular quick actions, timeline ruler/readout/playhead/tracks, three transport actions, all thirteen first-level tool categories, their second-level actions, and their associated editing panels.
+
+The screenshot governs visual composition. The existing repository's feature definitions, business behavior, engine commands, and JNI/C ABI contracts govern feature completeness. The only permitted layout planning area is the bottom category toolbar, which may scroll horizontally to expose the full existing feature inventory. No other screenshot region may be resized, repositioned, restyled, replaced, added to, or removed.
+
+### Verified starting point
+
+- `NativeEditorScreen.kt` already contains Compose implementations for the top bar, preview stage, quick-action strip, timeline, transport row, toolbars, and multiple editing panels.
+- `NativeTimelineView.kt` is a dedicated native Android View for drawing and manipulating the timeline.
+- `NativeEditorHost.kt` and `NativeEditorHostController.kt` connect a number of timeline, history, transform, keyframe, speed, audio, effects, filters, masks, transitions, text, and subtitle operations to the existing engine.
+- The current runtime mount is still an opt-in debug pilot. The formal Activity entry still launches the WebView editor.
+- The current host still delegates some actions to the legacy editor. Specifically, share/export/preview expansion are legacy callbacks; return-home and AI entry are legacy-routed; second-level actions without completed native UI/command routes still fall back. Full synchronized audio/video playback is not yet accepted as native.
+
+These are partial foundations, not acceptance of a complete native editor.
+
+### Legacy UI removal gate
+
+The old editor presentation must be removed from the repository only after its complete user-visible feature set and interactions have native replacements and the replacements are verified. The removal pass must:
+
+1. Separate DOM/rendering-only code from business behavior in the legacy editor.
+2. Port every still-used operation, validation rule, state transition, and command mapping into native Kotlin/Compose host code or the existing engine interfaces.
+3. Keep all useful JNI, C ABI, C++ engine, data-model, persistence, import/export, and business-logic contracts.
+4. Search all repository references and build/resource-generation paths before deleting obsolete HTML/CSS/JS presentation files and unused UI-only assets.
+5. Run the applicable host, Android, and NDK tests and verify the native editor on supported device/window sizes.
+6. Remove the obsolete editor UI implementation from the repository itself, not merely hide it, move it to another branch, or leave it as the production screen.
+
+Do not delete legacy presentation files while a native action still depends on them. Do not delete useful interfaces or engine logic as part of UI cleanup. Do not merge PR #32 as part of this work.
