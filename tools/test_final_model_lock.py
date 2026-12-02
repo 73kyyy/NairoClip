@@ -15,17 +15,20 @@ class FinalModelLockTests(unittest.TestCase):
         cls.lock = json.loads(LOCK_PATH.read_text(encoding="utf-8"))
 
     def test_lock_is_explicitly_not_release_ready(self):
-        self.assertEqual(self.lock["selectionStatus"], "ARCHITECTURE_LOCKED_WEIGHTS_NOT_PRODUCED")
+        self.assertEqual(self.lock["selectionStatus"], "SUPERSEDED_PRETRAINED_MODEL_RESELECTION_REQUIRED")
+        self.assertEqual(self.lock["commercialPolicy"]["trainingMode"], "THIRD_PARTY_PRETRAINED_ONLY_NO_FROM_SCRATCH_TRAINING")
+        self.assertIn("CC-BY-4.0", self.lock["commercialPolicy"]["allowedModelWeightLicenses"])
         self.assertEqual(self.lock["acceptance"]["releaseGate"], "ONE_COORDINATED_FULL_MODEL_SUITE_BATCH")
         self.assertTrue(all(not model["productionEnabled"] for model in self.lock["models"]))
         self.assertTrue(all(model["artifactStatus"] == "NOT_PRODUCED" for model in self.lock["models"]))
 
-    def test_all_learned_models_are_nairoclip_owned_from_scratch(self):
+    def test_old_architecture_entries_are_historical_and_not_production_enabled(self):
         self.assertGreaterEqual(len(self.lock["models"]), 8)
         for model in self.lock["models"]:
             with self.subTest(model=model["id"]):
-                self.assertEqual(model["training"], "from_scratch")
-                self.assertTrue(model["id"].startswith("nairoclip_"))
+                self.assertEqual(model["selectionStatus"], "SUPERSEDED_HISTORICAL_ARCHITECTURE_ONLY")
+                self.assertFalse(model["productionEnabled"])
+                self.assertEqual(model["artifactStatus"], "NOT_PINNED")
 
     def test_legacy_model_ids_are_preserved_as_compatibility_aliases(self):
         mapped = {
