@@ -213,6 +213,7 @@ fun NativeNonEditorUi(
                     onFeedback = { route = NcRoute.FEEDBACK },
                     onFaq = { route = NcRoute.FAQ },
                     onLegal = { route = NcRoute.LEGAL_INDEX },
+                    onPrivacy = { route = NcRoute.PRIVACY },
                     onDiagnostics = { route = NcRoute.DIAGNOSTICS },
                     onBack = { route = NcRoute.HOME }
                 )
@@ -517,7 +518,8 @@ private data class NativeStorageSummary(
 @Composable private fun SettingsScreen(
     expandedGroup: String?, onToggleGroup: (String) -> Unit, onLogin: () -> Unit,
     onMembership: () -> Unit, onFeedback: () -> Unit, onFaq: () -> Unit,
-    onLegal: () -> Unit, onDiagnostics: () -> Unit, onBack: () -> Unit
+    onLegal: () -> Unit, onPrivacy: () -> Unit,
+    onDiagnostics: () -> Unit, onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val preferences by NativePreferencesRepository.observe(context)
@@ -564,7 +566,7 @@ private data class NativeStorageSummary(
         NcAccordion("隐私与安全", expandedGroup == "privacy", { onToggleGroup("privacy") }) {
             NcMutedText("剪辑工程与素材默认保存在应用私有目录。应用权限由 Android 系统控制。")
             NcAction("查看应用权限") { NativeSupportActions.openAppSettings(context) }
-            NcAction("隐私政策") { onLegal() }
+            NcAction("隐私政策", onPrivacy)
         }
         NcAccordion("帮助与反馈", expandedGroup == "help", { onToggleGroup("help") }) {
             NcAction("常见问题", onFaq)
