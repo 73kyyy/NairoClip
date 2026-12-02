@@ -493,3 +493,11 @@ QQ 授权回调完成后同步释放静态 SDK listener 引用，避免进程级
 - 同步收紧 WebView 首页的登录态读取：仅认可明确标记为服务端会话已验证的状态；旧版本只含本地 OAuth 资料或模拟短信结果的 loggedIn 标记会被清除，不再影响首页账户入口判断。
 
 - 同步更新旧 WebView 首页、个人资料页和设置页的账户状态读取：只把服务端会话验证标记为真的用户视为已登录；缺少该标记的历史本地状态会被清理。当前没有任何客户端本地模拟流程能够创建已登录状态。
+
+
+### 12.23 WebView 暂停取消时的恢复保证（2026-12-02）
+
+- 会话协调器此前通过 `runCatching` 包裹挂起的 `pauseFallback()`，会把 `CancellationException` 当成普通暂停失败处理；若暂停操作在取消前已产生部分副作用，原实现可能不会调用恢复回调。
+- 现将暂停异常中的协程取消重新抛出，并在暂停尝试后只要编辑器交接未成功，就在 `NonCancellable` 清理区执行 `resumeFallback()`。因此即使暂停或工程准备阶段被生命周期取消，也会尝试恢复 WebView fallback；恢复失败会记录错误日志，不会伪报恢复成功。
+- 同步修正 `NativeEditorSessionAdapter` 的过时类注释：当前设计借用 MainActivity 持有且 WebView 共用的单一 `NativeEngineBridge`，仅在协调器已暂停 WebView 页面任务和计时器后修改，不创建第二个 bridge。
+- 本修复仅涉及非编辑器宿主交接协调与说明文档，不修改正式 Activity 入口、WebView fallback、编辑器/时间轴页面或 DSP。需要最新 Kotlin/Compose 编译、APK 构建及生命周期取消测试验证；尚未完成真机验收。
