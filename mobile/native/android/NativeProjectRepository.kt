@@ -58,6 +58,31 @@ object NativeProjectRepository {
         )
     }.getOrNull()
 
+    /**
+     * Create a new draft only when neither its target nor AtomicFile recovery siblings
+     * exist. The check and write share one process-wide monitor, preventing two native
+     * session adapters from racing and replacing an existing user's draft.
+     */
+    @Synchronized
+    fun createDraftIfAbsent(
+        context: Context,
+        fileName: String,
+        projectText: String
+    ): NativeDraft? {
+        if (fileName != java.io.File(fileName).name ||
+            !fileName.endsWith(".nclip", ignoreCase = true) ||
+            fileName.length !in 7..160 || projectText.isBlank()
+        ) return null
+        val root = context.filesDir.canonicalFile
+        val target = java.io.File(root, fileName).canonicalFile
+        if (target.parentFile != root) return null
+        if (target.exists() ||
+            java.io.File(target.path + ".bak").exists() ||
+            java.io.File(target.path + ".new").exists()
+        ) return null
+        return saveDraft(context, fileName, projectText)
+    }
+
     /** Read only a draft resolved by the same basename/canonical-root policy as listDrafts. */
     fun readDraftText(context: Context, fileName: String): String? = runCatching {
         val file = resolveDraft(context, fileName) ?: return@runCatching null
