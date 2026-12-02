@@ -37,8 +37,10 @@ bool PlaybackSession::prepare() {
     if (state_.load(std::memory_order_acquire) == State::Closed) {
         return false;
     }
-    if (prepared_.load(std::memory_order_acquire) || !readerFactory_ ||
-        !audioFormat_.valid() || !exportPlanValid(snapshot_.plan)) {
+    if (prepared_.load(std::memory_order_acquire)) {
+        return false;
+    }
+    if (!readerFactory_ || !audioFormat_.valid() || !exportPlanValid(snapshot_.plan)) {
         state_.store(State::Failed, std::memory_order_release);
         return false;
     }
@@ -108,7 +110,7 @@ bool PlaybackSession::pause() {
 }
 
 bool PlaybackSession::seek(const Time& timelineTime) {
-    if (timelineTime.isNegative()) {
+    if (timelineTime.isNegative() || timelineTime > snapshot_.plan.duration) {
         return false;
     }
     std::lock_guard<std::mutex> controlLock(controlMutex_);
