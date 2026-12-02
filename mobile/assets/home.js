@@ -37,9 +37,17 @@ const authUrl = () => pageUrl('03-auth.html');
    登录只影响会员/云同步，不影响本地剪辑。 */
 const isLoggedIn = () => {
   try {
-    const u = JSON.parse(localStorage.getItem('nairoclip.user') || 'null');
-    return !!(u && u.loggedIn);
+    const key = 'nairoclip.user';
+    const u = JSON.parse(localStorage.getItem(key) || 'null');
+    if (u && u.loggedIn === true && u.sessionValidated !== true) {
+      // Old builds stored local OAuth profiles / demo SMS results as login state.
+      // They are not authenticated NairoClip server sessions.
+      localStorage.removeItem(key);
+      return false;
+    }
+    return !!(u && u.loggedIn === true && u.sessionValidated === true);
   } catch (e) {
+    try { localStorage.removeItem('nairoclip.user'); } catch (_) {}
     return false;
   }
 };
