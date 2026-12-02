@@ -1,8 +1,11 @@
 package com.nairoclip.app
 
 import android.content.Context
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Serializes the boundary between the non-editor Compose host and the existing
@@ -30,24 +33,43 @@ class NativeNonEditorSessionCoordinator(
         pauseFallback: suspend () -> Boolean,
         resumeFallback: suspend () -> Unit
     ): NativeEditorSessionResult = handoffMutex.withLock {
-        val paused = runCatching { pauseFallback() }.getOrDefault(false)
-        if (!paused) {
-            return@withLock NativeEditorSessionResult(
-                success = false,
-                mode = request.mode,
-                message = "无法暂停 WebView fallback；为避免两个宿主同时操作引擎，已取消本次切换"
-            )
-        }
-
+        var pauseAttempted = false
         var handoffReady = false
         try {
+            pauseAttempted = true
+            val paused = try {
+                pauseFallback()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                android.util.Log.w("NcSessionCoordinator", "Unable to pause WebView fallback", error)
+                false
+            }
+
+            if (!paused) {
+                return@withLock NativeEditorSessionResult(
+                    success = false,
+                    mode = request.mode,
+                    message = "无法暂停 WebView fallback；为避免两个宿主同时操作引擎，已取消本次切换"
+                )
+            }
+
             val result = adapter.prepare(request)
             handoffReady = result.success
             result
         } finally {
-            if (!handoffReady) {
-                // A failed preparation must not strand the production fallback.
-                runCatching { resumeFallback() }
+            if (pauseAttempted && !handoffReady) {
+                withContext(NonCancellable) {
+                    try {
+                        resumeFallback()
+                    } catch (error: Exception) {
+                        android.util.Log.e(
+                            "NcSessionCoordinator",
+                            "Unable to resume WebView fallback after failed handoff",
+                            error
+                        )
+                    }
+                }
             }
         }
     }
