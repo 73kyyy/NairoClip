@@ -60,7 +60,7 @@
       "capability": "video_super_resolution",
       "architecture": "NanoVSR-1.7M bidirectional recurrent video super-resolution architecture (20 blocks, 64 channels) with reparameterized multi-branch training blocks fused to plain 3x3 convolutions for inference; 4x output; trained from scratch",
       "training": "from_scratch",
-      "inputOutput": "video frames to temporally consistent 2x/4x frames",
+      "inputOutput": "video frames to temporally consistent 4x frames; 2x output is derived by deterministic high-quality downsampling of the 4x result",
       "artifactStatus": "NOT_PRODUCED",
       "productionEnabled": false,
       "legacyModelIds": [
@@ -76,7 +76,8 @@
       ],
       "constraints": [
         "Do not use Vimeo-90K or REDS training splits unless their original rights holders grant explicit commercial ML training and derived-weight rights",
-        "Do not use the public NanoVSR checkpoints"
+        "Do not use the public NanoVSR checkpoints",
+        "NanoVSR reference architecture is natively 4x; do not claim a native 2x head unless a separately trained and validated 2x artifact is added"
       ]
     },
     {
