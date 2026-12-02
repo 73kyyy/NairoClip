@@ -106,6 +106,23 @@ grep -q "签名清单含有未通过商业使用/训练数据/权重再分发审
 [[ ! -e "$TMP/curl-called" ]] || { echo "curl ran before forbidden-license rejection." >&2; exit 1; }
 [[ ! -e "$TMP/forbidden-license-models" ]] || { echo "Output directory was created for forbidden model license." >&2; exit 1; }
 
+# Case 0b: a correctly signed but structurally incomplete manifest is rejected before curl.
+make_manifest true true true
+jq '.artifacts[0].input_signature = []' "$TMP/manifest.json" > "$TMP/manifest.bad.json"
+mv "$TMP/manifest.bad.json" "$TMP/manifest.json"
+openssl dgst -sha256 -sign "$TMP/private.pem" -out "$TMP/manifest.json.sig" "$TMP/manifest.json" >/dev/null 2>&1
+rm -f "$TMP/curl-called"
+if PATH="$TMP/bin:$PATH" CURL_MARKER="$TMP/curl-called" \
+  NC_MODEL_DELIVERY=download NC_MODEL_MANIFEST="$TMP/manifest.json" \
+  NC_MODEL_SIGNATURE="$TMP/manifest.json.sig" NC_MODEL_PUBLIC_KEY="$TMP/public.pem" \
+  NC_MODELS_DIR="$TMP/invalid-schema-models" bash "$ROOT/tools/fetch_models.sh" > "$TMP/schema-run.log" 2>&1; then
+  echo "Expected structurally incomplete signed manifest to be rejected." >&2
+  exit 1
+fi
+grep -q "签名模型清单结构预检失败" "$TMP/schema-run.log" || { cat "$TMP/schema-run.log" >&2; exit 1; }
+[[ ! -e "$TMP/curl-called" ]] || { echo "curl ran before structural manifest validation." >&2; exit 1; }
+[[ ! -e "$TMP/invalid-schema-models" ]] || { echo "Output directory was created for invalid manifest." >&2; exit 1; }
+
 # Case 1: model weights have no explicit commercial-use approval.
 assert_blocked_before_download false true true
 # Case 2: the model is approved, but its training dataset does not clear derivative-weight distribution.
