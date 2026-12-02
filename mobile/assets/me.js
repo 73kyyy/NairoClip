@@ -145,8 +145,16 @@ $('btn-logout').addEventListener('click', () => {
 /* ---------- 登录态 ---------- */
 function paintUser() {
   let u = null;
-  try { u = JSON.parse(localStorage.getItem('nairoclip.user') || 'null'); } catch (e) {}
-  const logged = !!(u && u.loggedIn);
+  try {
+    u = JSON.parse(localStorage.getItem('nairoclip.user') || 'null');
+    if (u && u.loggedIn === true && u.sessionValidated !== true) {
+      localStorage.removeItem('nairoclip.user');
+      u = null;
+    }
+  } catch (e) {
+    try { localStorage.removeItem('nairoclip.user'); } catch (_) {}
+  }
+  const logged = !!(u && u.loggedIn === true && u.sessionValidated === true);
   const nameEl = $('nickname');
   const uidEl = $('uid');
   const avEl = $('avatar');
