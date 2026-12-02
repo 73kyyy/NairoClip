@@ -333,11 +333,18 @@ class NativeTimelineView(context: Context) : View(context) {
         // Release per-track display-list references when Compose removes the
         // AndroidView. They are recreated lazily if this view is attached again.
         trackControlBlurNodes.clear()
+        // Detachment terminates the current pointer sequence. Mark it cancelled
+        // so a late terminal event cannot commit a clip edit, and clear every
+        // transient gesture artifact before this View can be reattached.
+        gestureCancelled = true
         draggingPlayhead = false
         draggingTimelineVertically = false
         draggingTimelineHorizontally = false
+        moved = false
+        touchStartedInTimelineLane = false
         pendingClipGesture = null
         activeClipGesture = null
+        snapGuideTimeUs = null
         gestureHadMultiplePointers = false
         parent?.requestDisallowInterceptTouchEvent(false)
         super.onDetachedFromWindow()
