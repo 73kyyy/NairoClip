@@ -13,7 +13,6 @@ const $ = (id) => document.getElementById(id);
 const qp = new URLSearchParams(location.search);
 
 const LS_USER = 'nairoclip.user';
-const LS_AGREED = 'nairoclip.agreedDocs';
 
 
 /* 当前页身份：由 body 上的 data-page 决定（auth / phone / wechat / qq / apple） */
@@ -63,24 +62,6 @@ const withApi = (name) => `${name}${qp.get('api') ? '?api=' + encodeURIComponent
 
 const goHome = () => { location.href = withApi('01-home.html'); };
 const goList = () => { location.href = withApi('03-auth.html'); };
-
-/* ---------- 登录态收尾 ---------- */
-function persistLogin(nickname, extra) {
-  const user = Object.assign({
-    loggedIn: true,
-    nickname,
-    uid: 'NC' + Date.now().toString(36).toUpperCase().slice(-8),
-    tier: 0,
-    since: new Date().toISOString().slice(0, 10)
-  }, extra || {});
-  try {
-    localStorage.setItem(LS_USER, JSON.stringify(user));
-    localStorage.setItem(LS_AGREED, '1');
-  } catch (e) {
-    toast('本地存储不可用，登录态无法保存');
-  }
-  return user;
-}
 
 /* 协议是否已同意。
    列表页（PAGE==='auth'）的协议是纯说明文字、没有勾选框（与参考稿一致），
@@ -144,17 +125,10 @@ window.NC_AUTH_DONE = function (provider, payload) {
     toast((PROVIDER_NAME[provider] || '授权') + '失败：' + (p.error || '用户取消或授权被拒'));
     return;
   }
-  // A provider OAuth profile is not an NairoClip account session. Never create
-  // local logged-in state until a trusted server session has been validated.
-  if (p.sessionValidated !== true) {
-    toast((PROVIDER_NAME[provider] || '第三方') + '授权已完成，但服务器会话验证尚未接入，当前仍未登录');
-    return;
-  }
-  const name = p.nickname || p.name ||
-               ({ wechat: '微信用户', qq: 'QQ 用户', apple: 'Apple 用户' }[provider] || '用户');
-  persistLogin(name, { method: provider, uid: p.uid, avatar: p.avatar });
-  toast('已登录');
-  setTimeout(goHome, 420);
+  // OAuth success only proves provider authorization. The app has no trusted
+  // server-session exchange plus secure session storage yet, so never persist
+  // a NairoClip login state from this callback.
+  toast((PROVIDER_NAME[provider] || '第三方') + '授权完成，但 NairoClip 服务端会话验证与安全会话存储尚未接入，当前仍未登录');
 };
 
 /* ---------- 列表页 ---------- */
@@ -238,13 +212,20 @@ document.querySelectorAll('[data-doc]').forEach((a) => {
   });
 });
 
-/* ---------- 已有登录态：列表页直接回首页 ---------- */
+/* ---------- 迁移旧版本的本地模拟登录态 ---------- */
 if (PAGE === 'auth') {
   try {
     const raw = localStorage.getItem(LS_USER);
     if (raw) {
-      const u = JSON.parse(raw);
-      if (u && u.loggedIn) setTimeout(goHome, 320);
+      const user = JSON.parse(raw);
+      // Previous releases stored provider profiles or locally generated SMS
+      // demo codes as logged-in users. They are not server-authenticated.
+      if (user && user.loggedIn === true) {
+        localStorage.removeItem(LS_USER);
+        toast('旧版本本地登录状态不含服务端会话，已清除；当前登录服务尚未接入');
+      }
     }
-  } catch (e) { /* 忽略损坏数据 */ }
+  } catch (e) {
+    try { localStorage.removeItem(LS_USER); } catch (_) {}
+  }
 }
