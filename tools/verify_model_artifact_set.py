@@ -93,7 +93,7 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
             continue
 
         if artifact.get("license") not in ALLOWED_MODEL_LICENSES:
-            blockers.append(f"{model_id}: model license is not on the closed-source commercial allowlist")
+            blockers.append(f"{model_id}: model license is not on the commercial-use allowlist")
         if not is_https_url(artifact.get("license_url")):
             blockers.append(f"{model_id}: missing HTTPS weight license evidence URL")
         if not isinstance(artifact.get("attribution_text"), str) or not artifact["attribution_text"].strip():
