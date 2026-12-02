@@ -1027,3 +1027,19 @@ Primary sources:
 **VideoMaMa / VideoMaMa++:** the official repository states its code is CC-BY-NC-4.0 and its model checkpoints (UNet and DINO projection) are additionally subject to the Stability AI Community License because they build on Stable Video Diffusion. The official repository's inference setup downloads Stable Video Diffusion weights. Its MA-V dataset is still listed as not released in the repository TODO; the project page describes more than 50K real-world videos but does not make the dataset available. **Disposition: EXCLUDED for current NairoClip use (non-commercial code/checkpoint terms and unavailable training dataset); architecture/paper may be studied only as a research reference.**
 
 These results reinforce that synthetic generation does not by itself clear commercial rights: the underlying human/MetaHuman assets, generator license, model prior and downstream checkpoint each need separate review. No matting data or weights were downloaded; no training, conversion, build or device test was performed.
+
+
+## OCR follow-up — NVIDIA OCR-Synthetic-Multilingual-v2 (2026-12-02)
+
+The newer NVIDIA OCR-Synthetic-Multilingual-v2 dataset is tagged CC-BY-4.0 and contains 7,907,809 image/annotation pairs in 12,686 WebDataset tar shards, totaling approximately 9.8 TB. It covers 28 scripts and 149 language/script entries, with document layout, text, semantic block classes, and bounding-box annotations. The dataset is explicitly used to train Nemotron 3.5 Parse.
+
+The important legal limitation is in NVIDIA's own dataset card: **"Upstream text and asset terms still apply."** Its GENERATION.md says the pages are rendered from sampled corpus text using language/script-appropriate fonts, and explicitly clarifies that “synthetic” refers to rendered pages and annotations; source passages are sampled text. Thus, unlike a wholly synthetic corpus generated from newly authored text, the underlying text corpus and fonts retain their own terms. The public card does not enumerate the complete source-corpus/font inventory or grant a blanket commercial sublicense for those upstream materials. The CC-BY-4.0 dataset tag cannot be treated as overriding those upstream terms.
+
+The public Hugging Face dataset viewer currently fails to generate a Parquet preview due to an Arrow schema issue. The dataset's own streaming reader and SHARDS.jsonl manifest expose per-shard sizes and SHA-256 checksums, which can support a pinned audit if rights are later cleared.
+
+**Disposition:**
+- OCR-Synthetic-Multilingual-v2: NOT ADMITTED for NairoClip commercial training at present. Keep on legal hold until NVIDIA supplies a source-text/font inventory and confirms commercial downstream model-training rights for each upstream corpus/asset or provides a clear grant that covers them.
+- Do not infer permission from the CC-BY-4.0 metadata tag alone; the dataset card expressly preserves upstream terms.
+- No data shards were downloaded; no training, conversion, build, or device test was performed.
+
+Evidence reviewed: NVIDIA v2 dataset card (CC-BY-4.0 tag, size, samples, terms); NVIDIA GENERATION.md (sampled source passages and font use); SHARDS.jsonl description (hash/size manifest).
