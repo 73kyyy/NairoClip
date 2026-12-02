@@ -1413,7 +1413,10 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             return@withEditorStateLock Result(
                 false,
                 error = changed.error ?: "历史命令执行失败",
-                stateMayHaveChanged = changed.stateMayHaveChanged
+                // Undo/redo can fail while returning its response after the
+                // engine has already moved the history cursor. Refresh instead
+                // of assuming that the command was not applied.
+                stateMayHaveChanged = true
             )
         }
 
