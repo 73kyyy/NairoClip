@@ -240,3 +240,13 @@ The old editor presentation must be removed from the repository only after its c
 6. Remove the obsolete editor UI implementation from the repository itself, not merely hide it, move it to another branch, or leave it as the production screen.
 
 Do not delete legacy presentation files while a native action still depends on them. Do not delete useful interfaces or engine logic as part of UI cleanup. Do not merge PR #32 as part of this work.
+
+### Initial native feature-port batch (2026-12-02)
+
+- Added project canvas width/height to the strict native timeline snapshot, sourced from the existing JNI `BuildState()` fields.
+- Added a native canvas-size adapter using the existing `nc_canvas_set_ex` C ABI, with range checks, the existing Preserve adaptation mode, bridge-lock serialization, and authoritative editor-state readback.
+- Connected the adapter through `NativeEditorHostController` and `NativeEditorHost`.
+- Migrated the six fixed canvas-ratio choices and custom width/height entry under the existing `比例` L2 toolbar. Preset dimensions match the legacy editor's 1080px reference-width rounding. Custom dimensions retain the legacy 16–8192 bounds.
+- Routed `背景 → 颜色` to the existing native image/background panel; blur/style/fill remain pending until their exact legacy semantics and engine contracts are ported.
+- Added unit coverage for ratio dimensions, custom bounds, and required canvas dimensions in engine snapshots.
+- These source changes have been pushed to `work/native-editor-full-page-1to1`. The S5 validation workflow was extended to accept pushes to this dedicated branch family, but no workflow run has yet been returned for the latest commit. Android compilation and tests are therefore **not yet verified**.
