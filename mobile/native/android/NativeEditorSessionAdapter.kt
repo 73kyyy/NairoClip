@@ -2,6 +2,8 @@ package com.nairoclip.app
 
 import android.content.Context
 import android.media.MediaMetadataRetriever
+import android.net.Uri
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -35,6 +37,12 @@ data class NativeEditorSessionResult(
     val hasPartialImportFailure: Boolean
         get() = failedMaterials.isNotEmpty()
 }
+
+data class NativeMediaRelinkResult(
+    val success: Boolean,
+    val message: String,
+    val warning: String? = null
+)
 
 class NativeEditorSessionAdapter(
     private val context: Context,
@@ -110,6 +118,88 @@ class NativeEditorSessionAdapter(
                 }
             }
         } finally {
+            operationMutex.unlock()
+        }
+    }
+
+    /**
+     * Re-link one offline asset using the existing C ABI. The selected document is
+     * copied into app-private storage first; the native asset ID (and therefore
+     * every clip reference) remains unchanged. The previous project snapshot is
+     * restored if the native update or durable draft save fails.
+     */
+    suspend fun relinkAsset(
+        projectFileName: String,
+        assetId: Long,
+        selectedUri: Uri
+    ): NativeMediaRelinkResult {
+        if (assetId <= 0L) return NativeMediaRelinkResult(false, "素材标识无效")
+        operationMutex.lock()
+        var copiedFileName: String? = null
+        try {
+            val imported = withContext(Dispatchers.IO) {
+                NativeMediaRepository.importUris(context, listOf(selectedUri))
+            }
+            val selected = imported.imported.singleOrNull()
+                ?: return NativeMediaRelinkResult(
+                    false,
+                    imported.errors.firstOrNull() ?: "所选文件无法导入到应用素材库"
+                )
+            copiedFileName = selected.fileName
+            val file = NativeMediaRepository.resolveAsset(context, selected.fileName)
+                ?: return NativeMediaRelinkResult(false, "导入文件无法安全定位")
+            return withContext(Dispatchers.IO + NonCancellable) {
+                val previousProject = engine.saveProjectText()?.takeIf { it.isNotBlank() }
+                    ?: return@withContext NativeMediaRelinkResult(false, "无法备份当前工程，未执行重新链接")
+                val args = JSONObject()
+                    .put("asset_id", assetId)
+                    .put("new_path", file.absolutePath)
+                    .put("verify_digest", 1)
+                    .toString()
+                val nativeResult = runCatching {
+                    JSONObject(engine.call("nc_media_relink", args))
+                }.getOrNull()
+                if (nativeResult?.optBoolean("ok", false) != true) {
+                    return@withContext NativeMediaRelinkResult(
+                        false,
+                        nativeResult?.optString("message")
+                            ?.takeIf { it.isNotBlank() } ?: "引擎拒绝重新链接；原素材引用未改变"
+                    )
+                }
+                if (NativeProjectRepository.saveDraft(context, projectFileName, engine.saveProjectText().orEmpty()) == null) {
+                    val restored = restoreProjectSnapshot(previousProject)
+                    return@withContext NativeMediaRelinkResult(
+                        false,
+                        if (restored) "工程保存失败，已恢复原素材路径"
+                        else "工程保存失败且引擎回滚失败；请勿继续操作"
+                    )
+                }
+                NativeMediaRelinkResult(
+                    true,
+                    "素材已重新链接，原素材 ID 和片段引用保持不变",
+                    nativeResult.optJSONObject("result")?.optString("warning")
+                        ?.takeIf { it.isNotBlank() }
+                )
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            return NativeMediaRelinkResult(false, error.message ?: "重新链接失败")
+        } finally {
+            if (copiedFileName != null) {
+                // The imported copy is now referenced only when the relink and
+                // project save succeeded. On failure remove the unreferenced copy.
+                val referenced = runCatching {
+                    val saved = NativeProjectRepository.readDraftText(context, projectFileName)
+                    saved?.let { JSONObject(it).optJSONArray("assets") }?.let { assets ->
+                        (0 until assets.length()).any { index ->
+                            assets.optJSONObject(index)?.optString("path") ==
+                                NativeMediaRepository.resolveAsset(context, copiedFileName!!)?.absolutePath
+                        }
+                    } == true
+                }.getOrDefault(false)
+                if (!referenced) NativeMediaRepository.deleteImportedAsset(context, copiedFileName!!)
+            }
             operationMutex.unlock()
         }
     }
