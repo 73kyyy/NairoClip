@@ -117,7 +117,7 @@ const METHOD_LABEL = { phone: '手机号', wechat: '微信', qq: 'QQ', apple: 'A
 
 function paintUser() {
   const u = readUser();
-  const logged = !!(u && u.loggedIn);
+  const logged = !!(u && u.loggedIn === true && u.sessionValidated === true);
 
   if ($('acc-state')) $('acc-state').textContent = logged ? (u.nickname || '已登录') : '未登录';
   if ($('vip-state')) $('vip-state').textContent = (logged && u.tier > 0) ? '已开通' : '未开通';
