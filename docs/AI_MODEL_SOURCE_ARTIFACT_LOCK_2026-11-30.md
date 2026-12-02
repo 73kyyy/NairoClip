@@ -659,3 +659,27 @@ The library provides Apache-2.0 implementations of multi-object trackers such as
 ### 2026-12-02 disposition
 
 No new model has passed every legal, technical, mobile and capacity gate. No production model is selected by this update. No model or dataset binary was downloaded; no training or FP16 conversion was performed; no exact installed footprint or Android/iOS batch test is claimed. The complete model set remains fail-closed. Continue source research and rights verification; do not merge PR #33 or alter PR #32 as part of this audit.
+
+
+### DAViD synthetic human depth / alpha — technically relevant, not admitted
+
+Primary sources:
+- Microsoft DAViD repository and dataset license: https://github.com/microsoft/DAViD
+- Relative-depth model card: https://github.com/microsoft/DAViD/blob/main/model_cards/depth_model.md
+- Multi-task depth/normal/soft-foreground model card: https://github.com/microsoft/DAViD/blob/main/model_cards/multi_task_model.md
+- Official project/paper page: https://microsoft.github.io/DAViD/
+
+DAViD is a useful technical discovery because it releases MIT-licensed ONNX models for human-centric relative depth, soft foreground segmentation and surface normals, trained from synthetic human imagery. The associated SynthHuman dataset has about 298,008 rendered samples with alpha, depth, normals and camera intrinsics. However, the dataset is explicitly licensed CDLA-2.0, which is not in NairoClip's current dataset allowlist. The released depth model is human-only and relative-depth (not general scene/metric depth); the model card lists Base at 428.42 MB and Large at 1,314.13 MB, while the multi-task Large model is 1,316.66 MB. Those are publisher display sizes, not downloaded exact bytes. The model cards also state a pretrained backbone is used, so its exact initialization lineage must be separately pinned.
+
+**Disposition: NOT SELECTED UNDER CURRENT POLICY.** Do not ship the released DAViD weights or train on SynthHuman unless the dataset license is explicitly reviewed and added to the approved dataset policy by the user/legal review, and the pretrained-backbone rights are fully established. Do not confuse human-relative depth with general scene depth or assume the 1.3 GB multi-task model can fit alongside the rest of the NairoClip model set. Its architecture and synthetic-data methodology may be studied without copying the checkpoint or restricted dataset.
+
+### OCR model-family follow-up — smaller tiers do not resolve provenance
+
+Primary sources:
+- Official PaddleOCR model catalogue: https://www.paddleocr.ai/main/en/version3.x/module_usage/text_recognition.html
+- Official PP-OCRv6 repository: https://github.com/PaddlePaddle/PaddleOCR
+- Official PP-OCRv6 Small ONNX repositories: https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx and https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx
+
+The official catalogue now documents PP-OCRv6 Tiny and Small recognition tiers (about 4.4 MB and 20.4 MB respectively in the publisher's table) and reports PP-OCRv6 Small recognition accuracy of 81.3% on its internal multi-scenario evaluation set. The same documentation explicitly warns that PP-OCRv6 metrics use an internal evaluation set and are not directly comparable to PP-OCRv5/v4 general evaluation results. The smaller model tier helps capacity planning but does not resolve the missing complete training-data/rightsholder ledger or the dictionary/sidecar provenance. Do not treat the published metric as an independent benchmark.
+
+**Disposition: PP-OCRv6 Small remains blocked; Tiny is not promoted as a replacement.** Keep the exact detector/recognizer and dictionary group fail-closed until all provenance and mobile quality gates clear. No OCR artifact downloaded.
