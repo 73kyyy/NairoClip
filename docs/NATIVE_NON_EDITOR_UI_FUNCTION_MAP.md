@@ -572,3 +572,10 @@ QQ 授权回调完成后同步释放静态 SDK listener 引用，避免进程级
 - 回滚成功时，协调器按原流程恢复 WebView；若回滚失败，结果显式标记 fallbackSafe=false，协调器记录严重错误并保持 WebView 暂停，避免旧页面继续操作状态不确定的引擎。
 - 该保护不创建第二个并行 NativeEngineBridge，只在同一 bridge 内替换引擎句柄；不修改正式 Activity 入口、WebView fallback 页面、编辑器/时间轴 UI 或 DSP。
 - 最新 Kotlin 编译、APK 和 CI 工作流仍需针对新提交完成；回滚路径还需补充自动化故障注入与真机生命周期验收，不将代码路径存在视为测试通过。
+
+### 草稿重开时的离线素材检测（2026-12-02）
+
+- NCLIP 序列化会持久化素材的文件系统 path；C++ `nc_project_load()` 负责恢复工程结构，但不验证每个素材路径在设备上是否仍存在。
+- NativeEditorSessionAdapter 在加载前读取 NCLIP assets 列表并检查对应本地文件；缺失素材不阻止工程打开，作为 missingMaterials 返回，并由 MainActivity 显示明确警告，指出相关片段可能无法预览或导出。
+- 检测只读取工程 JSON 与文件存在状态，不自动删除素材记录、不改写草稿、不静默替换路径，也不授予额外文件权限。
+- 本轮没有实现自动重新链接；后续需要设计基于系统文件选择器的明确重新链接流程，并验证素材 ID 与片段引用保持稳定。
