@@ -468,9 +468,9 @@ void AudioMixer::mixInto(std::vector<float>& buffer, const Time& blockStart) {
         } else {
             MixReadState& cache = mixReadStates_[clip.clipId];
             const long long cachedEnd = cache.endFrame();
-            const int expectedChannels = std::max(1, reader->probe().channels);
+            const int probedChannels = reader->probe().channels;
             const bool sameFormat = cache.valid && cache.sampleRate == sourceRate &&
-                                    cache.channels == expectedChannels;
+                (probedChannels <= 0 || cache.channels == probedChannels);
             const bool alreadyCached = sameFormat &&
                 firstRequestedFrame >= cache.firstFrame &&
                 endRequestedFrame <= cachedEnd;
@@ -487,7 +487,7 @@ void AudioMixer::mixInto(std::vector<float>& buffer, const Time& blockStart) {
                     cache = MixReadState{};
                     cache.valid = true;
                     cache.sampleRate = sourceRate;
-                    cache.channels = std::max(1, reader->probe().channels);
+                    cache.channels = std::max(0, reader->probe().channels);
                     cache.firstFrame = firstRequestedFrame;
                 }
 
