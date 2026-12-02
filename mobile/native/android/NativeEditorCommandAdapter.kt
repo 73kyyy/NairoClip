@@ -204,7 +204,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
      */
     fun setTrackVisibility(trackIndex: Int, visible: Boolean): Result<Unit> {
         if (trackIndex < 0) return Result(false, error = "轨道索引不能为负数")
-        return invoke(
+        return invokeMutation(
             "nc_set_track_hidden",
             JSONObject().put("track_index", trackIndex).put("hidden", !visible)
         ) { Unit }
@@ -212,7 +212,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
 
     fun setTrackMuted(trackIndex: Int, muted: Boolean): Result<Unit> {
         if (trackIndex < 0) return Result(false, error = "轨道索引不能为负数")
-        return invoke(
+        return invokeMutation(
             "nc_set_track_muted",
             JSONObject().put("track_index", trackIndex).put("muted", muted)
         ) { Unit }
@@ -220,7 +220,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
 
     fun setTrackLocked(trackIndex: Int, locked: Boolean): Result<Unit> {
         if (trackIndex < 0) return Result(false, error = "轨道索引不能为负数")
-        return invoke(
+        return invokeMutation(
             "nc_set_track_locked",
             JSONObject().put("track_index", trackIndex).put("locked", locked)
         ) { Unit }
@@ -264,7 +264,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             return Result(false, error = "图片名称或文件路径无效")
         }
         return bridge.withEditorStateLock {
-            invoke(
+            invokeMutation(
                 "nc_import_asset",
                 JSONObject()
                     .put("name", safeName)
@@ -298,7 +298,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             return Result(false, error = "应用私有素材副本不存在或不可读取")
         }
         return bridge.withEditorStateLock {
-            invoke(
+            invokeMutation(
                 "nc_import_asset",
                 JSONObject()
                     .put("name", safeName)
@@ -336,14 +336,14 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             if (reference.value == true) {
                 return@withEditorStateLock Result(false, error = "该图片已被时间轴引用，请先删除片段")
             }
-            invoke("nc_remove_asset", JSONObject().put("asset_id", assetId)) { Unit }
+            invokeMutation("nc_remove_asset", JSONObject().put("asset_id", assetId)) { Unit }
         }
     }
 
     fun setCanvasBackground(rgba: Long): Result<Unit> {
         if (rgba !in 0L..0xFFFFFFFFL) return Result(false, error = "背景颜色值无效")
         return bridge.withEditorStateLock {
-            invoke("nc_set_background_color", JSONObject().put("rgba", rgba)) { Unit }
+            invokeMutation("nc_set_background_color", JSONObject().put("rgba", rgba)) { Unit }
         }
     }
 
@@ -506,7 +506,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             val projectDuration = before.value?.durationUs ?: return@withEditorStateLock Result(false, error = "工程时长缺失")
             if (startUs >= projectDuration) return@withEditorStateLock Result(false, error = "字幕开始时间超出工程时长")
             val boundedDuration = minOf(durationUs, projectDuration - startUs)
-            val inserted = invoke("subtitle_upsert", JSONObject().put("text", text.trim()).put("start_us", startUs).put("duration_us", boundedDuration)) { it.getLong("subtitle_id") }
+            val inserted = invokeMutation("subtitle_upsert", JSONObject().put("text", text.trim()).put("start_us", startUs).put("duration_us", boundedDuration)) { it.getLong("subtitle_id") }
             if (!inserted.ok || (inserted.value ?: 0L) <= 0L) return@withEditorStateLock Result(false, error = inserted.error ?: "字幕创建失败")
             readEditorStateAfterMutationLocked()
         }
@@ -515,7 +515,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
     fun removeSubtitleAndReadEditorState(subtitleId: Long): Result<EditorStateSnapshot> {
         if (subtitleId <= 0L) return Result(false, error = "字幕 ID 无效")
         return bridge.withEditorStateLock {
-            val changed = invoke("subtitle_remove", JSONObject().put("subtitle_id", subtitleId)) { Unit }
+            val changed = invokeMutation("subtitle_remove", JSONObject().put("subtitle_id", subtitleId)) { Unit }
             if (!changed.ok) return@withEditorStateLock Result(false, error = changed.error)
             readEditorStateAfterMutationLocked()
         }
@@ -550,7 +550,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                 .put("outline_width", update.outlineWidth ?: -1.0)
                 .put("alignment", update.alignment ?: -1)
                 .put("anchor_x", -1.0).put("anchor_y", -1.0)
-            val changed = invoke("nc_set_text_style", args) { Unit }
+            val changed = invokeMutation("nc_set_text_style", args) { Unit }
             if (!changed.ok) return@withEditorStateLock Result(false, error = changed.error ?: "设置文字样式失败；请确认选中的是文字片段")
             readEditorStateAfterMutationLocked()
         }
@@ -570,7 +570,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             if (startUs >= projectDuration) return@withEditorStateLock Result(false, error = "播放头已超出工程有效时长")
             val boundedDurationUs = minOf(durationUs, projectDuration - startUs)
             if (boundedDurationUs <= 0L) return@withEditorStateLock Result(false, error = "工程剩余时长不足，无法创建文字片段")
-            val created = invoke("nc_add_text_clip", JSONObject()
+            val created = invokeMutation("nc_add_text_clip", JSONObject()
                 .put("text", text).put("start_us", startUs).put("duration_us", boundedDurationUs)
                 .put("font_size", 48.0).put("color", "#FFFFFF").put("alignment", 1)
                 .put("anchor_x", 0.5).put("anchor_y", 0.5)) { payload ->
@@ -621,7 +621,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             if (track.clips.none { it.id == target.clipId }) {
                 return@withEditorStateLock Result(false, error = "目标片段已不存在")
             }
-            val changed = invoke(
+            val changed = invokeMutation(
                 "nc_set_clip_speed",
                 targetArgs(target).put("num", numerator).put("den", denominator)
             ) { Unit }
@@ -654,7 +654,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             if (track.clips.none { it.id == target.clipId }) {
                 return@withEditorStateLock Result(false, error = "目标片段已不存在")
             }
-            val changed = invoke(
+            val changed = invokeMutation(
                 "nc_apply_speed_curve_preset",
                 targetArgs(target).put("preset", preset).put("source_duration_us", 0L)
             ) { Unit }
@@ -697,7 +697,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             if (audio.fadeInUs > clip.durationUs || audio.fadeOutUs > clip.durationUs ||
                 audio.fadeInUs > clip.durationUs - audio.fadeOutUs
             ) return@withEditorStateLock Result(false, error = "淡入与淡出总时长不能超过片段时长")
-            val changed = invoke(
+            val changed = invokeMutation(
                 "nc_set_clip_audio",
                 targetArgs(target)
                     .put("gain_db", audio.gainDb)
@@ -728,7 +728,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             if (track.clips.none { it.id == target.clipId }) {
                 return@withEditorStateLock Result(false, error = "目标片段已不存在")
             }
-            val changed = invoke("nc_set_clip_denoise", targetArgs(target).put("strength", strength)) { Unit }
+            val changed = invokeMutation("nc_set_clip_denoise", targetArgs(target).put("strength", strength)) { Unit }
             if (!changed.ok) return@withEditorStateLock Result(false, error = changed.error ?: "设置降噪失败")
             readEditorStateAfterMutationLocked()
         }
@@ -792,7 +792,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                 .put("times", org.json.JSONArray(points.map { it.sourceSeconds }))
                 .put("speeds", org.json.JSONArray(points.map { it.speed }))
                 .put("easings", org.json.JSONArray(points.map { it.easing }))
-            val changed = invoke("nc_set_clip_speed_curve_points", args) { Unit }
+            val changed = invokeMutation("nc_set_clip_speed_curve_points", args) { Unit }
             if (!changed.ok) return@withEditorStateLock Result(false, error = changed.error ?: "设置速度曲线失败")
             readEditorStateAfterMutationLocked()
         }
@@ -820,7 +820,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         if (track.clips.none { it.id == target.clipId }) {
             return@withEditorStateLock Result(false, error = "目标片段已不存在")
         }
-        val changed = invoke(
+        val changed = invokeMutation(
             "enabled",
             targetArgs(target).put("enabled", if (enabled) 1 else 0)
         ) { Unit }
@@ -852,7 +852,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         return bridge.withEditorStateLock {
             val valid = validateEditableClipLocked(target)
             if (!valid.ok) return@withEditorStateLock Result(false, error = valid.error)
-            val changed = invoke(
+            val changed = invokeMutation(
                 "opacity",
                 targetArgs(target).put("value", opacity)
             ) { Unit }
@@ -889,7 +889,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             if (atUs < clip.startUs || atUs >= clip.startUs + clip.durationUs) {
                 return@withEditorStateLock Result(false, error = "播放头必须位于所选片段范围内才能定格")
             }
-            val created = invoke(
+            val created = invokeMutation(
                 "freeze",
                 targetArgs(target).put("at_us", atUs).put("duration_us", durationUs)
             ) { payload ->
@@ -943,7 +943,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             return@withEditorStateLock Result(false, error = "目标片段已不存在")
         }
 
-        val changed = invoke(operation, targetArgs(target), decodeNewClipId)
+        val changed = invokeMutation(operation, targetArgs(target), decodeNewClipId)
         if (!changed.ok) {
             return@withEditorStateLock Result(
                 false,
@@ -1186,7 +1186,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                 )
             }
 
-            val changed = invoke(
+            val changed = invokeMutation(
                 "nc_split_clip",
                 targetArgs(target).put("at_us", timelineTimeUs)
             ) { Unit }
@@ -1252,7 +1252,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             .put("to_track", targetTrackIndex)
             .put("clip_id", source.clipId)
             .put("start_us", newStartUs)
-        val changed = invoke("move_to_track", args) { Unit }
+        val changed = invokeMutation("move_to_track", args) { Unit }
         if (!changed.ok) {
             return@withEditorStateLock Result(false, error = changed.error ?: "跨轨移动失败")
         }
@@ -1340,7 +1340,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             return@withEditorStateLock Result(false, error = "移动或裁剪位置超出片段有效范围")
         }
         val args = targetArgs(target).put(timeField, timeUs)
-        val changed = invoke(operation, args) { Unit }
+        val changed = invokeMutation(operation, args) { Unit }
         if (!changed.ok) {
             return@withEditorStateLock Result(false, error = changed.error ?: "片段移动或裁剪失败")
         }
@@ -1549,7 +1549,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         return bridge.withEditorStateLock {
             val valid = validateEditableClipLocked(target)
             if (!valid.ok) return@withEditorStateLock Result(false, error = valid.error)
-            invoke(
+            invokeMutation(
                 "nc_insert_keyframe",
                 targetArgs(target).put("property", property).put("time_us", clipLocalTimeUs).put("value", value)
             ) { Unit }
@@ -1680,7 +1680,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         return bridge.withEditorStateLock {
             val valid = validateEditableClipLocked(target)
             if (!valid.ok) return@withEditorStateLock Result(false, error = valid.error)
-            invoke(
+            invokeMutation(
                 "nc_remove_keyframe",
                 targetArgs(target)
                     .put("property", parameter.engineProperty)
@@ -1712,7 +1712,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         return bridge.withEditorStateLock {
             val valid = validateEditableClipLocked(target)
             if (!valid.ok) return@withEditorStateLock Result(false, error = valid.error)
-            invoke(
+            invokeMutation(
                 "nc_set_keyframe_easing",
                 targetArgs(target)
                     .put("property", parameter.engineProperty)
@@ -1835,7 +1835,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             fun flatten(curve: ColorCurveState) = org.json.JSONArray().also { array ->
                 curve.points.forEach { (x, y) -> array.put(x).put(y) }
             }
-            val changed = invoke(
+            val changed = invokeMutation(
                 "color_grade_set",
                 targetArgs(target)
                     .put("master", flatten(grade.master))
@@ -1909,7 +1909,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             if (track.clips.none { it.id == target.clipId }) {
                 return@withEditorStateLock Result(false, error = "目标片段已不存在")
             }
-            val changed = invoke(
+            val changed = invokeMutation(
                 "lut",
                 targetArgs(target).put("path", path).put("strength", strength)
             ) { Unit }
@@ -2012,7 +2012,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             if (!count.ok || type !in 0 until (count.value ?: 0)) {
                 return@withEditorStateLock Result(false, error = count.error ?: "转场类型超出引擎范围")
             }
-            invoke("transition", JSONObject()
+            invokeMutation("transition", JSONObject()
                 .put("track_index", trackIndex)
                 .put("from_clip", fromClipId)
                 .put("to_clip", toClipId)
@@ -2031,7 +2031,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             val track = snapshot.value?.timeline?.tracks?.firstOrNull { it.engineIndex == trackIndex }
                 ?: return@withEditorStateLock Result(false, error = "目标轨道已不存在")
             if (track.locked) return@withEditorStateLock Result(false, error = "目标轨道已锁定，不能修改")
-            invoke("remove_transition", JSONObject()
+            invokeMutation("remove_transition", JSONObject()
                 .put("track_index", trackIndex)
                 .put("transition_id", transitionId)) { Unit }
         }
@@ -2098,7 +2098,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         return bridge.withEditorStateLock {
             val valid = validateEditableClipLocked(target)
             if (!valid.ok) return@withEditorStateLock Result(false, error = valid.error)
-            val changed = invoke(
+            val changed = invokeMutation(
                 "mask",
                 targetArgs(target)
                     .put("shape", mask.shape)
@@ -2148,7 +2148,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         return bridge.withEditorStateLock {
             val valid = validateEditableClipLocked(target)
             if (!valid.ok) return@withEditorStateLock Result(false, error = valid.error)
-            val changed = invoke(
+            val changed = invokeMutation(
                 "filter",
                 targetArgs(target).put("style", style).put("intensity", intensity)
             ) { Unit }
@@ -2187,7 +2187,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
         return bridge.withEditorStateLock {
             val valid = validateEditableClipLocked(target)
             if (!valid.ok) return@withEditorStateLock Result(false, error = valid.error)
-            invoke("nc_add_effect", targetArgs(target).put("type", type).put("value", value)) {
+            invokeMutation("nc_add_effect", targetArgs(target).put("type", type).put("value", value)) {
                 it.getLong("value").also { id -> require(id > 0L) }
             }
         }
@@ -2231,7 +2231,7 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                 val key = keys.next()
                 args.put(key, extra.get(key))
             }
-            invoke(operation, args) { Unit }
+            invokeMutation(operation, args) { Unit }
         }
 
     private fun validateEditableClipLocked(target: ClipTarget): Result<Unit> {
@@ -2251,9 +2251,21 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
     private fun targetArgs(target: ClipTarget) =
         JSONObject().put("track_index", target.trackIndex).put("clip_id", target.clipId)
 
+    private fun <T> invokeMutation(
+        function: String,
+        args: JSONObject,
+        decode: (JSONObject) -> T
+    ): Result<T> = invoke(
+        function,
+        args,
+        mutationMayHaveCommitted = true,
+        decode = decode
+    )
+
     private fun <T> invoke(
         function: String,
         args: JSONObject,
+        mutationMayHaveCommitted: Boolean = false,
         decode: (JSONObject) -> T
     ): Result<T> {
         return try {
@@ -2270,7 +2282,11 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
                 Result(true, decode(payload))
             }
         } catch (error: Exception) {
-            Result(false, error = error.message ?: "引擎响应解析失败")
+            Result(
+                false,
+                error = error.message ?: "引擎响应解析失败",
+                stateMayHaveChanged = mutationMayHaveCommitted
+            )
         }
     }
 }
