@@ -83,7 +83,7 @@ assert_blocked_before_download() {
     echo "Expected the downloader to reject unapproved commercial rights." >&2
     exit 1
   fi
-  if ! grep -q "签名清单含有未通过商业使用/训练数据/权重再分发审核的模型" "$TMP/run.log"; then
+  if ! grep -Eq "commercial use is not explicitly approved|training-data, derived-weight or third-party-asset rights are not fully approved" "$TMP/run.log"; then
     cat "$TMP/run.log" >&2
     echo "Downloader failed for an unexpected reason." >&2
     exit 1
