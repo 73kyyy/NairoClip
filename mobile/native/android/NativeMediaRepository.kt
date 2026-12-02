@@ -7,6 +7,8 @@ import android.webkit.MimeTypeMap
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 data class NativeMediaAsset(
     val displayName: String,
@@ -53,13 +55,15 @@ object NativeMediaRepository {
         if (file.parentFile == root && file.isFile) file else null
     }.getOrNull()
 
-    fun importUris(context: Context, uris: List<Uri>): NativeMediaImportResult {
+    suspend fun importUris(context: Context, uris: List<Uri>): NativeMediaImportResult {
+        val coroutineContext = currentCoroutineContext()
         val imported = mutableListOf<NativeMediaAsset>()
         val errors = mutableListOf<String>()
         var rejected = 0
         val dir = directory(context)
 
         uris.forEach { uri ->
+            coroutineContext.ensureActive()
             var target: File? = null
             try {
                 val rawName = queryDisplayName(context, uri).ifBlank { "导入素材" }
@@ -116,8 +120,18 @@ object NativeMediaRepository {
                 val input = context.contentResolver.openInputStream(uri)
                     ?: throw IllegalStateException("无法读取所选文件")
                 input.use { source ->
-                    temporaryFile.outputStream().use { output -> source.copyTo(output) }
+                    temporaryFile.outputStream().use { output ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        while (true) {
+                            coroutineContext.ensureActive()
+                            val count = source.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                        }
+                        output.flush()
+                    }
                 }
+                coroutineContext.ensureActive()
                 if (temporaryFile.length() <= 0L) {
                     throw IllegalStateException("文件为空")
                 }
