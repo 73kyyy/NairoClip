@@ -192,6 +192,30 @@ ExportPlan compileExportPlan(const Project& project, const Sequence& sequence) {
     return plan;
 }
 
+bool compilePlaybackSnapshot(const Project& source, SequenceId sequenceId,
+                             std::uint64_t sourceRevision, PlaybackSnapshot* out) {
+    if (out == nullptr) {
+        return false;
+    }
+    const Sequence* sourceSequence = source.findSequence(sequenceId);
+    if (sourceSequence == nullptr) {
+        return false;
+    }
+
+    // 深拷贝先于计划编译：计划中的素材路径、片段属性等必须与快照工程一致，
+    // 不能引用 UI 后续可能修改的源工程对象。
+    PlaybackSnapshot snapshot;
+    snapshot.project = source;
+    const Sequence* snapshotSequence = snapshot.project.findSequence(sequenceId);
+    if (snapshotSequence == nullptr) {
+        return false;
+    }
+    snapshot.plan = compileExportPlan(snapshot.project, *snapshotSequence);
+    snapshot.sourceRevision = sourceRevision;
+    *out = std::move(snapshot);
+    return true;
+}
+
 bool exportPlanValid(const ExportPlan& plan) {
     if (plan.width <= 0 || plan.height <= 0) {
         return false;
