@@ -38,7 +38,7 @@ public:
     void close();
 
     State state() const { return state_.load(std::memory_order_acquire); }
-    bool hasAudio() const { return hasAudio_; }
+    bool hasAudio() const { return hasAudio_.load(std::memory_order_acquire); }
     std::uint64_t sourceRevision() const { return snapshot_.sourceRevision; }
     Time duration() const { return snapshot_.plan.duration; }
 
@@ -50,12 +50,13 @@ public:
 private:
     PlaybackSnapshot snapshot_;
     std::unique_ptr<MediaReaderFactory> readerFactory_;
+    std::unique_ptr<MediaReaderFactory> synchronizedFactory_;
     MixFormat audioFormat_;
     std::unique_ptr<PreviewRenderer> preview_;
     std::unique_ptr<AudioMixer> mixer_;
     std::atomic<State> state_{State::Ready};
-    bool hasAudio_ = false;
-    bool prepared_ = false;
+    std::atomic<bool> hasAudio_{false};
+    std::atomic<bool> prepared_{false};
     mutable std::mutex controlMutex_;
     mutable std::mutex videoMutex_;
     mutable std::mutex audioMutex_;
