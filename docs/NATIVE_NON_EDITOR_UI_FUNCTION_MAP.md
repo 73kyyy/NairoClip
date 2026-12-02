@@ -501,3 +501,5 @@ QQ 授权回调完成后同步释放静态 SDK listener 引用，避免进程级
 - 现将暂停异常中的协程取消重新抛出，并在暂停尝试后只要编辑器交接未成功，就在 `NonCancellable` 清理区执行 `resumeFallback()`。因此即使暂停或工程准备阶段被生命周期取消，也会尝试恢复 WebView fallback；恢复失败会记录错误日志，不会伪报恢复成功。
 - 同步修正 `NativeEditorSessionAdapter` 的过时类注释：当前设计借用 MainActivity 持有且 WebView 共用的单一 `NativeEngineBridge`，仅在协调器已暂停 WebView 页面任务和计时器后修改，不创建第二个 bridge。
 - 本修复仅涉及非编辑器宿主交接协调与说明文档，不修改正式 Activity 入口、WebView fallback、编辑器/时间轴页面或 DSP。需要最新 Kotlin/Compose 编译、APK 构建及生命周期取消测试验证；尚未完成真机验收。
+
+- 同步修订 WebView fallback 的 FAQ 数据源 mobile/assets/faq.js，使其与 Compose 常见问题一致：不再声称固定代理预览策略、全离线处理、模型首次使用必定自动下载、每 30 秒快照、后台导出或已提供重新链接功能。
