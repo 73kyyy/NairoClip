@@ -117,3 +117,13 @@ Reference repositories provide permissively licensed **implementation/architectu
 - The exact source revisions, per-file hashes, notices, dependency lockfiles and source-to-derived-sample mappings remain required before any training job is approved.
 
 This exact architecture/source lock does not mean weights exist. Training, FP16 ONNX export, Android/iOS byte-identity and full-suite device tests remain outstanding.
+
+
+## 9. 3D camera-tracking dependency correction and synthetic-renderer build lock
+
+- The earlier COLMAP row in section 1 is superseded: COLMAP's BSD-3-Clause top-level licence does not clear its ordinary Eigen3 MPL-2.0 dependency chain. Do not ship or link the untrimmed COLMAP stack.
+- 3D camera tracking remains a classical, non-AI pipeline: NairoClip-owned incremental SfM, feature-track management, loop handling and bundle adjustment; use only a pinned OpenCV 4.5+ Apache-2.0 subset for core, imgproc, features2d, calib3d and video primitives. Disable Eigen, sfm, DNN, video I/O and optional third-party modules; media decoding remains on system codec APIs. Audit the actual built shared/static dependency closure and notices.
+- The MakeHuman/Poly Haven synthetic training renderer is locked to a minimal **Panda3D 1.10.16 C++-only offline build**, not the standard full SDK. Build from the source tag with --nothing, then enable only OpenGL/EGL, zlib and PNG support; disable Python bindings, Direct/Python tooling, FreeType, OpenAL, Eigen, ODE, FFmpeg, OpenSSL/networking, TIFF, OpenEXR, JPEG, proprietary DirectX/Cg/SpeedTree and every other optional package. Use only OBJ/Egg assets and PNG textures. Do not bundle the renderer in NairoClip mobile/desktop runtime.
+- Panda3D's own licence is Modified BSD; its dependency register confirms that FreeType, GTK, OpenAL, Eigen, FFmpeg, ODE, DirectX and several other optional libraries have licences outside the accepted allowlist, while Bullet is zlib and Assimp is BSD. The minimal renderer must therefore be built with an explicit feature allowlist, not --everything. Do not enable Assimp unless its exact build and dependency manifest is separately approved.
+- After building, produce an SBOM and inspect the actual linked libraries (ldd/platform equivalent); fail the generator build if any GPL, AGPL, LGPL, MPL, proprietary or unknown component is present. Keep the Panda3D source commit, build flags, compiler, linker map, third-party manifest and binary SHA-256 with every generated dataset release.
+- This is a training-data generator only. It does not alter the mobile runtime dependency list or permit use of Blender/MakeHuman program code; only CC0 MakeHuman core asset files and individually reviewed CC0 Poly Haven assets are admitted.
