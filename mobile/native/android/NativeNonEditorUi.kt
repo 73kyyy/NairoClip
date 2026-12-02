@@ -419,12 +419,11 @@ fun NativeNonEditorUi(
             maxWidth < expandedWidth -> 3
             else -> 4
         }
-        val tileWidthFraction = when (columns) {
-            1 -> 1f
-            2 -> 0.48f
-            3 -> 0.31f
-            else -> 0.23f
-        }
+        val contentWidth = (maxWidth - horizontalPadding * 2).coerceAtLeast(1.dp)
+        val tileGap = 10.dp
+        val tileWidthFraction = (
+            (contentWidth - tileGap * (columns - 1)) / columns / contentWidth
+        ).coerceIn(0f, 1f)
         Column(
             Modifier.widthIn(max = 960.dp).fillMaxWidth()
                 .verticalScroll(rememberScrollState())
@@ -511,9 +510,9 @@ fun NativeNonEditorUi(
             val selected = asset.fileName in selectedFiles
             Row(
                 Modifier.fillMaxWidth()
+                    .padding(12.dp)
                     .background(if (selected) NcSurface2 else NcSurface, RoundedCornerShape(10.dp))
-                    .clickable { onToggleAsset(asset.fileName) }
-                    .padding(12.dp),
+                    .clickable(role = Role.Checkbox) { onToggleAsset(asset.fileName) },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Checkbox(checked = selected, onCheckedChange = { onToggleAsset(asset.fileName) })
@@ -831,7 +830,7 @@ private data class NativeStorageSummary(
     }
 }
 @Composable private fun NcTile(label: String, modifier: Modifier, onClick: () -> Unit) {
-    Box(modifier.defaultMinSize(minHeight = 82.dp).background(NcSurface, RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(12.dp), contentAlignment = Alignment.CenterStart) {
+    Box(modifier.defaultMinSize(minHeight = 82.dp).padding(12.dp).background(NcSurface, RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.CenterStart) {
         Text(label, color = NcText, fontWeight = FontWeight.Medium)
     }
 }
@@ -840,9 +839,9 @@ private data class NativeStorageSummary(
     Text(
         label,
         Modifier.defaultMinSize(minHeight = 44.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
             .background(if (selected) NcSurface2 else NcSurface, RoundedCornerShape(18.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .clickable(role = Role.Button, onClick = onClick),
         color = if (selected) NcText else NcMuted,
         fontSize = 12.sp
     )
