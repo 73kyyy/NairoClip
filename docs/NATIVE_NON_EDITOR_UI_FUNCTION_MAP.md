@@ -529,3 +529,11 @@ QQ 授权回调完成后同步释放静态 SDK listener 引用，避免进程级
 - 本轮仅修订 WebView fallback 的信息披露和错误状态，不改正式 Activity 入口、原生 UI、编辑器/时间轴、DSP 或 JNI 接口。需要最新 CI 与 Android WebView 实际运行验证；尚未完成真机验收。
 
 - WebView 反馈页按钮同步改为“准备反馈内容”，并明确在线反馈服务未接入；系统分享面板/复制内容仅是用户自行发送的准备步骤，不代表服务端已收到反馈。
+
+
+### 原生诊断页日志状态准确性修复（2026-12-02）
+
+- 原生 Compose 诊断页此前把“日志文件不存在/内容为空”与“读取日志发生异常”显示成同一个“没有崩溃记录”状态，可能误导用户认为已成功检查且没有异常记录。
+- NativeSupportActions.readCrashLogResult() 现在明确返回读取是否可用、日志内容和错误说明；旧 readCrashLog() 字符串方法继续保留，避免破坏现有 WebView fallback 调用契约。
+- 原生诊断页面分别显示“当前没有崩溃日志记录”和“诊断日志读取失败”；只有读取成功且内容为空时才显示空日志状态。
+- 本轮只修改 Android 原生支持适配器、Compose 诊断页和本映射文档；不切换正式 Activity 入口、不删除 WebView fallback、不修改编辑器/时间轴、DSP 或 JNI 公共 API。需要最新 Kotlin/Compose 编译、APK 构建和设备文件读取测试验证。
