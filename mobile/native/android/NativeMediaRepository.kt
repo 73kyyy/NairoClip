@@ -108,7 +108,7 @@ object NativeMediaRepository {
                 }
                 if (mime.isBlank()) {
                     rejected++
-                    errors += "不支持的文件类型：\${providerMime.ifBlank { "未知" }}"
+                    errors += "不支持的文件类型：${providerMime.ifBlank { "未知" }}"
                     return@forEach
                 }
 
@@ -123,18 +123,18 @@ object NativeMediaRepository {
                     ?.lowercase()
                     ?.takeIf { it.matches(Regex("[a-z0-9]{1,12}")) }
                 val safeName = if (mimeExtension != null) {
-                    "\${cleanedName.substringBeforeLast('.', cleanedName)}.$mimeExtension"
+                    "${cleanedName.substringBeforeLast('.', cleanedName)}.$mimeExtension"
                 } else if (cleanedName.substringAfterLast('.', "").isNotBlank()) {
                     cleanedName
                 } else {
-                    "$cleanedName.\${extensionFromName ?: "bin"}"
+                    "$cleanedName.${extensionFromName ?: "bin"}"
                 }
 
                 val outputFile = File(
                     dir,
-                    "\${UUID.randomUUID()}__\${encodeMimeToken(mime)}__\${safeName}"
+                    "${UUID.randomUUID()}__${encodeMimeToken(mime)}__${safeName}"
                 )
-                val temp = File(dir, ".\${UUID.randomUUID()}.part")
+                val temp = File(dir, ".${UUID.randomUUID()}.part")
                 temporaryFile = temp
                 val input = context.contentResolver.openInputStream(uri)
                     ?: throw IllegalStateException("无法读取所选文件")
