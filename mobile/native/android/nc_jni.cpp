@@ -189,7 +189,7 @@ std::string JEsc(const std::string& in) {
     for (char c : in) {
         switch (c) {
             case '"':  o += "\""; break;
-            case '\\': o += "\\"; break;
+            case '\\': o += "\"; break;
             case '\n': o += "\\n";  break;
             case '\r': o += "\\r";  break;
             case '\t': o += "\\t";  break;
@@ -2856,13 +2856,13 @@ Java_com_nairoclip_app_NativeEngineBridge_nativePlaybackSnapshotInfo(
     }
     const int32_t trackCount = nc_playback_snapshot_track_count(snapshot);
     std::string json =
-        "{\\"ok\\":true,\\"code\\":0,\\"message\\":\\"\\",\\"result\\":{" 
-        "\\"revision\\":" + std::to_string(nc_playback_snapshot_revision(snapshot)) +
-        ",\\"durationUs\\":" + std::to_string(nc_playback_snapshot_duration_us(snapshot)) +
-        ",\\"width\\":" + std::to_string(width) +
-        ",\\"height\\":" + std::to_string(height) +
-        ",\\"trackCount\\":" + std::to_string(trackCount) +
-        ",\\"clipsPerTrack\\":[";
+        "{\"ok\":true,\"code\":0,\"message\":\"\",\"result\":{" 
+        "\"revision\":" + std::to_string(nc_playback_snapshot_revision(snapshot)) +
+        ",\"durationUs\":" + std::to_string(nc_playback_snapshot_duration_us(snapshot)) +
+        ",\"width\":" + std::to_string(width) +
+        ",\"height\":" + std::to_string(height) +
+        ",\"trackCount\":" + std::to_string(trackCount) +
+        ",\"clipsPerTrack\":[";
     for (int32_t i = 0; i < trackCount; ++i) {
         if (i != 0) json += ",";
         const int32_t clips = nc_playback_snapshot_clip_count(snapshot, i);
