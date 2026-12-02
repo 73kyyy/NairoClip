@@ -602,5 +602,5 @@ QQ 授权回调完成后同步释放静态 SDK listener 引用，避免进程级
 ### 重新链接素材导入的取消清理（2026-12-02）
 - 重新链接只选择一个文件，但素材复制完成后，协程可能在导入函数返回前被取消；此前调用方可能拿不到已完成文件名，导致新副本未被工程引用却残留在私有素材目录。
 - `NativeMediaRepository.importUris` 新增默认关闭的 `cleanupCompletedOnCancellation` 选项；通用多素材导入仍保留已完成项，维持既有行为。
-- `NativeEditorSessionAdapter.relinkAsset` 对单文件重链接启用该选项。取消时同时删除当前临时文件和本次调用已完成的导入副本，再传播协程取消；不会删除此前已存在或其他操作导入的素材。
+- `NativeEditorSessionAdapter.relinkAsset` 对单文件重链接启用该选项。取消时同时删除当前临时文件和本次调用已完成的导入副本，再传播协程取消；不会删除此前已存在或其他操作导入的素材。适配器还捕获 `withContext(Dispatchers.IO)` 在返回调度阶段因父协程取消而丢弃已完成结果的情况，使用本次调用独立记录的文件名执行非取消清理。
 - 本修复只处理重链接导入的取消清理，不改变工程 JSON、asset ID、片段引用、C ABI/JNI 或正式 Activity/WebView fallback。需要新提交 Kotlin 编译、APK 工作流及设备端取消测试验证。
