@@ -111,6 +111,16 @@ class ManifestPreflightTests(unittest.TestCase):
         data["max_models_bytes"] = MAX_MODEL_BYTES + 1
         self.assertTrue(any("max_models_bytes" in error for error in validate(data)))
 
+    def test_rejects_missing_upstream_repository_evidence(self):
+        data = fixture()
+        del data["artifacts"][0]["upstream_repo_url"]
+        self.assertTrue(any("upstream_repo_url" in error for error in validate(data)))
+
+    def test_rejects_missing_dataset_content_manifest_url(self):
+        data = fixture()
+        del data["artifacts"][0]["training_data_rights"]["datasets"][0]["content_manifest_url"]
+        self.assertTrue(any("content_manifest_url" in error for error in validate(data)))
+
     def test_rejects_non_https_model_url(self):
         data = fixture()
         data["artifacts"][0]["url"] = "http://example.test/model.onnx"
