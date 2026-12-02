@@ -522,7 +522,9 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             val projectDuration = before.value?.durationUs ?: return@withEditorStateLock Result(false, error = "工程时长缺失")
             if (startUs >= projectDuration) return@withEditorStateLock Result(false, error = "字幕开始时间超出工程时长")
             val boundedDuration = minOf(durationUs, projectDuration - startUs)
-            val inserted = invokeMutation("subtitle_upsert", JSONObject().put("text", text.trim()).put("start_us", startUs).put("duration_us", boundedDuration)) { it.getLong("subtitle_id") }
+            val inserted = invokeMutation("subtitle_upsert", JSONObject().put("text", text.trim()).put("start_us", startUs).put("duration_us", boundedDuration)) {
+                it.getLong("subtitle_id").also { id -> require(id > 0L) { "字幕创建结果缺少有效 ID" } }
+            }
             if (!inserted.ok || (inserted.value ?: 0L) <= 0L) return@withEditorStateLock Result(false, error = inserted.error ?: "字幕创建失败", stateMayHaveChanged = inserted.stateMayHaveChanged)
             readEditorStateAfterMutationLocked()
         }
@@ -1413,9 +1415,8 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
             return@withEditorStateLock Result(
                 false,
                 error = changed.error ?: "历史命令执行失败",
-                // Undo/redo can fail while returning its response after the
-                // engine has already moved the history cursor. Refresh instead
-                // of assuming that the command was not applied.
+                // A failed undo/redo response does not prove the history cursor
+                // stayed put; refresh the engine snapshot before reporting it.
                 stateMayHaveChanged = true
             )
         }
@@ -1491,9 +1492,17 @@ class NativeEditorCommandAdapter(private val bridge: NativeEngineBridge) {
     private fun decodeUnitResponse(json: String, fallback: String): Result<Unit> = try {
         val response = JSONObject(json)
         if (response.optBoolean("ok", false)) Result(true)
-        else Result(false, error = response.optString("message", fallback))
+        else Result(
+            false,
+            error = response.optString("message", fallback),
+            stateMayHaveChanged = true
+        )
     } catch (error: Exception) {
-        Result(false, error = error.message ?: fallback)
+        Result(
+            false,
+            error = error.message ?: fallback,
+            stateMayHaveChanged = true
+        )
     }
 
     data class ClipAnimationState(
