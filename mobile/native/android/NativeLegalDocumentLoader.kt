@@ -22,22 +22,39 @@ data class NativeLegalDocument(
 object NativeLegalDocumentLoader {
     private val allowedIds = setOf("terms", "privacy", "copyright", "aiNotice", "aiModels")
 
-    fun load(context: Context, id: String, onResult: (NativeLegalDocument?) -> Unit) {
+    /**
+     * Starts a local-only document load and returns an idempotent disposer.
+     * The caller must invoke the disposer when the owning UI leaves composition.
+     */
+    fun load(context: Context, id: String, onResult: (NativeLegalDocument?) -> Unit): () -> Unit {
         if (id !in allowedIds) {
             onResult(null)
-            return
+            return {}
         }
         val web = WebView(context)
+        var disposed = false
+        var delivered = false
+        fun dispose() {
+            if (!disposed) {
+                disposed = true
+                web.stopLoading()
+                web.webViewClient = WebViewClient()
+                web.destroy()
+            }
+        }
         web.settings.javaScriptEnabled = true
         web.settings.allowFileAccess = true
         web.settings.allowContentAccess = false
         web.settings.blockNetworkLoads = true
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String) {
+                if (disposed || delivered) return
                 val safeId = id.replace("'", "")
                 view.evaluateJavascript(
                     "(function(){return JSON.stringify(window.NCLegal && window.NCLegal.getDoc('$safeId'));})()"
                 ) { encoded ->
+                    if (disposed || delivered) return@evaluateJavascript
+                    delivered = true
                     val parsed = runCatching {
                         val jsonText = JSONTokener(encoded).nextValue() as String
                         val root = JSONObject(jsonText)
@@ -56,19 +73,28 @@ object NativeLegalDocumentLoader {
                             sections = sections
                         )
                     }.getOrNull()
+                    delivered = true
                     web.stopLoading()
+                    web.webViewClient = WebViewClient()
                     web.destroy()
+                    disposed = true
                     onResult(parsed)
                 }
             }
         }
         val html = "<!doctype html><html><head><meta charset='utf-8'><script src='legal-text.js'></script></head><body></body></html>"
-        web.loadDataWithBaseURL(
-            "file:///android_asset/assets/legal/",
-            html,
-            "text/html",
-            "UTF-8",
-            null
-        )
+        try {
+            web.loadDataWithBaseURL(
+                "file:///android_asset/assets/legal/",
+                html,
+                "text/html",
+                "UTF-8",
+                null
+            )
+        } catch (error: Exception) {
+            dispose()
+            onResult(null)
+        }
+        return { dispose() }
     }
 }
