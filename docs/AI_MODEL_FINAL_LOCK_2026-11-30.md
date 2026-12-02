@@ -145,3 +145,16 @@ The OpenCV dependency is a source-code subset, not the full prebuilt OpenCV dist
 - Do not use opencv_contrib, opencv_sfm, opencv_dnn, or the OpenCV video-I/O stack. Decode source video frames through the existing system codec APIs and pass RGB/YUV buffers into the geometry pipeline.
 - Pin the OpenCV tag/commit, CMake cache, compiler flags and all built third-party manifests. Verify the resulting link map and SBOM against the allowlist before approving the camera-tracking dependency.
 - This profile is the intended clean replacement for the earlier COLMAP reference. It is not yet built or benchmarked; no reconstruction quality or mobile performance is claimed.
+
+
+## 12. Final training-data admission boundary
+
+To prevent a permissive top-level dataset label from masking third-party terms, the following admission rules apply to every training run:
+
+- **Admitted only with a pinned release + source manifest:** Common Voice v27.0 CC0 (no speaker identification and no raw re-hosting); FLEURS CC-BY-4.0; LibriSpeech CC-BY-4.0; SIDD MIT; TartanAir V2 CC-BY-4.0; Spring CC-BY-4.0; Poly Haven CC0; MakeHuman core graphical assets CC0; Noto fonts OFL-1.1 for rendering only.
+- **PxHere/LUCID restriction:** source photos may be used only after excluding all identifiable people, brands, protected artworks/property and any file without a traceable source record. Portrait data must come from NairoClip-owned, explicitly consented captures. Do not use pre-trained LUCID or NERVE weights.
+- **Noise corpus restriction:** MUSAN is not included in the locked training set. Generate synthetic noise algorithmically and collect NairoClip-owned environmental noise recordings with rights records. This avoids ambiguous per-file third-party audio terms.
+- **Explicitly excluded speech corpora:** WenetSpeech (non-commercial terms), AISHELL-1 and THCHS-30 (academic-only terms), and any other research-only/non-commercial Chinese corpus. No forced-alignment model is included.
+- **Explicitly excluded restoration/tracking/matting datasets and weights:** Vimeo-90K/REDS, GoPro/DAVIS, PointOdyssey, Kubric-trained public checkpoints, PPM/VideoMatte/Storyblocks-derived public matting weights, ImageNet/KITTI pretrained depth weights, and any checkpoint with an incomplete training-data chain.
+- Every training sample must have: source dataset/version, original file ID or asset ID, source URL or asset pack path, exact licence and attribution, any required consent/model-release evidence, original SHA-256, transformation recipe/version, derived sample SHA-256, split assignment and exclusion reason where applicable. No sample with a missing field enters training.
+- CC-BY attribution notices and OFL font notices are preserved in the model/source notices package. Common Voice raw data is never bundled or re-hosted. No external dataset is included in the mobile application.
