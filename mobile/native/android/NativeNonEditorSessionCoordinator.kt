@@ -35,6 +35,7 @@ class NativeNonEditorSessionCoordinator(
     ): NativeEditorSessionResult = handoffMutex.withLock {
         var pauseAttempted = false
         var handoffReady = false
+        var fallbackCanResume = true
         try {
             pauseAttempted = true
             val paused = try {
@@ -56,9 +57,10 @@ class NativeNonEditorSessionCoordinator(
 
             val result = adapter.prepare(request)
             handoffReady = result.success
+            fallbackCanResume = result.fallbackSafe
             result
         } finally {
-            if (pauseAttempted && !handoffReady) {
+            if (pauseAttempted && !handoffReady && fallbackCanResume) {
                 withContext(NonCancellable) {
                     try {
                         resumeFallback()
@@ -70,6 +72,11 @@ class NativeNonEditorSessionCoordinator(
                         )
                     }
                 }
+            } else if (pauseAttempted && !handoffReady) {
+                android.util.Log.e(
+                    "NcSessionCoordinator",
+                    "Previous engine state was not restored; keeping WebView fallback paused"
+                )
             }
         }
     }
