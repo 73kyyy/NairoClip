@@ -141,12 +141,23 @@ class NativeEditorSessionAdapter(
             .take(80)
             .ifBlank { "未命名项目" }
         var suffix = 1
-        var candidate = "${baseName}.nclip"
-        while (NativeProjectRepository.resolveDraft(context, candidate) != null) {
+        while (suffix <= 10_000) {
+            val candidate = if (suffix == 1) {
+                "${baseName}.nclip"
+            } else {
+                "${baseName}_${suffix}.nclip"
+            }
+            val created = NativeProjectRepository.createDraftIfAbsent(context, candidate, text)
+            if (created != null) return created
+            // A collision (including an AtomicFile backup) is not permission to
+            // overwrite; move to the next deterministic name instead.
+            if (NativeProjectRepository.resolveDraft(context, candidate) == null &&
+                !java.io.File(context.filesDir, candidate + ".bak").exists() &&
+                !java.io.File(context.filesDir, candidate + ".new").exists()
+            ) return null // creation failed for a reason other than name collision
             suffix += 1
-            candidate = "${baseName}_${suffix}.nclip"
         }
-        return NativeProjectRepository.saveDraft(context, candidate, text)
+        return null
     }
 
     private fun openDraft(request: NativeEditorLaunchRequest): NativeEditorSessionResult {
