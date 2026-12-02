@@ -1,6 +1,7 @@
 #include "nairoclip/core/playback_session.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace {
 class LockedReaderFactory final : public nairoclip::core::MediaReaderFactory {
@@ -145,7 +146,7 @@ bool PlaybackSession::stop() {
         preview_->setSequentialPlayback(false);
         preview_->clearFrameCache();
     }
-    if (hasAudio_) {
+    if (hasAudio_.load(std::memory_order_acquire)) {
         std::lock_guard<std::mutex> audioLock(audioMutex_);
         if (!mixer_->seek(Time{}).isOk()) {
             state_.store(State::Failed, std::memory_order_release);
