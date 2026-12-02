@@ -476,7 +476,6 @@ void AudioMixer::mixInto(std::vector<float>& buffer, const Time& blockStart) {
                        static_cast<std::size_t>(ch)] += sample * gain;
             }
         }
-        }
     }
     // 硬限幅（防削顶保护）；先应用主输出增益（混音台「主输出」推子）
     for (auto& s : buffer) {
