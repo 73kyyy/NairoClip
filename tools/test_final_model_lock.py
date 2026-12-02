@@ -20,7 +20,7 @@ class FinalModelLockTests(unittest.TestCase):
         self.assertIn("CC-BY-4.0", self.lock["commercialPolicy"]["allowedModelWeightLicenses"])
         self.assertEqual(self.lock["acceptance"]["releaseGate"], "ONE_COORDINATED_FULL_MODEL_SUITE_BATCH")
         self.assertTrue(all(not model["productionEnabled"] for model in self.lock["models"]))
-        self.assertTrue(all(model["artifactStatus"] == "NOT_PRODUCED" for model in self.lock["models"]))
+        self.assertTrue(all(model["artifactStatus"] == "NOT_PINNED" for model in self.lock["models"]))
 
     def test_old_architecture_entries_are_historical_and_not_production_enabled(self):
         self.assertGreaterEqual(len(self.lock["models"]), 8)
