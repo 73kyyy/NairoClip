@@ -30,7 +30,6 @@ function readModels() {
 }
 
 const LS_USER = 'nairoclip.user';
-const LS_PREF = 'nairoclip.pref';
 
 const APP_VERSION = window.NC_APP_VERSION || '';
 
@@ -55,48 +54,6 @@ function toast(msg) {
 }
 
 const pageUrl = (name) => `${name}${qp.get('api') ? '?api=' + encodeURIComponent(qp.get('api')) : ''}`;
-
-/* ---------- 偏好读写 ---------- */
-function loadPref() {
-  try { return JSON.parse(localStorage.getItem(LS_PREF) || '{}'); } catch (e) { return {}; }
-}
-function savePref(p) {
-  try { localStorage.setItem(LS_PREF, JSON.stringify(p)); } catch (e) {}
-}
-function getPref(key, def) {
-  const p = loadPref();
-  return key in p ? p[key] : def;
-}
-function setPref(key, val) {
-  const p = loadPref();
-  p[key] = val;
-  savePref(p);
-}
-
-/* ---------- 开关 ---------- */
-function bindSwitch(id, key, defVal, onChange) {
-  const el = $(id);
-  if (!el) return;
-  const on = !!getPref(key, defVal);
-  el.setAttribute('aria-pressed', on ? 'true' : 'false');
-  el.addEventListener('click', () => {
-    const next = el.getAttribute('aria-pressed') !== 'true';
-    el.setAttribute('aria-pressed', next ? 'true' : 'false');
-    setPref(key, next);
-    if (onChange) onChange(next);
-  });
-}
-
-/* ---------- 下拉 ---------- */
-function bindSelect(id, key, defVal, onChange) {
-  const el = $(id);
-  if (!el) return;
-  el.value = String(getPref(key, defVal));
-  el.addEventListener('change', () => {
-    setPref(key, el.value);
-    if (onChange) onChange(el.value);
-  });
-}
 
 /* ---------- 账号 ---------- */
 function readUser() {
@@ -173,46 +130,14 @@ async function paintStorage() {
     if ($('st-model')) $('st-model').textContent = '—';
   }
 
-  if ($('st-proxy')) $('st-proxy').textContent = '未开启';
-  if ($('cache-val')) $('cache-val').textContent = '›';
-}
-
-if ($('row-clear-cache')) {
-  $('row-clear-cache').addEventListener('click', () => {
-    toast('缓存清理由平台层执行（当前为 Web 评审宿主）');
-  });
-}
-
-/* ---------- 隐私与安全 ---------- */
-if ($('row-perm')) {
-  $('row-perm').addEventListener('click', () => {
-    toast('权限管理需跳转系统设置（相册 / 麦克风 / 通知）');
-  });
-}
-if ($('row-export-data')) {
-  $('row-export-data').addEventListener('click', () => {
-    toast('数据导出由平台层打包（当前为 Web 评审宿主）');
-  });
-}
-if ($('row-wipe')) {
-  $('row-wipe').addEventListener('click', () => {
-    if (!window.confirm('将清除本机的草稿、缓存与设置，不可恢复。确认继续？')) return;
-    toast('清除本地数据需平台层执行（当前为 Web 评审宿主）');
-  });
+  if ($('st-proxy')) $('st-proxy').textContent = '尚未接入';
 }
 
 /* ---------- 帮助 ---------- */
-[['row-faq', '常见问题'], ['row-feedback', '意见反馈'], ['row-logs', '诊断日志']]
-  .forEach(([id, name]) => {
-    if ($(id)) $(id).addEventListener('click', () => toast(`${name}：待接入正式内容`));
+[['row-faq', '07-faq.html'], ['row-feedback', '06-feedback.html'], ['row-logs', '08-crashlog.html']]
+  .forEach(([id, page]) => {
+    if ($(id)) $(id).addEventListener('click', () => { location.href = pageUrl(page); });
   });
-
-if ($('row-update')) {
-  $('row-update').addEventListener('click', () => {
-    // 无更新服务端点：如实说明，不假装检查过
-    toast('当前为离线构建，暂无更新服务');
-  });
-}
 
 /* ---------- 关于 ---------- */
 async function paintAbout() {
@@ -232,7 +157,7 @@ async function paintAbout() {
     const list = readModels();
     const ready = list.filter((m) => m.status === 2).length;
     if ($('about-ai')) {
-      $('about-ai').textContent = list.length ? `在线 · ${ready}/${list.length} 就绪` : '在线 · 无模型';
+      $('about-ai').textContent = list.length ? `本地模型 ${ready}/${list.length} 已就绪` : '本地模型清单为空';
     }
   } catch (e) {
     if ($('about-ai')) $('about-ai').textContent = '未连接';
@@ -288,21 +213,3 @@ if ($('btn-back')) {
 paintUser();
 paintStorage();
 paintAbout();
-
-/* 通用 */
-bindSelect('sel-lang', 'lang', 'zh-CN', (v) => {
-  if (v !== 'zh-CN') toast('多语言文案待接入，当前仅简体中文完整');
-});
-bindSelect('sel-theme', 'theme', 'auto');
-bindSelect('sel-start', 'startPage', 'home');
-bindSwitch('sw-guide', 'showGuide', true);
-
-/* 通知 */
-bindSwitch('sw-draft', 'notifyDraft', false);
-bindSwitch('sw-export', 'notifyExport', true);
-bindSwitch('sw-promo', 'notifyPromo', false);
-
-/* 隐私 */
-bindSwitch('sw-network', 'allowNetworkAssets', false, (on) => {
-  if (on) toast('联网素材需在系统设置授予网络权限');
-});
