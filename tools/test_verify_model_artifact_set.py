@@ -24,8 +24,9 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
 
     def license_metadata(self):
         return {
-            "license": "MIT",
-            "license_url": "https://opensource.org/license/mit/",
+            "license": "CC-BY-4.0",
+            "license_url": "https://creativecommons.org/licenses/by/4.0/",
+            "attribution_text": "Fixture model author, CC BY 4.0; source checkpoint unchanged.",
             "commercial_use_approved": True,
             "weight_redistribution_approved": True,
             "training_data_rights": {
@@ -236,6 +237,15 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         self.assertEqual(report["manifest_artifact_count"], 1)
         self.assertEqual(report["delivery_filter"], "download")
 
+    def test_cc_by_4_model_license_is_accepted_with_attribution(self):
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        data["artifacts"][0]["license"] = "CC-BY-4.0"
+        data["artifacts"][0]["license_url"] = "https://creativecommons.org/licenses/by/4.0/"
+        data["artifacts"][0]["attribution_text"] = "Model author, CC BY 4.0."
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        report = verify(self.manifest, self.root)
+        self.assertTrue(report["complete"])
+
     def test_non_permissive_model_licenses_are_rejected(self):
         for license_id in ("GPL-3.0-only", "AGPL-3.0-only", "LGPL-3.0-only", "SSPL-1.0", "CC-BY-NC-4.0", "LicenseRef-Research-Only"):
             with self.subTest(license=license_id):
@@ -269,6 +279,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
     def test_manifest_requires_explicit_commercial_and_training_data_rights(self):
         mutations = [
             (lambda artifact: artifact.update(license_url="http://example.com/license"), "HTTPS weight license evidence URL"),
+            (lambda artifact: artifact.update(attribution_text=""), "missing model copyright/attribution notice"),
             (lambda artifact: artifact.update(commercial_use_approved=False), "commercial use"),
             (lambda artifact: artifact.update(weight_redistribution_approved=False), "weight redistribution"),
             (lambda artifact: artifact.pop("training_data_rights"), "missing training_data_rights review"),
