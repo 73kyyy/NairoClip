@@ -209,6 +209,10 @@ class NativeAuthBridge(
 
     // ---------------------------------------------------------------- 回调前端
     private fun finish(provider: String, r: Result) {
+        if (provider.equals("qq", ignoreCase = true)) {
+            // Do not retain an Activity-capturing SDK listener after completion.
+            qqListener = null
+        }
         val payload = JSONObject().apply {
             put("ok", r.ok)
             r.uid?.let { put("uid", it) }
