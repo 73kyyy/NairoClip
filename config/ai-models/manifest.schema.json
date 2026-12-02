@@ -109,7 +109,15 @@
           },
           "license": {
             "type": "string",
-            "enum": ["Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "CC-BY-4.0"],
+            "enum": [
+              "Apache-2.0",
+              "MIT",
+              "BSD-2-Clause",
+              "BSD-3-Clause",
+              "ISC",
+              "Zlib",
+              "CC-BY-4.0"
+            ],
             "description": "Commercial-use model licenses accepted by policy. CC-BY-4.0 requires preserving attribution, indicating modifications, and not imposing additional restrictions; copyleft, NC, ND, research-only and unclear licenses are rejected."
           },
           "license_url": {
@@ -132,11 +140,81 @@
           },
           "input_signature": {
             "type": "array",
-            "minItems": 1
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "dtype",
+                "shape"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "dtype": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "shape": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "description": "Positive fixed dimensions or null for a dynamic dimension."
+                }
+              }
+            }
           },
           "output_signature": {
             "type": "array",
-            "minItems": 1
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "dtype",
+                "shape"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "dtype": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "shape": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "description": "Positive fixed dimensions or null for a dynamic dimension."
+                }
+              }
+            }
           },
           "platforms": {
             "type": "array",
@@ -150,7 +228,8 @@
                 "macos-x64",
                 "linux-x64"
               ]
-            }
+            },
+            "minItems": 2
           },
           "delivery": {
             "enum": [
@@ -222,7 +301,18 @@
                     },
                     "license": {
                       "type": "string",
-                      "enum": ["CC0-1.0", "CC-BY-2.0", "CC-BY-3.0", "CC-BY-4.0", "Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib"],
+                      "enum": [
+                        "CC0-1.0",
+                        "CC-BY-2.0",
+                        "CC-BY-3.0",
+                        "CC-BY-4.0",
+                        "Apache-2.0",
+                        "MIT",
+                        "BSD-2-Clause",
+                        "BSD-3-Clause",
+                        "ISC",
+                        "Zlib"
+                      ],
                       "description": "Training data must use a recognized commercial-use license; NC, ND, research-only, custom or unclear terms are not admitted."
                     },
                     "license_url": {
