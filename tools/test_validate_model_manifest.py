@@ -91,6 +91,13 @@ class ManifestPreflightTests(unittest.TestCase):
         data["artifacts"][0]["training_data_rights"]["datasets"][0]["license"] = "CC-BY-NC-4.0"
         self.assertTrue(any("dataset[0] license" in error for error in validate(data)))
 
+    def test_rejects_unapproved_older_cc_by_dataset_licenses(self):
+        for license_id in ("CC-BY-2.0", "CC-BY-3.0"):
+            with self.subTest(license=license_id):
+                data = fixture()
+                data["artifacts"][0]["training_data_rights"]["datasets"][0]["license"] = license_id
+                self.assertTrue(any("dataset[0] license" in error for error in validate(data)))
+
     def test_rejects_unsafe_path(self):
         data = fixture()
         data["artifacts"][0]["path"] = "../escape.onnx"
