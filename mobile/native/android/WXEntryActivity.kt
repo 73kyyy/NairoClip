@@ -64,12 +64,16 @@ class WXEntryActivity : Activity(), IWXAPIEventHandler {
                     BaseResp.ErrCode.ERR_OK -> {
                         val code = resp.code
                         val state = resp.state
+                        val expectedState = NativeAuthBridge.pendingWeChatState
                         if (code.isNullOrBlank()) {
                             callback?.invoke(NativeAuthBridge.Result(
                                 ok = false, error = "微信未返回授权码"
                             ))
+                        } else if (expectedState.isNullOrBlank() || state != expectedState) {
+                            callback?.invoke(NativeAuthBridge.Result(
+                                ok = false, error = "微信授权 state 校验失败，请重新发起登录"
+                            ))
                         } else {
-                            // state 必须与发起时一致，防 CSRF
                             fetchViaBackend(code, state, callback)
                         }
                     }
@@ -85,6 +89,7 @@ class WXEntryActivity : Activity(), IWXAPIEventHandler {
             }
         } finally {
             NativeAuthBridge.pendingWeChatAuth = null
+            NativeAuthBridge.pendingWeChatState = null
             finish()
         }
     }
