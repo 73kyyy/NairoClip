@@ -3,12 +3,25 @@
 #include "nairoclip/core/editor.h"
 #include <algorithm>
 #include <cmath>
+#include <memory>
 using namespace nairoclip::core;
 namespace {
+class CountingMixMockReader : public MockMediaReader {
+public:
+    CountingMixMockReader(Config config, std::shared_ptr<int> seekCount)
+        : MockMediaReader(std::move(config)), seekCount_(std::move(seekCount)) {}
+    Result seek(const Time& time) override {
+        ++*seekCount_;
+        return MockMediaReader::seek(time);
+    }
+private:
+    std::shared_ptr<int> seekCount_;
+};
+
 class MixMockFactory : public MediaReaderFactory {
 public:
     explicit MixMockFactory(int audioBlockFrames = 1024)
-        : audioBlockFrames_(audioBlockFrames) {}
+        : audioBlockFrames_(audioBlockFrames), seekCount_(std::make_shared<int>(0)) {}
 
     std::unique_ptr<MediaReader> create() override {
         MockMediaReader::Config cfg;
@@ -16,13 +29,16 @@ public:
         cfg.probe.sampleRate = 48000;
         cfg.probe.channels = 2;
         cfg.probe.duration = Rational::make(60);
-        cfg.audioBlockCount = 100000;  // 足够多
+        cfg.audioBlockCount = 100000;
         cfg.audioBlockFrames = audioBlockFrames_;
-        return std::make_unique<MockMediaReader>(cfg);
+        return std::make_unique<CountingMixMockReader>(cfg, seekCount_);
     }
+
+    int seekCount() const { return *seekCount_; }
 
 private:
     int audioBlockFrames_;
+    std::shared_ptr<int> seekCount_;
 };
 struct Fixture {
     Project project;
@@ -153,6 +169,21 @@ NC_TEST(AudioMixer, SeekNegativeRejected) {
     MixMockFactory factory;
     AudioMixer mixer(MixFormat{48000, 2}, factory);
     NC_CHECK(!mixer.seek(Rational::make(-1)).isOk());
+}
+
+NC_TEST(AudioMixer, SequentialForwardBlocksReuseDecodedSourceWithoutReseeking) {
+    Fixture f;
+    f.addClip(Rational::make(0), Rational::make(2));
+    const ExportPlan plan = compileExportPlan(f.project, *f.project.mainSequence());
+    MixMockFactory factory;
+    AudioMixer mixer(MixFormat{48000, 2}, factory);
+    NC_CHECK(mixer.prepare(plan, f.project));
+    OutputAudioBlock block;
+    for (int i = 0; i < 8; ++i) {
+        NC_CHECK(mixer.readBlock(block));
+    }
+    // 连续正向读取只在初始化时 seek；后续块从同一解码游标追加数据。
+    NC_CHECK_EQ(factory.seekCount(), 1);
 }
 
 namespace {
