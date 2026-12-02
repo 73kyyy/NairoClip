@@ -40,6 +40,9 @@ Code, checkpoint weights, training data, tokenizer/dictionary/config sidecars, t
 
 ## Mandatory artifact admission gates
 
+Every model artifact record must now include the canonical upstream repository URL and the exact model-card/release-evidence URL, in addition to the immutable upstream commit. Every training dataset record must include both the SHA-256 and HTTPS location of the exact dataset/subset content manifest. A dataset homepage or a generic license page is not a substitute for the pinned content manifest. The downloader and staged-artifact verifier reject missing provenance URLs before a model can be staged.
+
+
 Every production artifact must have:
 
 1. Exact upstream repository and immutable revision.
