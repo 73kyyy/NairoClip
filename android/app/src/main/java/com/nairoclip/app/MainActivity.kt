@@ -594,6 +594,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         lifecycleScope.launch {
+            var advanceQueue = true
             try {
                 val imported = withContext(Dispatchers.IO) {
                     NativeMediaRepository.importUris(this@MainActivity, listOf(uri))
@@ -647,6 +648,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             } catch (error: kotlinx.coroutines.CancellationException) {
+                advanceQueue = false
                 throw error
             } catch (error: Throwable) {
                 android.widget.Toast.makeText(
@@ -655,8 +657,10 @@ class MainActivity : AppCompatActivity() {
                     android.widget.Toast.LENGTH_LONG
                 ).show()
             } finally {
-                pendingRelinkIndex += 1
-                promptNextMissingMaterialRelink()
+                if (advanceQueue && !isFinishing && !isDestroyed) {
+                    pendingRelinkIndex += 1
+                    promptNextMissingMaterialRelink()
+                }
             }
         }
     }
