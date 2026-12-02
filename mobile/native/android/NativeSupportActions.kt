@@ -55,13 +55,34 @@ object NativeSupportActions {
         }
     }
 
-    fun readCrashLog(context: Context): String = try {
+    data class CrashLogReadResult(
+        val available: Boolean,
+        val content: String,
+        val errorMessage: String? = null
+    )
+
+    /**
+     * Distinguishes an absent/empty log from an actual read failure.
+     * The legacy string API remains available for existing WebView callers.
+     */
+    fun readCrashLogResult(context: Context): CrashLogReadResult = try {
         val file = java.io.File(context.filesDir, CRASH_LOG)
-        if (file.isFile) file.readText(Charsets.UTF_8) else ""
-    } catch (e: Throwable) {
+        if (!file.isFile) {
+            CrashLogReadResult(available = true, content = "")
+        } else {
+            CrashLogReadResult(available = true, content = file.readText(Charsets.UTF_8))
+        }
+    } catch (e: Exception) {
         Log.w(TAG, "Unable to read crash log", e)
-        ""
+        CrashLogReadResult(
+            available = false,
+            content = "",
+            errorMessage = "诊断日志读取失败"
+        )
     }
+
+    fun readCrashLog(context: Context): String =
+        readCrashLogResult(context).content
 
     fun clearCrashLog(context: Context): Boolean = try {
         val file = java.io.File(context.filesDir, CRASH_LOG)
