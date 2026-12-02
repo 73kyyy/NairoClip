@@ -232,12 +232,8 @@ fun NativeNonEditorUi(
                     NcAction("隐私政策") { route = NcRoute.PRIVACY }
                 }
                 NcRoute.PHONE -> SimplePage("手机号登录", { route = NcRoute.AUTH }) {
-                    var phone by remember { mutableStateOf("") }
-                    var code by remember { mutableStateOf("") }
-                    OutlinedTextField(phone, { phone = it }, label = { Text("手机号") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(code, { code = it }, label = { Text("验证码") }, modifier = Modifier.fillMaxWidth())
-                    NcAction("发送验证码") { NcNotice("短信验证码服务尚未连接") }
-                    NcAction("登录") { NcNotice("认证服务尚未连接，未创建登录状态") }
+                    NcMutedText("短信验证码服务尚未接入，当前无法通过手机号登录或创建账号。")
+                    NcMutedText("请返回登录方式页面；微信 / QQ 授权也需等待服务器会话验证服务接入后才能完成登录。")
                 }
                 NcRoute.MEMBERSHIP -> MembershipScreen(selectedPlan, { selectedPlan = it }, { route = NcRoute.SETTINGS })
                 NcRoute.TEMPLATES -> TemplatesScreen(selectedCategory, { selectedCategory = it },
