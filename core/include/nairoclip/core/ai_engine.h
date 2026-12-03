@@ -96,13 +96,16 @@ enum class AiTensorType {
     /// 布尔（控制输入，如 Whisper 的 use_cache_branch）。数据存于 dataBytes
     /// （每元素 1 字节：0 = false，非 0 = true）。
     Bool = 4,
+    /// IEEE FP16 I/O tensor metadata. The current CPU adapter deliberately rejects
+    /// FP16 input/output buffers; model exports must keep I/O tensors FP32.
+    Float16 = 5,
 };
 
 /// 张量（连续内存；shape 为维度列表）。
 struct AiTensor {
     AiTensorType type = AiTensorType::Float32;
     std::vector<std::int64_t> shape;
-    /// 数据缓冲（Float32 → dataFloat；Int8/Uint8 → dataBytes；
+    /// 数据缓冲（Float32 → dataFloat；Int8/Uint8/Bool/Float16 → dataBytes；
     /// Int64 → dataInt64）。
     std::vector<float> dataFloat;
     std::vector<std::uint8_t> dataBytes;
