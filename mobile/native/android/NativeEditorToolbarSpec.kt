@@ -63,16 +63,15 @@ internal object NativeEditorToolbarSpec {
         "复制", "应用到全部" -> R.drawable.ic_editor_image
         "倒放" -> R.drawable.ic_editor_prev
         "定格" -> R.drawable.ic_editor_pause
-        "降噪" -> R.drawable.ic_editor_speaker_off
         "不透明度", "启用/停用" -> R.drawable.ic_editor_eye
         "场景检测" -> R.drawable.ic_editor_auto
-        "变速曲线", "动画", "关键帧", "自定义关键帧" -> R.drawable.ic_editor_keyframes
+        "变速曲线", "动画", "关键帧" -> R.drawable.ic_editor_keyframes
         "降噪" -> R.drawable.ic_editor_speaker_off
         "自动字幕", "字幕", "样式", "添加文本" -> R.drawable.ic_editor_text
         "位置", "缩放", "旋转" -> R.drawable.ic_editor_fullscreen
-        "锚点", "蒙版" -> R.drawable.ic_editor_mask
+        "锚点" -> R.drawable.ic_editor_mask
         "基础", "曲线" -> R.drawable.ic_editor_adjust
-        "LUT", "滤镜" -> R.drawable.ic_editor_filter
+        "滤镜" -> R.drawable.ic_editor_filter
         "转场" -> R.drawable.ic_editor_trans
         "视频特效" -> R.drawable.ic_editor_fx
         "模板库", "一键套用" -> R.drawable.ic_editor_auto
