@@ -75,7 +75,7 @@ private val NcStroke: Color
     @Composable get() = LocalNcPalette.current.stroke
 
 private enum class NcRoute {
-    HOME, CREATE, SETTINGS, AUTH, PHONE, MEMBERSHIP, TEMPLATES, FILL,
+    HOME, SETTINGS, AUTH, PHONE, MEMBERSHIP, TEMPLATES, FILL,
     FAQ, FEEDBACK, LEGAL_INDEX, DIAGNOSTICS, TERMS, PRIVACY,
     MEMBER_TERMS, SDK_LIST, OPEN_SOURCE, COPYRIGHT, AI_NOTICE, AI_MODELS
 }
@@ -87,6 +87,7 @@ fun NativeNonEditorUi(
     onOpenEditor: (NativeEditorLaunchRequest) -> Unit
 ) {
     var route by rememberSaveable { mutableStateOf(NcRoute.HOME) }
+    var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var expandedSettingGroup by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedPlan by rememberSaveable { mutableStateOf("monthly") }
     var projectName by rememberSaveable { mutableStateOf("我的项目") }
@@ -143,8 +144,10 @@ fun NativeNonEditorUi(
     DisposableEffect(authBridge) {
         onDispose { authBridge?.dispose() }
     }
-    BackHandler(enabled = route != NcRoute.HOME) {
-        route = when (route) {
+    BackHandler(enabled = route != NcRoute.HOME || showCreateDialog) {
+        if (showCreateDialog) {
+            showCreateDialog = false
+        } else route = when (route) {
             NcRoute.PHONE -> NcRoute.AUTH
             NcRoute.MEMBERSHIP -> NcRoute.SETTINGS
             NcRoute.TEMPLATES -> NcRoute.HOME
@@ -243,7 +246,7 @@ fun NativeNonEditorUi(
                 NcRoute.HOME -> HomeScreen(
                     onSettings = { route = NcRoute.SETTINGS },
                     onAccount = { route = NcRoute.SETTINGS; expandedSettingGroup = "account" },
-                    onCreate = { route = NcRoute.CREATE },
+                    onCreate = { showCreateDialog = true },
                     onTemplates = { route = NcRoute.TEMPLATES },
                     onReference = { NcNotice("参考仿剪工作流尚未接入") },
                     onBeat = { NcNotice("音乐卡点工作流尚未接入") },
@@ -256,19 +259,6 @@ fun NativeNonEditorUi(
                     onDraft = { id -> onOpenEditor(NativeEditorLaunchRequest(NativeEditorEntryMode.OPEN_DRAFT, projectFile = id)) },
                     onDraftsDeleted = { deleted -> drafts = drafts.filterNot { it.fileName in deleted } }
                 )
-                NcRoute.CREATE -> CreateProjectScreen(
-                    name = projectName,
-                    onName = { projectName = it },
-                    ratio = projectAspectRatio,
-                    onRatio = { projectAspectRatio = it },
-                    resolution = projectResolution,
-                    onResolution = { projectResolution = it },
-                    frameRate = projectFrameRate,
-                    onFrameRate = { projectFrameRate = it },
-                    onBack = { route = NcRoute.HOME }, onCreate = { request ->
-                        route = NcRoute.HOME
-                        onOpenEditor(request)
-                    })
                 NcRoute.SETTINGS -> SettingsScreen(
                     refreshKey = refreshKey,
                     expandedGroup = expandedSettingGroup,
@@ -524,6 +514,23 @@ fun NativeNonEditorUi(
                     }
                 }
             }
+        }
+        if (showCreateDialog) {
+            CreateProjectScreen(
+                name = projectName,
+                onName = { projectName = it },
+                ratio = projectAspectRatio,
+                onRatio = { projectAspectRatio = it },
+                resolution = projectResolution,
+                onResolution = { projectResolution = it },
+                frameRate = projectFrameRate,
+                onFrameRate = { projectFrameRate = it },
+                onBack = { showCreateDialog = false },
+                onCreate = { request ->
+                    showCreateDialog = false
+                    onOpenEditor(request)
+                }
+            )
         }
         if (confirmClearCrashLog) {
             AlertDialog(
@@ -928,7 +935,7 @@ fun NativeNonEditorUi(
         }
     }
     NcMutedText("已选择 ${selectedFiles.size} 个素材。筛选不会清除已选项；选择的文件会随新建项目请求交给编辑器宿主。")
-    if ((selectedFiles.isNotEmpty() && templateName == null) || (selectedFiles.isNotEmpty() && slotCount == 0)) {
+    if (selectedFiles.isNotEmpty() && templateName == null) {
         NcAction("使用所选素材继续创作（${selectedFiles.size}）", onContinue)
     } else if (selectedFiles.isNotEmpty()) {
         NcMutedText("素材已选择。槽位映射能力接入前，可先创建普通项目继续编辑。")
@@ -1072,6 +1079,29 @@ private data class NativeStorageSummary(
     }
 
     SimplePage("设置", onBack) {
+        Column(
+            Modifier.fillMaxWidth().background(NcSurface, RoundedCornerShape(16.dp)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    Modifier.size(52.dp).background(NcSurface2, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("N", color = NcText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("未登录", color = NcText, fontWeight = FontWeight.SemiBold)
+                    Text("ID：—", color = NcMuted, fontSize = 12.sp)
+                }
+            }
+            NcMutedText("登录后可查看账号与会员权益；本机草稿仍保存在当前设备。")
+            NcAction("登录 / 账号管理", onLogin)
+        }
         NcAccordion("账号与安全", expandedGroup == "account", { onToggleGroup("account") }) {
             NcMutedText("账号状态以服务端会话验证结果为准。")
             NcAction("登录 / 账号管理", onLogin)
@@ -1109,7 +1139,9 @@ private data class NativeStorageSummary(
                 NcMutedText("草稿：${usage.draftCount} 个 · ${NativeProjectRepository.formatBytes(usage.draftBytes)}")
                 NcMutedText("素材：${usage.mediaCount} 个 · ${NativeProjectRepository.formatBytes(usage.mediaBytes)}")
                 NcMutedText("崩溃日志：${NativeProjectRepository.formatBytes(usage.crashLogBytes)}")
-                NcMutedText("以上仅统计 NairoClip 原生页面管理的本地文件，不包含模型、缓存及 Android 系统数据。")
+                NcMutedText("模型占用：—（模型目录统计接口尚未接入）")
+                NcMutedText("代理素材：—（代理目录统计接口尚未接入）")
+                NcMutedText("以上仅统计 NairoClip 原生页面管理的本地文件；未接入的数据明确显示为未知，不估算占用。")
             }
             NcAction("重新统计本机占用") { storageRefreshKey++ }
             NcAction("诊断信息", onDiagnostics)
