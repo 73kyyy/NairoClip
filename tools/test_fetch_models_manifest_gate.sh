@@ -83,7 +83,7 @@ assert_blocked_before_download() {
     echo "Expected the downloader to reject unapproved commercial rights." >&2
     exit 1
   fi
-  if ! grep -Eq "commercial use is not explicitly approved|training-data, derived-weight or third-party-asset rights are not fully approved" "$TMP/run.log"; then
+  if ! grep -Eq "commercial use is not explicitly approved|training-data, derived-weight or third-party-asset rights are not fully approved|签名模型清单结构预检失败" "$TMP/run.log"; then
     cat "$TMP/run.log" >&2
     echo "Downloader failed for an unexpected reason." >&2
     exit 1
