@@ -27,6 +27,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -845,6 +846,13 @@ bool DispatchEdit(NcEditor* ed, const std::string& op, const std::string& a,
         *out = rc == NC_OK ? Ok("") : Err("设置画布失败，错误码 " + std::to_string(rc));
         return true;
     }
+    if (op == "nc_set_project_frame_rate") {
+        const int64_t num = JInt(a, "num", 30);
+        const int64_t den = JInt(a, "den", 1);
+        const int32_t rc = nc_set_project_frame_rate(ed, num, den);
+        *out = rc == NC_OK ? Ok("") : Err("设置工程帧率失败，错误码 " + std::to_string(rc));
+        return true;
+    }
     // ---- 画布能力（B1-02）----
     // op 名与 capi.h 声明**逐一对应**：nc-api.js 由 tools/gen_ncapi.py 从
     // capi.h 自动生成，名字一致才能自动接通，无需手改生成物。
@@ -1498,6 +1506,26 @@ bool DispatchEdit(NcEditor* ed, const std::string& op, const std::string& a,
         *out = id ? Ok("{\"value\":" + std::to_string(id) + "}") : Err("导入素材失败");
         return true;
     }
+    if (op == "nc_media_relink") {
+        const uint64_t assetId = static_cast<uint64_t>(JInt(a, "asset_id", 0));
+        const std::string newPath = JStrField(a, "new_path");
+        char* warning = nullptr;
+        char* error = nullptr;
+        const int32_t rc = nc_media_relink(
+            ed, assetId, newPath.c_str(),
+            static_cast<int32_t>(JInt(a, "verify_digest", 1)),
+            &warning, &error);
+        if (rc != NC_OK) {
+            const std::string message = error != nullptr ? std::string(error)
+                : (warning != nullptr ? std::string(warning) : ("错误码 " + std::to_string(rc)));
+            *out = Err("重新链接素材失败：" + message);
+        } else {
+            *out = Ok(std::string("{\"warning\":\"") + JEsc(warning ? warning : "") + "\"}");
+        }
+        if (warning) nc_free_string(warning);
+        if (error) nc_free_string(error);
+        return true;
+    }
     if (op == "nc_insert_clip") {
         // uint64_t nc_insert_clip(editor, track_index, asset_id, start_us, duration_us)
         const uint64_t id = nc_insert_clip(
@@ -1925,12 +1953,47 @@ extern "C" {
    为什么只有一个：本 App 的设计就是单工程单实例，
    多实例会让「撤销历史 / 素材缓存」的语义变复杂，没必要。 */
 static NcEditor* g_currentEditor = nullptr;
+static std::mutex g_currentEditorMutex;
 
 JNIEXPORT jlong JNICALL
 Java_com_nairoclip_app_NativeEngineBridge_nativeCreate(JNIEnv*, jobject) {
     NcEditor* ed = nc_editor_create();
-    g_currentEditor = ed;
+    // Preserve the previous live editor if allocation fails. This matters when
+    // startNewProjectSession() attempts to replace an existing session.
+    if (ed != nullptr) {
+        std::lock_guard<std::mutex> lock(g_currentEditorMutex);
+        g_currentEditor = ed;
+    }
     return reinterpret_cast<jlong>(ed);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_nairoclip_app_NativeEngineBridge_nativeProjectSave(JNIEnv* env, jobject, jlong h) {
+    auto* ed = reinterpret_cast<NcEditor*>(h);
+    if (!ed) return nullptr;
+    char* raw = nc_project_save(ed);
+    if (!raw) return nullptr;
+    const std::string text(raw);
+    nc_free_string(raw);
+    return ToJStr(env, text);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_nairoclip_app_NativeEngineBridge_nativeProjectLoad(
+    JNIEnv* env, jobject, jlong h, jstring projectText) {
+    auto* ed = reinterpret_cast<NcEditor*>(h);
+    if (!ed) return ToJStr(env, Err("引擎未初始化"));
+    const std::string source = JStr(env, projectText);
+    if (source.empty()) return ToJStr(env, Err("工程内容为空"));
+    char* detail = nullptr;
+    const int32_t rc = nc_project_load(ed, source.c_str(), &detail);
+    if (rc != NC_OK) {
+        const std::string message = detail ? std::string(detail) : ("工程载入失败，错误码 " + std::to_string(rc));
+        if (detail) nc_free_string(detail);
+        return ToJStr(env, Err(message));
+    }
+    if (detail) nc_free_string(detail);
+    return ToJStr(env, Ok("{\"loaded\":true}"));
 }
 
 JNIEXPORT void JNICALL
@@ -1939,7 +2002,10 @@ Java_com_nairoclip_app_NativeEngineBridge_nativeDestroy(JNIEnv*, jobject, jlong 
         NcEditor* ed = reinterpret_cast<NcEditor*>(h);
         /* 清空全局句柄 —— 否则内存回调会往已释放的句柄上写，
            那是 use-after-free，比不释放更危险。 */
+        std::lock_guard<std::mutex> lock(g_currentEditorMutex);
         if (g_currentEditor == ed) g_currentEditor = nullptr;
+        // Keep the lock through destruction so a concurrent memory callback
+        // cannot retain the pointer while its editor is being freed.
         nc_editor_destroy(ed);
     }
 }
@@ -2680,6 +2746,7 @@ Java_com_nairoclip_app_NativeEngineBridge_nativeReleaseMemory(
     /* 内存压力响应。
        注意：这里**不检查 h（引擎句柄）** —— 释放缓存不需要有效工程，
        而没有句柄时也要允许调用（比如引擎还没初始化就被系统催内存）。 */
+    std::lock_guard<std::mutex> lock(g_currentEditorMutex);
     auto* ed = g_currentEditor;
     if (ed == nullptr) return 0L;
     return static_cast<jlong>(nc_release_memory(ed, level));
@@ -2692,6 +2759,7 @@ Java_com_nairoclip_app_NativeEngineBridge_nativePreviewSetCacheBudget(
        由 MainActivity 在引擎创建后调用一次。
        注意：不检查 g_currentEditor 是否为空 —— 与 nativeReleaseMemory 同理，
        拿不到引擎时返回失败码即可，不需要额外状态。 */
+    std::lock_guard<std::mutex> lock(g_currentEditorMutex);
     auto* ed = g_currentEditor;
     if (ed == nullptr) return -1;
     if (bytes <= 0 || bytes > std::numeric_limits<jint>::max()) return -1;
@@ -2705,6 +2773,7 @@ Java_com_nairoclip_app_NativeEngineBridge_nativePreviewSetCacheScale(
        由 bindInstance 在设置预算后一并设置 —— 两者是配套策略：
        预算决定「能存多少字节」，缩放决定「每帧多大」，
        只有一起调才能真正提高缓存深度。 */
+    std::lock_guard<std::mutex> lock(g_currentEditorMutex);
     auto* ed = g_currentEditor;
     if (ed == nullptr) return -1;
     if (scale <= 0.0 || scale > 1.0) return -1;
@@ -2713,6 +2782,7 @@ Java_com_nairoclip_app_NativeEngineBridge_nativePreviewSetCacheScale(
 
 JNIEXPORT jlong JNICALL
 Java_com_nairoclip_app_NativeEngineBridge_nativePreviewGetCacheBudget(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> lock(g_currentEditorMutex);
     auto* ed = g_currentEditor;
     if (ed == nullptr) return -1L;
     return static_cast<jlong>(nc_preview_get_cache_budget(ed));

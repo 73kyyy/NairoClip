@@ -70,6 +70,11 @@ android {
 
     buildFeatures {
         buildConfig = true
+        compose = true
+    }
+
+    composeOptions {
+        kotlinCompilerExtensionVersion = "1.5.14"
     }
 
     externalNativeBuild {
@@ -180,6 +185,13 @@ tasks.named("preBuild") { dependsOn(tasks.named("syncMobileUi")) }
    为让「结构是否真的正确」可自证，下面显式打印一次解析结果：
    如果 implementation 没生效，配置阶段就会失败，而不是拖到 AAPT。 */
 dependencies {
+    implementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    implementation("androidx.activity:activity-compose:1.9.0")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.datastore:datastore-preferences:1.1.1")
+    debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     /* OnBackPressedDispatcher / OnBackPressedCallback 来自 androidx.activity。

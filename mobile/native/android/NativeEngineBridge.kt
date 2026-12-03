@@ -39,6 +39,10 @@ class NativeEngineBridge(
     /** C ABI 句柄。0 表示尚未创建。 */
     private var editor: Long = 0L
 
+    /** Terminal lifecycle flag: a released bridge must never silently recreate an engine. */
+    @Volatile
+    private var released: Boolean = false
+
     /**
      * 面板层级。0 = 无面板；>0 = 面板开着。
      * 由 JS 主动推送：evaluateJavascript 是异步的，
@@ -67,45 +71,67 @@ class NativeEngineBridge(
         }
 
     init {
-        editor = nativeCreate()
-        taskWatchdog.scheduleWithFixedDelay({
-            try {
-                synchronized(this) {
-                    if (editor != 0L) {
-                        nativeTaskTick(editor, System.currentTimeMillis())
+        // JNI keeps one process-wide current editor for memory/preview forwarding.
+        // Refuse a second bridge instead of silently redirecting those callbacks.
+        if (!claimExclusiveInstance(this)) {
+            taskWatchdog.shutdownNow()
+            throw IllegalStateException("NativeEngineBridge 已有活动实例，禁止并行创建第二个引擎桥")
+        }
+        try {
+            editor = nativeCreate()
+            check(editor != 0L) { "NativeEngineBridge 无法创建有效的原生引擎句柄" }
+            taskWatchdog.scheduleWithFixedDelay({
+                try {
+                    synchronized(this) {
+                        if (!released && editor != 0L) {
+                            nativeTaskTick(editor, System.currentTimeMillis())
+                        }
                     }
+                } catch (_: Throwable) {
+                    // 看门狗自身不能把进程带崩，也不能吞掉引擎状态。
                 }
-            } catch (_: Throwable) {
-                // 看门狗自身不能把进程带崩，也不能吞掉引擎状态。
-            }
-        }, 1000L, 1000L, java.util.concurrent.TimeUnit.MILLISECONDS)
+            }, 1000L, 1000L, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } catch (error: Throwable) {
+            releaseExclusiveInstance(this)
+            taskWatchdog.shutdownNow()
+            throw error
+        }
     }
 
     /** 由 Activity.onDestroy 调用。 */
     @Synchronized
     fun release() {
+        if (released) return
+        released = true
         taskWatchdog.shutdownNow()
         if (editor != 0L) {
             nativeDestroy(editor)
             editor = 0L
         }
+        // Do not leave companion forwarding methods pointing at a dead bridge.
+        unbindInstance(this)
+        releaseExclusiveInstance(this)
     }
 
     @Synchronized
     private fun ensure(): Long {
+        if (released) return 0L
         if (editor == 0L) editor = nativeCreate()
         return editor
     }
 
     /**
-     * 任意 C ABI 函数。fn 必须是 nc_ 开头的函数名，argsJson 为参数对象。
+     * 调用已开放的 C ABI/兼容操作。argsJson 为参数对象；非 nc_ 操作仅允许显式白名单。
      * 失败也返回结构化 JSON，绝不把异常抛给 JS。
      */
     @JavascriptInterface
     @Synchronized
     fun call(fn: String, argsJson: String): String {
-        if (fn.isEmpty() || !fn.startsWith("nc_")) {
-            return err("只接受 nc_ 开头的函数名")
+        // Most operations use their exported nc_* C ABI names. A small,
+        // explicit compatibility allowlist covers legacy DispatchEdit names
+        // that have no nc_* spelling but are required by native project setup.
+        if (fn.isEmpty() || (!fn.startsWith("nc_") && fn !in LEGACY_PROJECT_OPERATIONS)) {
+            return err("不允许的引擎操作")
         }
         return try {
             nativeCall(ensure(), fn, argsJson.ifBlank { "{}" })
@@ -131,6 +157,46 @@ class NativeEngineBridge(
             ?: err("引擎返回空结果")
     } catch (e: Throwable) {
         err("命令执行失败：${e.message}")
+    }
+
+    /**
+     * Replace this bridge's editor with a fresh blank-project handle.
+     * Only call when this bridge is exclusively owned by the native editor session;
+     * never call on the live WebView fallback bridge.
+     */
+    @Synchronized
+    fun startNewProjectSession(): Boolean {
+        if (released) return false
+        return try {
+            val fresh = nativeCreate()
+            if (fresh == 0L) {
+                false
+            } else {
+                val previous = editor
+                editor = fresh
+                if (previous != 0L) nativeDestroy(previous)
+                true
+            }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /** Serialize the currently owned editor handle to the canonical .nclip text. */
+    @Synchronized
+    fun saveProjectText(): String? = try {
+        nativeProjectSave(ensure())
+    } catch (_: Throwable) {
+        null
+    }
+
+    /** Load a previously validated .nclip document into this bridge's editor handle. */
+    @Synchronized
+    fun loadProjectText(projectText: String): String = try {
+        nativeProjectLoad(ensure(), projectText.ifBlank { "" })
+            ?: err("工程载入返回空结果")
+    } catch (e: Throwable) {
+        err("工程载入失败：${e.message}")
     }
 
     /**
@@ -430,6 +496,8 @@ class NativeEngineBridge(
     private external fun nativeDestroy(handle: Long)
     private external fun nativeCall(handle: Long, fn: String, argsJson: String): String
     private external fun nativeApplyCommand(handle: Long, requestJson: String): String?
+    private external fun nativeProjectSave(handle: Long): String?
+    private external fun nativeProjectLoad(handle: Long, projectText: String): String?
     private external fun nativeTaskBegin(handle: Long, type: String, targetId: Long, heartbeatTimeoutMs: Int, totalTimeoutMs: Long, nowMs: Long): String
     private external fun nativeTaskHeartbeat(handle: Long, taskId: String, progress: Double, stageNote: String, nowMs: Long): Int
     private external fun nativeTaskComplete(handle: Long, taskId: String, resultType: String, resultJson: String, nowMs: Long): Int
@@ -471,6 +539,8 @@ class NativeEngineBridge(
                                           timeUs: Long, width: Int): ByteArray
 
     companion object {
+        private val LEGACY_PROJECT_OPERATIONS = setOf("rename_project", "canvas")
+
         @JvmStatic
         fun loadLibrary() {
             System.loadLibrary("nc_jni")
@@ -488,167 +558,136 @@ class NativeEngineBridge(
          * 实际编译结果一致（object 的 @JvmStatic 才是静态方法，
          * 这里刻意不加，避免签名对不上）。
          */
-        fun registerTextRasterizer() {
-            /* 关键：nativeRegisterTextRasterizer 是**实例** external 成员
-               （JNI 签名带 jobject self）。挪进 companion 会让符号变成
-               Java_..._NativeEngineBridge_00024Companion_...，
-               与 nc_jni.cpp 的实现对不上 —— 编译能过，运行期
-               UnsatisfiedLinkError。所以只能经实例转发。
+        private val bindingLock = Any()
 
-               但 MainActivity 在引擎实例创建**之前**就调本方法，
-               此时 instanceForSurface 还是 null。直接 return 会让
-               文本栅格化器永远注册不上（文本片段静默不渲染）。
-               因此这里记一个待注册标记，由 bindInstance() 补注册。 */
-            val inst = instanceForSurface
-            if (inst == null) {
-                pendingRasterizerRegister = true
-                return
+        @Volatile
+        private var instanceForSurface: NativeEngineBridge? = null
+
+        // Mirrors the single process-wide JNI editor owner. This is deliberately
+        // separate from instanceForSurface because ownership starts at construction,
+        // before MainActivity binds Surface/memory forwarding.
+        @Volatile
+        private var activeBridge: NativeEngineBridge? = null
+
+        @Synchronized
+        private fun claimExclusiveInstance(inst: NativeEngineBridge): Boolean {
+            val current = activeBridge
+            // Keep the slot occupied until release() has completed nativeDestroy().
+            // released=true is set at the start of teardown, not its completion.
+            if (current != null && current !== inst) return false
+            activeBridge = inst
+            return true
+        }
+
+        @Synchronized
+        private fun releaseExclusiveInstance(inst: NativeEngineBridge) {
+            if (activeBridge === inst) activeBridge = null
+        }
+
+        /** Engine creation may precede the first bind; retain the rasterizer request. */
+        private var pendingRasterizerRegister = false
+
+        /** Current bridge for diagnostics only; callers must not retain it past teardown. */
+        val instance: NativeEngineBridge?
+            get() = instanceForSurface?.takeUnless { it.released }
+
+        /**
+         * Serialize every static forwarder against release() on the bridge monitor.
+         * A callback that captured the old instance before unbind will wait for
+         * release and then observe released=true instead of calling a dead JNI handle.
+         */
+        private inline fun <T> withBoundInstance(
+            fallback: T,
+            action: (NativeEngineBridge) -> T
+        ): T {
+            val inst = instanceForSurface ?: return fallback
+            return synchronized(inst) {
+                if (inst.released || activeBridge !== inst) fallback
+                else try {
+                    action(inst)
+                } catch (_: Throwable) {
+                    fallback
+                }
             }
-            try {
-                inst.nativeRegisterTextRasterizer(AndroidTextRasterizer)
-            } catch (e: Throwable) {
-                // 老 so 可能没有这个符号 —— 不让它影响启动
+        }
+
+        fun registerTextRasterizer() {
+            val shouldRegister = synchronized(bindingLock) {
+                val inst = instanceForSurface
+                if (inst == null || inst.released) {
+                    pendingRasterizerRegister = true
+                    false
+                } else {
+                    true
+                }
+            }
+            if (shouldRegister) {
+                withBoundInstance(Unit) { it.nativeRegisterTextRasterizer(AndroidTextRasterizer) }
             }
         }
 
         fun unregisterTextRasterizer() {
-            pendingRasterizerRegister = false
-            try {
-                instanceForSurface?.nativeRegisterTextRasterizer(null)
-            } catch (e: Throwable) {
-            }
+            synchronized(bindingLock) { pendingRasterizerRegister = false }
+            withBoundInstance(Unit) { it.nativeRegisterTextRasterizer(null) }
         }
 
-        /* ---- SurfaceView 零拷贝（P6）----
-           这些是 companion 方法，供 MainActivity 调用；
-           内部转发到实例 external（external 必须是非静态的，
-           因为 JNI 签名带 jobject self）。 */
+        /* ---- SurfaceView zero-copy forwarding ---- */
 
-        private var instanceForSurface: NativeEngineBridge? = null
-
-        /** 引擎实例尚未创建时收到的「注册文本栅格化器」请求。 */
-        private var pendingRasterizerRegister = false
-
-        /** 当前绑定实例（MainActivity 在内存回调里要用）。 */
-        val instance: NativeEngineBridge?
-            get() = instanceForSurface
-
-        fun attachSurface(surface: android.view.Surface?, width: Int, height: Int): Boolean {
-            val inst = instanceForSurface ?: return false
-            return try {
-                inst.nativeAttachSurface(surface, width, height)
-            } catch (e: Throwable) {
-                false
-            }
-        }
+        fun attachSurface(surface: android.view.Surface?, width: Int, height: Int): Boolean =
+            withBoundInstance(false) { it.nativeAttachSurface(surface, width, height) }
 
         fun detachSurface() {
-            try {
-                instanceForSurface?.nativeDetachSurface()
-            } catch (e: Throwable) {
+            withBoundInstance(Unit) { it.nativeDetachSurface(); Unit }
+        }
+
+        fun blitFrame(handle: Long, timeUs: Long): Boolean =
+            withBoundInstance(false) { it.nativeBlitFrame(handle, timeUs) }
+
+        fun installCrashHandler(dir: String): Boolean =
+            withBoundInstance(false) { it.nativeInstallCrashHandler(dir) }
+
+        fun setPreviewCacheBudget(bytes: Long): Boolean =
+            withBoundInstance(false) { it.nativePreviewSetCacheBudget(bytes) == 0 }
+
+        fun previewCacheBudget(): Long =
+            withBoundInstance(-1L) { it.nativePreviewGetCacheBudget() }
+
+        fun releaseMemory(level: Int): Long =
+            withBoundInstance(0L) { it.nativeReleaseMemory(level) }
+
+        fun surfaceReady(): Boolean =
+            withBoundInstance(false) { it.nativeSurfaceReady() }
+
+        fun unbindInstance(inst: NativeEngineBridge) {
+            synchronized(bindingLock) {
+                if (instanceForSurface === inst) instanceForSurface = null
             }
         }
 
-        fun blitFrame(handle: Long, timeUs: Long): Boolean {
-            val inst = instanceForSurface ?: return false
-            return try {
-                inst.nativeBlitFrame(handle, timeUs)
-            } catch (e: Throwable) {
-                false
-            }
-        }
-
-        /** 安装崩溃处理器（§8.1）。用单例实例转发。 */
-        fun installCrashHandler(dir: String): Boolean {
-            val inst = instanceForSurface ?: return false
-            return try {
-                inst.nativeInstallCrashHandler(dir)
-            } catch (e: Throwable) {
-                false
-            }
-        }
-
-        /**
-         * 设置帧缓存预算（§8.2 第 9 条：按设备内存分级）。
-         *
-         * 由 MainActivity 在引擎创建后调用。返回 true 表示生效；
-         * 引擎未就绪返回 false（调用方可在引擎就绪后重试）。
-         *
-         * 为什么不在这里读 Context 自己算：计算逻辑属于平台层策略
-         * （MemoryGuard.frameCacheBudgetBytes），而这里只负责跨 JNI 传递。
-         * 分开的好处是预算算法可以单测，不必起引擎。
-         */
-        fun setPreviewCacheBudget(bytes: Long): Boolean {
-            val inst = instanceForSurface ?: return false
-            return try {
-                inst.nativePreviewSetCacheBudget(bytes) == 0
-            } catch (e: Throwable) {
-                false
-            }
-        }
-
-        /** 读取引擎当前的帧缓存预算（字节；引擎未就绪返回 -1）。 */
-        fun previewCacheBudget(): Long {
-            val inst = instanceForSurface ?: return -1L
-            return try {
-                inst.nativePreviewGetCacheBudget()
-            } catch (e: Throwable) {
-                -1L
-            }
-        }
-
-        /** 释放内存（§8.2 第 11 条）。返回估算释放字节数。 */
-        fun releaseMemory(level: Int): Long {
-            val inst = instanceForSurface ?: return 0L
-            return try {
-                inst.nativeReleaseMemory(level)
-            } catch (e: Throwable) {
-                0L
-            }
-        }
-
-        fun surfaceReady(): Boolean {
-            val inst = instanceForSurface ?: return false
-            return try {
-                inst.nativeSurfaceReady()
-            } catch (e: Throwable) {
-                false
-            }
-        }
-
-        /**
-         * 由实例构造时登记（Activity 创建后调用一次）。
-         *
-         * 同时在这里**把帧缓存预算推给引擎**（§8.2 第 9 条）。
-         *
-         * 为什么放在这里而不是 MainActivity：
-         *   · 这是「引擎已就绪」唯一可靠的时机点（nativeCreate 刚跑完）；
-         *   · 放在 Activity 里要额外管生命周期，容易漏调或重复调；
-         *   · 预算算法在 MemoryGuard（需要 Context），而 bindInstance
-         *     拿不到 Context —— 所以由 Activity 把算好的值传进来。
-         *
-         * 失败不影响任何功能：core 侧有 96MB 的保守默认值兜底。
-         */
         fun bindInstance(inst: NativeEngineBridge, cacheBudgetBytes: Long = 0L) {
-            instanceForSurface = inst
-            /* 引擎就绪 —— 补注册启动阶段排队的文本栅格化器。 */
-            if (pendingRasterizerRegister) {
-                pendingRasterizerRegister = false
-                registerTextRasterizer()
+            val registerRasterizer = synchronized(bindingLock) {
+                if (inst.released || activeBridge !== inst) return
+                instanceForSurface = inst
+                pendingRasterizerRegister.also { pendingRasterizerRegister = false }
             }
-            if (cacheBudgetBytes > 0) {
-                try {
-                    inst.nativePreviewSetCacheBudget(cacheBudgetBytes)
-                    /* 降采样缓存（P2）：与预算配套。
-                       预算决定「能存多少字节」，缩放决定「每帧多大」——
-                       只有一起调才能真正提高缓存深度：
-                         1080p 全尺寸 8.3MB/帧，128MB → 15 帧
-                         1080p 半尺寸 2.1MB/帧，128MB → 60 帧
-                       代价是命中缓存时放大显示（略糊），暂停后
-                       下一帧全质量渲染会替换掉。 */
-                    inst.nativePreviewSetCacheScale(0.5)
-                } catch (e: Throwable) {
-                    android.util.Log.w("NcMemory", "帧缓存策略设置失败（用默认值）", e)
+
+            // Never hold bindingLock while acquiring the bridge monitor. release()
+            // takes the bridge monitor first and then unbinds under bindingLock.
+            synchronized(inst) {
+                if (inst.released || instanceForSurface !== inst) return
+                if (registerRasterizer) {
+                    try {
+                        inst.nativeRegisterTextRasterizer(AndroidTextRasterizer)
+                    } catch (_: Throwable) {
+                    }
+                }
+                if (cacheBudgetBytes > 0L) {
+                    try {
+                        inst.nativePreviewSetCacheBudget(cacheBudgetBytes)
+                        inst.nativePreviewSetCacheScale(0.5)
+                    } catch (e: Throwable) {
+                        android.util.Log.w("NcMemory", "帧缓存策略设置失败（用默认值）", e)
+                    }
                 }
             }
         }

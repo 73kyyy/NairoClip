@@ -3,9 +3,21 @@ package com.nairoclip.app
 import android.os.Bundle
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebViewAssetLoader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.webkit.WebViewClientCompat
+import androidx.webkit.WebResourceErrorCompat
 
 /**
  * NairoClip 主界面：全屏 WebView + 两个原生桥。
@@ -27,6 +39,20 @@ class MainActivity : AppCompatActivity() {
     /** 正常状态下的帧缓存预算（字节）；压力兜底时按比例下调。 */
     private var cacheBudgetBase: Long = 0L
     private var engine: NativeEngineBridge? = null
+    private var sessionCoordinator: NativeNonEditorSessionCoordinator? = null
+    private lateinit var nativeComposeView: ComposeView
+    private var nativeUiRefreshKey by mutableIntStateOf(0)
+    private var nativeUiPreviewEnabled = false
+    private var nativeUiShowing = false
+    private var nativeConsentGatePassed = false
+    private var activeDraftFile: String? = null
+    private var editorHandoffInProgress = false
+    private var editorExitSaveInProgress = false
+    private lateinit var relinkDocumentPicker: ActivityResultLauncher<Array<String>>
+    private val pendingOfflineRelinks = mutableListOf<NativeOfflineAsset>()
+
+    /** Keep the fallback page paused until the newly requested editor document finishes loading. */
+    private var pendingEditorPageLoad = false
 
     /**
      * 面板层级（由 JS 通过 NCEngine.setPanelDepth 推送）。
@@ -45,20 +71,52 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        relinkDocumentPicker = registerForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            val asset = pendingOfflineRelinks.firstOrNull()
+            val draftFile = activeDraftFile
+            if (uri != null && asset != null && !draftFile.isNullOrBlank()) {
+                lifecycleScope.launch {
+                    val coordinator = sessionCoordinator
+                    // Freeze WebView timers while the shared editor is changed and its draft is saved.
+                    webView.onPause()
+                    webView.pauseTimers()
+                    val result = coordinator?.relinkAsset(draftFile, asset.assetId, uri)
+                        ?: NativeMediaRelinkResult(false, "工程会话不可用")
+                    if (result.engineStateSafe) {
+                        webView.onResume()
+                        webView.resumeTimers()
+                    } else {
+                        nativeUiShowing = true
+                        webView.visibility = android.view.View.GONE
+                        nativeComposeView.visibility = android.view.View.VISIBLE
+                        androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
+                            .setTitle("工程状态无法确认")
+                            .setMessage("引擎回滚失败。为避免进一步损坏工程，请退出 NairoClip 并重新启动；不要继续编辑或保存当前工程。")
+                            .setCancelable(false)
+                            .setPositiveButton("退出应用") { _, _ -> finishAffinity() }
+                            .show()
+                    }
+                    android.widget.Toast.makeText(
+                        this@MainActivity,
+                        result.message + (result.warning?.let { "；" + it } ?: ""),
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    if (result.success) pendingOfflineRelinks.removeAt(0)
+                    if (result.engineStateSafe) showNextOfflineRelinkPrompt()
+                }
+            } else if (uri == null) {
+                pendingOfflineRelinks.clear()
+                android.widget.Toast.makeText(this, "未选择文件，素材仍保持离线状态；可重新打开草稿后处理", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+        nativeUiPreviewEnabled = intent.getBooleanExtra(EXTRA_ENABLE_NATIVE_NON_EDITOR_UI, false)
 
         // libnc_jni.so：NativeEngineBridge 里 external 方法的实现
         NativeEngineBridge.loadLibrary()
-        /* ---- 崩溃捕获（§8.1 第 3 条）----
-           在 loadLibrary 之后立刻装 —— 越早越好，
-           晚装的这段时间里崩了就抓不到。
-           日志目录用 filesDir：应用私有，不需要存储权限。 */
-        try {
-            val crashDir = filesDir.absolutePath
-            val ok = NativeEngineBridge.installCrashHandler(crashDir)
-            if (ok) android.util.Log.i("NcCrash", "崩溃处理器已安装: $crashDir/crash.log")
-        } catch (e: Throwable) {
-            android.util.Log.w("NcCrash", "安装失败（不影响启动）", e)
-        }
+        // Crash handler registration is deferred until the bridge has been
+        // created and bound below; the companion forwarder has no instance yet.
 
         /* ---- 先算基准预算（内存压力回调要用它算下调比例）----
            必须早于 memoryGuard 创建：否则在 66~170 行之间若收到
@@ -162,11 +220,78 @@ class MainActivity : AppCompatActivity() {
                 view: WebView,
                 request: android.webkit.WebResourceRequest
             ) = assetLoader.shouldInterceptRequest(request.url)
+
+            override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: android.webkit.WebResourceRequest
+            ): Boolean {
+                val url = request.url
+                val isHomeReturn = request.isForMainFrame &&
+                    url.host == "appassets.androidplatform.net" &&
+                    url.path?.endsWith("/assets/pages/01-home.html") == true
+                if (nativeUiPreviewEnabled && !nativeUiShowing &&
+                    activeDraftFile != null && isHomeReturn
+                ) {
+                    saveEditorDraftAndShowNativeHome()
+                    return true
+                }
+                return false
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                super.onPageFinished(view, url)
+                val uri = android.net.Uri.parse(url)
+                val isEditorDocument = uri.host == "appassets.androidplatform.net" &&
+                    uri.path?.endsWith("/assets/pages/10-editor.html") == true
+                if (pendingEditorPageLoad && isEditorDocument) {
+                    // Resume timers only after the old fallback document has been replaced.
+                    // Otherwise its delayed JS callbacks can mutate the newly prepared project.
+                    pendingEditorPageLoad = false
+                    nativeUiShowing = false
+                    view.visibility = android.view.View.VISIBLE
+                    view.onResume()
+                    view.resumeTimers()
+                    showNextOfflineRelinkPrompt()
+                }
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: android.webkit.WebResourceRequest,
+                error: WebResourceErrorCompat
+            ) {
+                super.onReceivedError(view, request, error)
+                handleEditorDocumentLoadFailure(view, request.isForMainFrame, request.url)
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView,
+                request: android.webkit.WebResourceRequest,
+                errorResponse: android.webkit.WebResourceResponse
+            ) {
+                super.onReceivedHttpError(view, request, errorResponse)
+                // HTTP 4xx/5xx responses do not reliably arrive through onReceivedError.
+                handleEditorDocumentLoadFailure(view, request.isForMainFrame, request.url)
+            }
         }
 
         val eng = NativeEngineBridge(applicationContext, ::updatePanelDepth)
         engine = eng
+        sessionCoordinator = NativeNonEditorSessionCoordinator(applicationContext, eng)
         webView.addJavascriptInterface(eng, "NCEngine")
+        webView.addJavascriptInterface(
+            NativeConsentHostBridge(this) {
+                val current = webView.url
+                if (nativeUiPreviewEnabled &&
+                    !nativeConsentGatePassed &&
+                    current?.startsWith("https://appassets.androidplatform.net/assets/pages/01-home.html") == true
+                ) {
+                    nativeConsentGatePassed = true
+                    showNativeHome()
+                }
+            },
+            "NCNativeHost"
+        )
         /* 登记实例供 Surface 相关 companion 方法转发（P6）。
            必须在 WebView 加载页面之前 —— JS 一加载就可能请求帧。
 
@@ -179,18 +304,19 @@ class MainActivity : AppCompatActivity() {
             "帧缓存预算 ${cacheBudget / (1024 * 1024)} MB " +
             "（memoryClass=${(getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).memoryClass}MB）")
         NativeEngineBridge.bindInstance(eng, cacheBudget)
+        /* 崩溃处理器依赖已绑定的 bridge 实例；不能在 nativeCreate/bind 前调用。 */
+        try {
+            val crashDir = filesDir.absolutePath
+            val ok = NativeEngineBridge.installCrashHandler(crashDir)
+            if (ok) android.util.Log.i("NcCrash", "崩溃处理器已安装: $crashDir/crash.log")
+            else android.util.Log.w("NcCrash", "崩溃处理器未安装（不影响启动）")
+        } catch (e: Throwable) {
+            android.util.Log.w("NcCrash", "安装失败（不影响启动）", e)
+        }
         webView.addJavascriptInterface(NativeAuthBridge(this, webView), "NCAndroid")
         /* 预览区坐标桥（P6）：JS 上报预览区位置，SurfaceView 据此定位。
            独立命名空间，不与认证桥混用。 */
         webView.addJavascriptInterface(PreviewBridge(this, webView), "NCPreview")
-
-        /* 入口用**页面版**而不是静态版。
-           assets/nairoclip-home.html 是 make_static.py / make_pages_static.py
-           导出的单文件快照（数据在构建时冻结，engine_static.js 只读）。
-           页面版 pages/01-home.html 走 engine.js → window.NCEngine，
-           才有真实的编辑/预览/导出能力。
-           两者都在 assets 里：pages/ 由 Gradle 的 syncMobileUi 从 mobile/ 同步。 */
-        webView.loadUrl("https://appassets.androidplatform.net/assets/pages/01-home.html")
 
         /* 返回键 / 侧滑返回。
            语义：面板开着时先关面板（退一层），关到没有面板才让系统退出。
@@ -198,6 +324,14 @@ class MainActivity : AppCompatActivity() {
            所以这里一处拦截即可覆盖两种入口。 */
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                // Compose BackHandler owns inner native routes. At native HOME,
+                // do not query the paused/hidden WebView; fall through to Android.
+                if (nativeUiShowing) {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
+                    return
+                }
                 /* 按层级由内到外退：三级面板 → 二级工具栏 → 系统退出。
                    一次只退一层，符合用户对「返回上一步」的预期。 */
                 if (panelDepth > 0) {
@@ -256,19 +390,286 @@ class MainActivity : AppCompatActivity() {
         // WebView 背景透明：让下层 Surface 的画面透出来
         webView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         root.addView(webView)
+
+        // Compose non-editor routes are opt-in preview only. The WebView remains
+        // the formal entry and first runs the existing versioned legal-consent gate.
+        nativeComposeView = ComposeView(this).apply {
+            visibility = android.view.View.GONE
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            if (nativeUiPreviewEnabled) {
+                setContent {
+                    NativeNonEditorUi(
+                        refreshKey = nativeUiRefreshKey,
+                        engineBridge = engine,
+                        onOpenEditor = ::launchNativeEditor
+                    )
+                }
+            }
+        }
+        root.addView(nativeComposeView)
         setContentView(root)
+
+        // Load only after the host hierarchy and NCNativeHost bridge are ready.
+        webView.loadUrl("https://appassets.androidplatform.net/assets/pages/01-home.html")
+    }
+
+    private fun handleEditorDocumentLoadFailure(
+        view: WebView,
+        isMainFrame: Boolean,
+        uri: android.net.Uri
+    ) {
+        val isEditorDocument = isMainFrame &&
+            uri.host == "appassets.androidplatform.net" &&
+            uri.path?.endsWith("/assets/pages/10-editor.html") == true
+        if (!pendingEditorPageLoad || !isEditorDocument) return
+
+        pendingEditorPageLoad = false
+        // Keep the native home available and the failed WebView document paused.
+        // The prepared draft remains addressable so the user can retry.
+        nativeUiShowing = true
+        view.stopLoading()
+        view.onPause()
+        view.pauseTimers()
+        view.visibility = android.view.View.GONE
+        nativeUiRefreshKey += 1
+        nativeComposeView.visibility = android.view.View.VISIBLE
+        android.widget.Toast.makeText(
+            this,
+            "编辑器页面加载失败，工程草稿已保留；请重试打开",
+            android.widget.Toast.LENGTH_LONG
+        ).show()
+    }
+
+    private fun showNativeHome() {
+        if (!nativeUiPreviewEnabled || !this::nativeComposeView.isInitialized) return
+        nativeUiShowing = true
+        if (this::webView.isInitialized) {
+            webView.stopLoading()
+            webView.onPause()
+            webView.pauseTimers()
+            webView.visibility = android.view.View.GONE
+        }
+        nativeUiRefreshKey += 1
+        nativeComposeView.visibility = android.view.View.VISIBLE
+    }
+
+    private fun showNextOfflineRelinkPrompt() {
+        val asset = pendingOfflineRelinks.firstOrNull() ?: return
+        val mimeTypes = when (asset.mediaType) {
+            "video" -> arrayOf("video/*")
+            "audio" -> arrayOf("audio/*")
+            "image" -> arrayOf("image/*")
+            else -> arrayOf("video/*", "audio/*", "image/*")
+        }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("素材文件缺失")
+            .setMessage("“" + asset.name + "”无法在原路径找到。请选择对应的原始文件；系统会校验已记录的内容摘要，并保留原素材 ID 与片段引用。")
+            .setPositiveButton("选择文件") { _, _ -> relinkDocumentPicker.launch(mimeTypes) }
+            .setNegativeButton("稍后处理") { _, _ -> pendingOfflineRelinks.clear() }
+            .show()
+    }
+
+    private fun launchNativeEditor(request: NativeEditorLaunchRequest) {
+        val coordinator = sessionCoordinator ?: return
+        if (editorHandoffInProgress) return
+        editorHandoffInProgress = true
+        lifecycleScope.launch {
+            try {
+                val result = coordinator.prepareForEditor(
+                request = request,
+                pauseFallback = {
+                    withContext(Dispatchers.Main.immediate) {
+                        webView.stopLoading()
+                        webView.onPause()
+                        webView.pauseTimers()
+                        webView.visibility = android.view.View.GONE
+                        true
+                    }
+                },
+                resumeFallback = {
+                    withContext(Dispatchers.Main.immediate) {
+                        nativeUiShowing = false
+                        // A failed handoff may have reset/replaced the engine.
+                        // Never let WebView fallback save into a stale draft identity.
+                        activeDraftFile = null
+                        nativeComposeView.visibility = android.view.View.GONE
+                        webView.visibility = android.view.View.VISIBLE
+                        webView.onResume()
+                        webView.resumeTimers()
+                    }
+                }
+            )
+            if (!result.success) {
+                android.widget.Toast.makeText(this@MainActivity, result.message, android.widget.Toast.LENGTH_LONG).show()
+                return@launch
+            }
+
+            activeDraftFile = result.savedDraftFile ?: request.projectFile
+            // Keep the old home document paused/hidden until WebView confirms that
+            // the editor document has replaced it. This closes a stale-JS race window.
+            pendingEditorPageLoad = true
+            nativeComposeView.visibility = android.view.View.GONE
+            webView.visibility = android.view.View.GONE
+            if (request.templateId?.isNotBlank() == true && !result.hasPartialImportFailure) {
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    result.message,
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+            if (result.hasPartialImportFailure) {
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    result.message + "；失败素材：" + result.failedMaterials.joinToString("、"),
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+            if (result.missingMaterials.isNotEmpty()) {
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    "草稿中有素材文件缺失：" + result.missingMaterials.joinToString("、") +
+                        "。工程已打开，可继续编辑；缺失素材相关片段可能无法预览或导出。",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+            if (result.missingMaterials.isNotEmpty()) {
+                val draftFile = activeDraftFile
+                if (!draftFile.isNullOrBlank()) {
+                    // Populate the prompt queue before navigation starts; onPageFinished
+                    // consumes it only after the editor document is ready.
+                    pendingOfflineRelinks.clear()
+                    pendingOfflineRelinks.addAll(
+                        sessionCoordinator?.listMissingAssets(draftFile).orEmpty()
+                    )
+                }
+            }
+                webView.loadUrl("https://appassets.androidplatform.net/assets/pages/10-editor.html")
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                if (pendingEditorPageLoad) {
+                    pendingEditorPageLoad = false
+                    nativeUiShowing = true
+                    nativeComposeView.visibility = android.view.View.VISIBLE
+                }
+                throw error
+            } catch (error: Throwable) {
+                if (pendingEditorPageLoad) {
+                    pendingEditorPageLoad = false
+                    nativeUiShowing = true
+                    nativeComposeView.visibility = android.view.View.VISIBLE
+                }
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    "打开编辑器失败：${error.message ?: "未知错误"}",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            } finally {
+                editorHandoffInProgress = false
+            }
+        }
+    }
+
+    private fun saveEditorDraftAndShowNativeHome() {
+        val fileName = activeDraftFile ?: return
+        if (editorExitSaveInProgress) return
+        editorExitSaveInProgress = true
+        webView.stopLoading()
+        webView.onPause()
+        webView.pauseTimers()
+        lifecycleScope.launch {
+            try {
+                val saved = sessionCoordinator?.saveCurrentDraft(fileName)
+                if (saved == null) {
+                    // Do not leave the editor if its latest state cannot be persisted.
+                    webView.visibility = android.view.View.VISIBLE
+                    webView.onResume()
+                    webView.resumeTimers()
+                    android.widget.Toast.makeText(
+                        this@MainActivity,
+                        "草稿保存失败，仍停留在编辑器；请重试后再退出",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    return@launch
+                }
+                activeDraftFile = saved.fileName
+                showNativeHome()
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                webView.visibility = android.view.View.VISIBLE
+                webView.onResume()
+                webView.resumeTimers()
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    "草稿保存失败，仍停留在编辑器：${error.message ?: "未知错误"}",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            } finally {
+                editorExitSaveInProgress = false
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (this::webView.isInitialized && webView.visibility == android.view.View.VISIBLE) {
+            webView.onResume()
+            webView.resumeTimers()
+        }
+    }
+
+    override fun onPause() {
+        if (this::webView.isInitialized && webView.visibility == android.view.View.VISIBLE) {
+            webView.onPause()
+            webView.pauseTimers()
+            // Persist the active editor project when the app backgrounds. The
+            // coordinator serializes this with handoff/save operations.
+            val fileName = activeDraftFile
+            val coordinator = sessionCoordinator
+            if (nativeUiPreviewEnabled && fileName != null && coordinator != null) {
+                lifecycleScope.launch {
+                    runCatching { coordinator.saveCurrentDraft(fileName) }
+                        .onFailure { android.util.Log.w("NcDraft", "后台保存草稿失败", it) }
+                }
+            }
+        }
+        super.onPause()
     }
 
     override fun onDestroy() {
+        // Stop platform callbacks before releasing the engine they forward to.
         memoryGuard?.let { unregisterComponentCallbacks(it) }
         memoryGuard = null
-        engine?.release()
-        engine = null
+
         if (this::webView.isInitialized) {
+            // Prevent new page work from being scheduled while native resources
+            // and the JavaScript bridge are being torn down.
+            webView.stopLoading()
             webView.removeJavascriptInterface("NCEngine")
             webView.removeJavascriptInterface("NCAndroid")
+            webView.removeJavascriptInterface("NCPreview")
+            webView.removeJavascriptInterface("NCNativeHost")
+        }
+
+        // SurfaceView owns an ANativeWindow reference in JNI. Detach it while
+        // the bound bridge is still alive; do not rely solely on the eventual
+        // SurfaceHolder callback, whose ordering relative to Activity teardown
+        // is not guaranteed.
+        NativeEngineBridge.detachSurface()
+        NativeEngineBridge.unregisterTextRasterizer()
+
+        // release() is terminal and synchronized with bridge calls/watchdog.
+        engine?.release()
+        engine = null
+
+        if (this::webView.isInitialized) {
             webView.destroy()
         }
+        sessionCoordinator = null
         super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_ENABLE_NATIVE_NON_EDITOR_UI =
+            "com.nairoclip.app.extra.ENABLE_NATIVE_NON_EDITOR_UI"
     }
 }

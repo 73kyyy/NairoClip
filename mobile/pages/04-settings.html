@@ -45,29 +45,9 @@
         <svg class="i chev"><use href="#i-chevron-right"/></svg>
       </button>
       <div class="acc-body">
-        <div class="line">语言
-          <select class="sel" id="sel-lang">
-            <option value="zh-CN">简体中文</option>
-            <option value="zh-TW">繁體中文</option>
-            <option value="en-US">English</option>
-          </select>
-        </div>
-        <div class="line">外观
-          <select class="sel" id="sel-theme">
-            <option value="auto">跟随系统</option>
-            <option value="dark">深色</option>
-            <option value="light">浅色</option>
-          </select>
-        </div>
-        <div class="line">启动时打开
-          <select class="sel" id="sel-start">
-            <option value="home">首页</option>
-            <option value="last">上次的工程</option>
-          </select>
-        </div>
-        <div class="line">显示新手引导
-          <button class="sw" id="sw-guide" aria-pressed="true"></button>
-        </div>
+        <div class="line">界面语言<span class="val">简体中文（多语言未接入）</span></div>
+        <div class="line">外观<span class="val">深色（当前 WebView 页面固定）</span></div>
+        <div class="line">启动入口<span class="val">首页（固定）</span></div>
       </div>
     </div>
 
@@ -79,16 +59,7 @@
         <svg class="i chev"><use href="#i-chevron-right"/></svg>
       </button>
       <div class="acc-body">
-        <div class="line">草稿提醒
-          <button class="sw" id="sw-draft" aria-pressed="false"></button>
-        </div>
-        <div class="line">导出完成提醒
-          <button class="sw" id="sw-export" aria-pressed="true"></button>
-        </div>
-        <div class="line">会员与活动
-          <button class="sw" id="sw-promo" aria-pressed="false"></button>
-        </div>
-        <div class="line note-line">通知权限需在系统设置中开启，应用内仅控制是否发送。</div>
+        <div class="line note-line">草稿、导出完成及会员活动的通知投递服务尚未接入，当前没有可生效的通知开关。</div>
       </div>
     </div>
 
@@ -101,12 +72,11 @@
         <svg class="i chev"><use href="#i-chevron-right"/></svg>
       </button>
       <div class="acc-body">
-        <div class="line">草稿工程<span class="val" id="st-draft">—</span></div>
+        <div class="line">当前工程<span class="val" id="st-draft">—</span></div>
         <div class="line">AI 模型<span class="val" id="st-model">—</span></div>
-        <div class="line">代理视频<span class="val" id="st-proxy">—</span></div>
+        <div class="line">代理视频<span class="val" id="st-proxy">尚未接入</span></div>
         <div class="bar"><i id="st-bar" style="width:0%"></i></div>
         <div class="line note-line" id="st-note">读取中…</div>
-        <button class="line" id="row-clear-cache">清理缓存<span class="val" id="cache-val">—</span></button>
       </div>
     </div>
 
@@ -118,15 +88,12 @@
         <svg class="i chev"><use href="#i-chevron-right"/></svg>
       </button>
       <div class="acc-body">
-        <div class="line">素材处理<span class="val">仅本机</span></div>
-        <div class="line">上传联网素材
-          <button class="sw" id="sw-network" aria-pressed="false"></button>
-        </div>
+        <div class="line">工程与导入素材<span class="val">应用私有目录</span></div>
+        <div class="line note-line">Android 系统云备份或换机迁移可能按系统策略包含应用私有数据。</div>
+        <div class="line note-line">当前页面未提供素材联网上传开关；联网功能以实际入口和隐私说明为准。</div>
         <button class="line" data-doc="privacy">隐私政策<span class="val">›</span></button>
-        <button class="line" data-doc="aiNotice" data-sec="5">AI 标识与日志留存<span class="val">›</span></button>
-        <button class="line" id="row-perm">权限管理<span class="val">›</span></button>
-        <button class="line" id="row-export-data">导出我的数据<span class="val">›</span></button>
-        <button class="line danger" id="row-wipe">清除本地数据<span class="val">›</span></button>
+        <button class="line" data-doc="aiNotice">AI 生成内容标识说明<span class="val">›</span></button>
+        <div class="line note-line">权限由系统文件选择器和 Android 系统管理；账户数据导出与一键清除功能尚未接入。</div>
       </div>
     </div>
 
@@ -140,7 +107,7 @@
       <div class="acc-body">
         <button class="line" id="row-faq">常见问题<span class="val">›</span></button>
         <button class="line" id="row-feedback">意见反馈<span class="val">›</span></button>
-        <button class="line" id="row-update">检查更新<span class="val" id="update-val">—</span></button>
+        <div class="line">应用更新<span class="val">更新服务尚未接入</span></div>
         <button class="line" id="row-logs">诊断日志<span class="val">›</span></button>
       </div>
     </div>
@@ -161,11 +128,10 @@
         <button class="line" data-doc="aiModels">AI 功能与模型说明<span class="val">›</span></button>
         <button class="line" data-doc="terms">用户协议<span class="val">›</span></button>
         <button class="line" data-doc="copyright">版权与许可<span class="val">›</span></button>
-        <button class="line" data-doc="copyright" data-sec="2">第三方组件<span class="val">›</span></button>
       </div>
     </div>
 
-    <div class="copy">© 2026 NairoClip · 纯本地处理，素材不上传</div>
+    <div class="copy">© 2026 NairoClip · 工程与导入素材保存在应用私有目录；系统备份可能包含</div>
   </div>
 </div>
 

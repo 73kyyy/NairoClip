@@ -25,14 +25,16 @@
     setTimeout(() => d.remove(), 2200);
   }
 
-  /** 读日志：优先原生桥，回退到「没有」。 */
+  /** 区分“桥接不可用”和“桥接可用但没有日志”，避免把读取失败说成没有崩溃。 */
   function readLog() {
     try {
       if (window.NCAndroid && typeof window.NCAndroid.readCrashLog === 'function') {
-        return window.NCAndroid.readCrashLog() || '';
+        return { available: true, text: window.NCAndroid.readCrashLog() || '' };
       }
-    } catch (e) { /* 落到空 */ }
-    return '';
+    } catch (e) {
+      return { available: false, text: '' };
+    }
+    return { available: false, text: '' };
   }
 
   async function copyText(t) {
@@ -56,12 +58,18 @@
   }
 
   function paint() {
-    const text = readLog();
+    const result = readLog();
+    const text = result.text;
     const box = $('cl-content');
 
+    if (!result.available) {
+      box.textContent = '当前宿主未提供诊断日志读取接口，暂时无法读取崩溃记录。';
+      box.className = 'cl-empty';
+      return;
+    }
     if (!text.trim()) {
       box.innerHTML = '<div class="cl-empty">' +
-        '没有崩溃记录。<br>应用最近没有异常退出。</div>';
+        '当前没有崩溃日志记录。</div>';
       return;
     }
 
@@ -88,9 +96,13 @@
     clearBtn.addEventListener('click', () => {
       try {
         if (window.NCAndroid && typeof window.NCAndroid.clearCrashLog === 'function') {
-          window.NCAndroid.clearCrashLog();
-          toast('已清除');
-          paint();
+          const cleared = window.NCAndroid.clearCrashLog();
+          if (cleared === true) {
+            toast('已清除');
+            paint();
+          } else {
+            toast('清除失败');
+          }
           return;
         }
       } catch (e) { /* 忽略 */ }

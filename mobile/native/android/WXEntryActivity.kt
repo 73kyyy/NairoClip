@@ -57,34 +57,43 @@ class WXEntryActivity : Activity(), IWXAPIEventHandler {
     }
 
     override fun onResp(resp: BaseResp?) {
-        val callback = NativeAuthBridge.pendingWeChatAuth
         try {
-            if (resp is SendAuth.Resp) {
-                when (resp.errCode) {
-                    BaseResp.ErrCode.ERR_OK -> {
-                        val code = resp.code
-                        val state = resp.state
-                        if (code.isNullOrBlank()) {
-                            callback?.invoke(NativeAuthBridge.Result(
-                                ok = false, error = "微信未返回授权码"
-                            ))
-                        } else {
-                            // state 必须与发起时一致，防 CSRF
-                            fetchViaBackend(code, state, callback)
-                        }
-                    }
-                    BaseResp.ErrCode.ERR_USER_CANCEL ->
-                        callback?.invoke(NativeAuthBridge.Result(ok = false, error = "用户取消"))
-                    BaseResp.ErrCode.ERR_AUTH_DENIED ->
-                        callback?.invoke(NativeAuthBridge.Result(ok = false, error = "用户拒绝授权"))
-                    else ->
-                        callback?.invoke(NativeAuthBridge.Result(
-                            ok = false, error = "微信授权失败（${resp.errCode}: ${resp.errStr}）"
+            if (resp !is SendAuth.Resp) {
+                Log.w("WXEntry", "Ignoring non-auth WeChat response")
+                return
+            }
+
+            // A stale callback must never consume or clear a newer authorization request.
+            // Match the SDK response state and consume the pair atomically.
+            val pending = NativeAuthBridge.takePendingWeChatAuth(resp.state)
+            val callback = pending?.first
+            val requestState = pending?.second
+            if (callback == null || requestState == null) {
+                Log.w("WXEntry", "Ignoring stale or unmatched WeChat authorization response")
+                return
+            }
+
+            when (resp.errCode) {
+                BaseResp.ErrCode.ERR_OK -> {
+                    val code = resp.code
+                    if (code.isNullOrBlank()) {
+                        callback.invoke(NativeAuthBridge.Result(
+                            ok = false, error = "微信未返回授权码"
                         ))
+                    } else {
+                        fetchViaBackend(code, requestState, callback)
+                    }
                 }
+                BaseResp.ErrCode.ERR_USER_CANCEL ->
+                    callback.invoke(NativeAuthBridge.Result(ok = false, error = "用户取消"))
+                BaseResp.ErrCode.ERR_AUTH_DENIED ->
+                    callback.invoke(NativeAuthBridge.Result(ok = false, error = "用户拒绝授权"))
+                else ->
+                    callback.invoke(NativeAuthBridge.Result(
+                        ok = false, error = "微信授权失败（${resp.errCode}: ${resp.errStr}）"
+                    ))
             }
         } finally {
-            NativeAuthBridge.pendingWeChatAuth = null
             finish()
         }
     }

@@ -95,10 +95,23 @@
      弹窗会盖在上面；但为了让「未同意」时也看不到草稿列表，
      这里在 load 前就把内容区藏起来（同意后再放行）。 */
   (function () {
+    function notifyNativeHomeReady() {
+      try {
+        if (window.NCNativeHost && typeof window.NCNativeHost.onConsentAccepted === 'function') {
+          window.NCNativeHost.onConsentAccepted();
+        }
+      } catch (e) {}
+    }
     var masked = NCConsent.gate({
-      onAccept: function () { document.body.classList.remove('consent-pending'); }
+      onAccept: function () {
+        document.body.classList.remove('consent-pending');
+        // Let the consent sheet's own close animation/removal finish before
+        // pausing the WebView timers and handing visibility to Compose.
+        window.setTimeout(notifyNativeHomeReady, 220);
+      }
     });
     if (masked) document.body.classList.add('consent-pending');
+    else notifyNativeHomeReady();
   })();
 </script>
 </body>
