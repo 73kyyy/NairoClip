@@ -86,6 +86,9 @@ fun NativeNonEditorUi(
     var selectedPlan by remember { mutableStateOf("monthly") }
     var selectedCategory by remember { mutableStateOf("全部") }
     var projectName by remember { mutableStateOf("我的项目") }
+    var projectAspectRatio by remember { mutableStateOf("9:16") }
+    var projectResolution by remember { mutableStateOf("1080P") }
+    var projectFrameRate by remember { mutableStateOf("30") }
     var feedback by remember { mutableStateOf("") }
     var faqExpanded by remember { mutableStateOf(-1) }
     var drafts by remember { mutableStateOf(emptyList<NativeDraft>()) }
@@ -205,7 +208,15 @@ fun NativeNonEditorUi(
                     onSearch = { draftSearch = it },
                     onDraft = { id -> onOpenEditor(NativeEditorLaunchRequest(NativeEditorEntryMode.OPEN_DRAFT, projectFile = id)) }
                 )
-                NcRoute.CREATE -> CreateProjectScreen(projectName, { projectName = it },
+                NcRoute.CREATE -> CreateProjectScreen(
+                    name = projectName,
+                    onName = { projectName = it },
+                    ratio = projectAspectRatio,
+                    onRatio = { projectAspectRatio = it },
+                    resolution = projectResolution,
+                    onResolution = { projectResolution = it },
+                    frameRate = projectFrameRate,
+                    onFrameRate = { projectFrameRate = it },
                     onBack = { route = NcRoute.HOME }, onCreate = { request ->
                         route = NcRoute.HOME
                         onOpenEditor(request)
@@ -543,7 +554,18 @@ fun NativeNonEditorUi(
     NcAction("跳过导入，创建空白项目", onCreateEmpty)
 }
 
-@Composable private fun CreateProjectScreen(name: String, onName: (String) -> Unit, onBack: () -> Unit, onCreate: (NativeEditorLaunchRequest) -> Unit) =
+@Composable private fun CreateProjectScreen(
+    name: String,
+    onName: (String) -> Unit,
+    ratio: String,
+    onRatio: (String) -> Unit,
+    resolution: String,
+    onResolution: (String) -> Unit,
+    frameRate: String,
+    onFrameRate: (String) -> Unit,
+    onBack: () -> Unit,
+    onCreate: (NativeEditorLaunchRequest) -> Unit
+) =
     SimplePage("新建项目", onBack) {
         OutlinedTextField(
             value = name,
@@ -552,19 +574,16 @@ fun NativeNonEditorUi(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true
         )
-        var ratio by remember { mutableStateOf("9:16") }
-        var resolution by remember { mutableStateOf("1080P") }
-        var fps by remember { mutableStateOf("30") }
-        NcOptionRow("画面比例", listOf("9:16","16:9","1:1","4:3"), ratio) { ratio = it }
-        NcOptionRow("分辨率", listOf("1080P","2K","4K"), resolution) { resolution = it }
-        NcOptionRow("帧率", listOf("24","30","60"), fps) { fps = it }
+        NcOptionRow("画面比例", listOf("9:16","16:9","1:1","4:3"), ratio, onRatio)
+        NcOptionRow("分辨率", listOf("1080P","2K","4K"), resolution, onResolution)
+        NcOptionRow("帧率", listOf("24","30","60"), frameRate, onFrameRate)
         NcAction("创建项目") {
             onCreate(NativeEditorLaunchRequest(
                 mode = NativeEditorEntryMode.NEW_PROJECT,
                 projectName = name.trim().ifBlank { "我的项目" },
                 aspectRatio = ratio,
                 resolution = resolution,
-                frameRate = fps
+                frameRate = frameRate
             ))
         }
     }
