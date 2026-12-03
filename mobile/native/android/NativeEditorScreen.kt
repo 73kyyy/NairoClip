@@ -3647,8 +3647,8 @@ private fun NativeToolBar(
     onToolSelected: (String) -> Unit,
     onSubToolSelected: (String, String) -> Unit
 ) {
-    // Mirror the complete first-level inventory from mobile/assets/editor.js (L1).
-    // Unsupported native commands remain reachable through the retained WebView fallback.
+    // Keep source-defined L2 actions and the native-only editor entries in one
+    // horizontal level. Missing command wiring must never force the L2 UI to WebView.
     val tools = NativeEditorToolbarSpec.categories
     Row(
         modifier = Modifier
@@ -3667,7 +3667,7 @@ private fun NativeToolBar(
     ) {
         tools.forEach { category ->
             val tool = category.name
-            val subTools = category.subTools
+            val subTools = category.allSubTools
             val selected = activeTool == tool
             val groupRequester = remember { BringIntoViewRequester() }
             Column(
@@ -3722,6 +3722,19 @@ private fun NativeToolBar(
                     ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Box(
+                        modifier = Modifier.size(48.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .clickable { onToolSelected(tool) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_editor_toolbar_back),
+                            contentDescription = "返回一级工具栏",
+                            modifier = Modifier.size(20.dp),
+                            colorFilter = ColorFilter.tint(NcColors.text)
+                        )
+                    }
                     subTools.forEach { subTool ->
                         val subSelected = activeTool == tool && activeSubTool == subTool
                         Column(
