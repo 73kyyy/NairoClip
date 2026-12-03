@@ -1,6 +1,9 @@
 package com.nairoclip.app
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,16 +29,23 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal enum class NativeFeatureControlKind { SLIDER, SWITCH, SEGMENT, COLOR, NUMBER, TEXT, ACTION }
 
@@ -54,6 +64,8 @@ internal data class NativeEditorFeaturePanelSpec(
     val title: String,
     val controls: List<NativeFeatureControlSpec> = emptyList(),
     val gridItems: List<String> = emptyList(),
+    val gridAssetPaths: List<String> = emptyList(),
+    val maskGlyphs: Boolean = false,
     val pageNames: List<String> = emptyList(),
     val showCurve: Boolean = false,
     val note: String? = null,
@@ -82,8 +94,10 @@ private fun panel(
     reset: Boolean = false
 ) = NativeEditorFeaturePanelSpec(title, controls.toList(), pageNames = pages, showCurve = curve, note = note, showReset = reset)
 
-private fun grid(title: String, items: List<String>, note: String? = null) =
-    NativeEditorFeaturePanelSpec(title, gridItems = items, note = note)
+private fun gridAssets(prefix: String, ids: List<Int>) = ids.map { "static/grid/${prefix}_${it}.jpg" }
+
+private fun grid(title: String, items: List<String>, assets: List<String> = emptyList(), note: String? = null, maskGlyphs: Boolean = false) =
+    NativeEditorFeaturePanelSpec(title, gridItems = items, gridAssetPaths = assets, maskGlyphs = maskGlyphs, note = note)
 
 /**
  * Native presentation catalogue for every repository-defined L2 action.
@@ -127,19 +141,19 @@ internal object NativeEditorFeaturePanelCatalog {
         ("画中画" to "新增画中画") to panel("新增画中画", action("添加画中画轨道"), note = "从媒体素材中选择要叠加的视频或图片"),
         ("画中画" to "画面") to panel("画面", slider("缩放", .1f, 4f, 1f, "x"), slider("X 位移", -1f, 1f, 0f), slider("Y 位移", -1f, 1f, 0f), slider("旋转", -180f, 180f, 0f, "°"), segment("锚点", "左上", "上中", "右上", "左中", "中心", "右中", "左下", "下中", "右下")),
         ("画中画" to "混合模式") to NativeEditorFeaturePanelSpec(title = "混合模式", controls = listOf(slider("不透明度", 0f, 100f, 100f, "%")), gridItems = listOf("正常", "滤色", "叠加", "变暗", "强光", "正片叠底", "变亮", "颜色减淡", "颜色加深", "线性加深", "线性减淡", "柔光", "线性光", "点光", "差值", "排除")),
-        ("画中画" to "蒙版") to grid("画中画蒙版", listOf("线性", "镜面", "圆形", "矩形", "星形", "爱心")),
+        ("画中画" to "蒙版") to grid("画中画蒙版", listOf("线性", "镜面", "圆形", "矩形", "星形", "爱心"), maskGlyphs = true),
 
-        ("特效" to "画面特效") to grid("画面特效", listOf("故障", "分屏", "镜像", "旋转模糊", "扫描线", "RGB 分离", "闪光", "马赛克")),
-        ("特效" to "人物特效") to grid("人物特效", listOf("抖动", "放大", "边缘检测", "瘦身", "发光轮廓")),
-        ("特效" to "氛围特效") to grid("氛围特效", listOf("雪花", "下雨", "光斑", "老电影", "星光")),
-        ("特效" to "动感特效") to grid("动感特效", listOf("缩放冲击", "甩镜", "变速闪烁", "节奏律动", "运动模糊")),
+        ("特效" to "画面特效") to grid("画面特效", listOf("故障", "分屏", "镜像", "旋转模糊", "扫描线", "RGB 分离", "闪光", "马赛克"), assets = gridAssets("effect", listOf(13, 14, 15, 16, 17, 18, 29, 30))),
+        ("特效" to "人物特效") to grid("人物特效", listOf("抖动", "放大", "边缘检测", "瘦身", "发光轮廓"), assets = gridAssets("effect", listOf(31, 32, 33, 34, 35))),
+        ("特效" to "氛围特效") to grid("氛围特效", listOf("雪花", "下雨", "光斑", "老电影", "星光"), assets = gridAssets("effect", listOf(19, 20, 21, 22, 23))),
+        ("特效" to "动感特效") to grid("动感特效", listOf("缩放冲击", "甩镜", "变速闪烁", "节奏律动", "运动模糊"), assets = gridAssets("effect", listOf(24, 25, 26, 27, 28))),
         ("特效" to "转换") to panel("转换", slider("X 位移", -10f, 10f, 0f), slider("Y 位移", -10f, 10f, 0f), slider("缩放", 5f, 1000f, 100f, "%"), slider("旋转", -3600f, 3600f, 0f, "°")),
         ("特效" to "超燃预设") to panel("超燃预设", slider("强度", 10f, 100f, 60f, "%"), action("应用预设"), note = "预设名称由引擎动态提供"),
 
-        ("转场" to "预设转场") to grid("预设转场", listOf("交叉溶解", "淡入黑场", "从黑场淡入", "闪白", "左向擦除", "右向擦除", "上滑", "缩放", "硬切", "色彩叠化", "模糊叠化", "拉远", "旋转", "甩镜", "缩放冲击", "波纹", "液化", "鱼眼", "故障扭曲", "RGB 分离", "信号干扰", "数字噪点", "光晕扫过", "镜头光斑", "曝光闪烁", "圆形擦除", "百叶窗", "马赛克分割", "像素化", "粒子消散", "烟雾过渡", "光点聚散", "胶片闪烁", "老电影划痕转场")),
+        ("转场" to "预设转场") to grid("预设转场", listOf("交叉溶解", "淡入黑场", "从黑场淡入", "闪白", "左向擦除", "右向擦除", "上滑", "缩放", "硬切", "色彩叠化", "模糊叠化", "拉远", "旋转", "甩镜", "缩放冲击", "波纹", "液化", "鱼眼", "故障扭曲", "RGB 分离", "信号干扰", "数字噪点", "光晕扫过", "镜头光斑", "曝光闪烁", "圆形擦除", "百叶窗", "马赛克分割", "像素化", "粒子消散", "烟雾过渡", "光点聚散", "胶片闪烁", "老电影划痕转场"), assets = gridAssets("transition", (0..33).toList())),
         ("转场" to "自定义关键帧") to panel("自定义转场", slider("时长", .2f, 2f, .5f, "s"), pages = listOf("常规", "曲线"), curve = true),
 
-        ("滤镜" to "滤镜库") to grid("滤镜库", listOf("电影", "复古", "清新", "黑白", "赛博", "日系", "胶片", "暖阳", "冷调", "港风", "高级灰", "奶油", "负片")),
+        ("滤镜" to "滤镜库") to grid("滤镜库", listOf("电影", "复古", "清新", "黑白", "赛博", "日系", "胶片", "暖阳", "冷调", "港风", "高级灰", "奶油", "负片"), assets = gridAssets("filter", (1..13).toList())),
         ("滤镜" to "LUT") to panel("LUT 调色", slider("强度", 0f, 100f, 100f, "%"), pages = listOf("常规", "区间"), curve = true),
         ("滤镜" to "应用到全部") to panel("应用到全部", action("应用当前滤镜到全部片段"), note = "一次性批量操作"),
 
@@ -159,7 +173,7 @@ internal object NativeEditorFeaturePanelCatalog {
         ("背景" to "画布样式") to grid("画布样式", listOf("无", "纸纹", "布纹", "磨砂", "网格", "渐变")),
         ("背景" to "填充") to panel("填充", colors("背景色", listOf("#000000", "#FFFFFF", "#232323", "#1B3A46", "#3A2A18", "#2A1B3A")), note = "进入面板时使用随机填充方案"),
 
-        ("蒙版" to "形状") to grid("蒙版形状", listOf("线性", "镜面", "圆形", "矩形", "星形", "爱心")),
+        ("蒙版" to "形状") to grid("蒙版形状", listOf("线性", "镜面", "圆形", "矩形", "星形", "爱心"), maskGlyphs = true),
         ("蒙版" to "羽化") to panel("蒙版羽化", slider("羽化", 0f, 100f, 2f, "%"), toggle("反转蒙版")),
         ("蒙版" to "色度键") to panel("色度键", colors("抠像色", listOf("#00FF00", "#00A8FF", "#0000FF", "#FFFFFF")), slider("内阈值", 0f, 1f, .35f), slider("外阈值", 0f, 1f, .55f), slider("溢色抑制", 0f, 1f, .3f), segment("精度", "快速", "标准", "精细"), toggle("启用抠像")),
 
@@ -216,7 +230,7 @@ internal fun NativeEditorFeaturePanel(
         }
         Column(Modifier.fillMaxWidth().heightIn(max = 184.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (spec.gridItems.isNotEmpty()) NativeFeatureGrid(spec.gridItems)
+            if (spec.gridItems.isNotEmpty()) NativeFeatureGrid(spec.gridItems, spec.gridAssetPaths, spec.maskGlyphs)
             spec.controls.forEach { NativeFeatureControl(it) }
             if (spec.showCurve) NativeFeatureCurvePreview()
             spec.note?.let {
@@ -228,16 +242,31 @@ internal fun NativeEditorFeaturePanel(
 }
 
 @Composable
-private fun NativeFeatureGrid(items: List<String>) {
+private fun NativeFeatureGrid(items: List<String>, assetPaths: List<String>, maskGlyphs: Boolean) {
+    val context = LocalContext.current
     items.chunked(5).forEach { rowItems ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            rowItems.forEach { item ->
+            rowItems.forEachIndexed { rowIndex, item ->
+                val itemIndex = (items.indexOf(item)).coerceAtLeast(0)
+                val assetPath = assetPaths.getOrNull(itemIndex)
+                val bitmap by produceState<Bitmap?>(initialValue = null, key1 = assetPath) {
+                    value = assetPath?.let { path ->
+                        withContext(Dispatchers.IO) {
+                            runCatching { context.assets.open(path).use(BitmapFactory::decodeStream) }.getOrNull()
+                        }
+                    }
+                }
                 Column(Modifier.weight(1f).border(1.dp, Color(0xFF34393D), RoundedCornerShape(9.dp))
                     .background(Color(0xFF24282C), RoundedCornerShape(9.dp)).padding(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.fillMaxWidth().aspectRatio(1f).background(Color(0xFF30363B), RoundedCornerShape(6.dp)),
                         contentAlignment = Alignment.Center) {
-                        Text(item.take(2), color = Color(0xFFB9C0C4), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        when {
+                            bitmap != null -> Image(bitmap!!.asImageBitmap(), contentDescription = item,
+                                modifier = Modifier.fillMaxWidth().aspectRatio(1f), contentScale = ContentScale.Crop)
+                            maskGlyphs -> NativeMaskPresetGlyph(item)
+                            else -> Text(item.take(2), color = Color(0xFFB9C0C4), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        }
                     }
                     Text(item, color = Color(0xFFB5BDC1), fontSize = 9.sp, maxLines = 1, textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 4.dp))
