@@ -646,6 +646,8 @@ fun NativeNonEditorUi(
     onCreateEmpty: () -> Unit,
     onBack: () -> Unit
 ) = SimplePage("填充素材", onBack) {
+    var searchText by rememberSaveable { mutableStateOf("") }
+    var mediaType by rememberSaveable { mutableStateOf("全部") }
     NcMutedText("没有预置或样例素材。导入的文件仅保存在本机应用私有目录。")
     NcAction("从设备导入视频、图片或音频", onImport)
     if (importStatus.isNotBlank()) NcMutedText(importStatus)
@@ -653,31 +655,55 @@ fun NativeNonEditorUi(
     if (assets.isEmpty()) {
         NcMutedText("素材库为空。导入素材后会显示在这里。")
     } else {
-        assets.forEach { asset ->
-            val selected = asset.fileName in selectedFiles
-            Row(
-                Modifier.fillMaxWidth()
-                    .padding(12.dp)
-                    .background(if (selected) NcSurface2 else NcSurface, RoundedCornerShape(10.dp))
-                    .toggleable(
-                        value = selected,
-                        role = Role.Checkbox,
-                        onValueChange = { onToggleAsset(asset.fileName) }
-                    ),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Checkbox(checked = selected, onCheckedChange = null)
-                Column(Modifier.weight(1f)) {
-                    Text(asset.displayName, color = NcText, fontSize = 13.sp)
-                    Text(
-                        "${asset.mimeType} · ${NativeProjectRepository.formatBytes(asset.bytes)}",
-                        color = NcMuted, fontSize = 11.sp
-                    )
+        OutlinedTextField(
+            value = searchText,
+            onValueChange = { searchText = it.take(100) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("搜索素材名称") },
+            placeholder = { Text("输入文件名或关键词") }
+        )
+        NcOptionRow("素材类型", listOf("全部", "视频", "图片", "音频"), mediaType) { mediaType = it }
+        val filteredAssets = assets.filter { asset ->
+            val matchesType = when (mediaType) {
+                "视频" -> asset.mimeType.startsWith("video/")
+                "图片" -> asset.mimeType.startsWith("image/")
+                "音频" -> asset.mimeType.startsWith("audio/")
+                else -> true
+            }
+            matchesType && (searchText.isBlank() || asset.displayName.contains(searchText.trim(), ignoreCase = true))
+        }
+        Text("显示 ${filteredAssets.size} / ${assets.size} 个素材", color = NcMuted, fontSize = 12.sp)
+        if (filteredAssets.isEmpty()) {
+            NcMutedText("没有符合当前搜索和类型筛选条件的素材。")
+        } else {
+            filteredAssets.forEach { asset ->
+                val selected = asset.fileName in selectedFiles
+                Row(
+                    Modifier.fillMaxWidth()
+                        .defaultMinSize(minHeight = 64.dp)
+                        .background(if (selected) NcSurface2 else NcSurface, RoundedCornerShape(10.dp))
+                        .toggleable(
+                            value = selected,
+                            role = Role.Checkbox,
+                            onValueChange = { onToggleAsset(asset.fileName) }
+                        )
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = selected, onCheckedChange = null)
+                    Column(Modifier.weight(1f)) {
+                        Text(asset.displayName, color = NcText, fontSize = 13.sp)
+                        Text(
+                            "${asset.mimeType} · ${NativeProjectRepository.formatBytes(asset.bytes)}",
+                            color = NcMuted, fontSize = 11.sp
+                        )
+                    }
                 }
             }
         }
     }
-    NcMutedText("已选择 ${selectedFiles.size} 个素材。选择的文件会随新建项目请求交给编辑器宿主。")
+    NcMutedText("已选择 ${selectedFiles.size} 个素材。筛选不会清除已选项；选择的文件会随新建项目请求交给编辑器宿主。")
     if (selectedFiles.isNotEmpty()) {
         NcAction("使用所选素材继续创作（${selectedFiles.size}）", onContinue)
     } else {
