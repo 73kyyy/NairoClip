@@ -961,7 +961,7 @@ fun NativeNonEditorUi(
 ) {
     Dialog(onDismissRequest = onBack) {
         Surface(
-            modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp),
+            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
             color = NcSurface,
             tonalElevation = 6.dp
