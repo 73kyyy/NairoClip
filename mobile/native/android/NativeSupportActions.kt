@@ -67,9 +67,12 @@ object NativeSupportActions {
      */
     fun readCrashLogResult(context: Context): CrashLogReadResult = try {
         val file = java.io.File(context.filesDir, CRASH_LOG)
-        if (!file.isFile) {
+        if (!file.exists()) {
             CrashLogReadResult(available = true, content = "")
         } else {
+            check(file.isFile && file.canRead()) {
+                "诊断日志路径存在，但不是可读取的普通文件"
+            }
             CrashLogReadResult(available = true, content = file.readText(Charsets.UTF_8))
         }
     } catch (e: Exception) {
@@ -87,6 +90,9 @@ object NativeSupportActions {
     fun clearCrashLog(context: Context): Boolean = try {
         val file = java.io.File(context.filesDir, CRASH_LOG)
         if (!file.exists()) true else {
+            check(file.isFile && file.canWrite()) {
+                "诊断日志路径不是可写的普通文件"
+            }
             file.writeText("", Charsets.UTF_8)
             true
         }
