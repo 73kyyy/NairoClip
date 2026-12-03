@@ -148,6 +148,40 @@ assert_provenance_blocked() {
 assert_provenance_blocked 'del(.artifacts[0].upstream_repo_url)' "missing-upstream-repo"
 assert_provenance_blocked 'del(.artifacts[0].training_data_rights.datasets[0].content_manifest_url)' "missing-dataset-manifest"
 
+# A Q8_0 GGUF model may be represented as a two-file weights + audio-projector set.
+make_manifest true true true
+jq '
+  .artifacts[0] |= (
+    .model_id = "qwen3_asr_06b_q8_0" |
+    .format = "gguf" |
+    .artifact_role = "weights" |
+    .precision = "q8_0" |
+    .runtime_version = "llama.cpp-b1234" |
+    .path = "qwen/Qwen3-ASR-0.6B-Q8_0.gguf" |
+    .url = "https://example.invalid/qwen/Qwen3-ASR-0.6B-Q8_0.gguf" |
+    del(.opset, .input_signature, .output_signature)
+  ) |
+  .artifacts += [(
+    .artifacts[0] |
+    .artifact_role = "audio_projector" |
+    .path = "qwen/mmproj-Qwen3-ASR-0.6B-Q8_0.gguf" |
+    .url = "https://example.invalid/qwen/mmproj-Qwen3-ASR-0.6B-Q8_0.gguf" |
+    .sha256 = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  )]
+' "$TMP/manifest.json" > "$TMP/manifest.gguf.json"
+mv "$TMP/manifest.gguf.json" "$TMP/manifest.json"
+openssl dgst -sha256 -sign "$TMP/private.pem" -out "$TMP/manifest.json.sig" "$TMP/manifest.json" >/dev/null 2>&1
+rm -f "$TMP/curl-called"
+set +e
+PATH="$TMP/bin:$PATH" CURL_MARKER="$TMP/curl-called" \
+  NC_MODEL_DELIVERY=download NC_MODEL_MANIFEST="$TMP/manifest.json" \
+  NC_MODEL_SIGNATURE="$TMP/manifest.json.sig" NC_MODEL_PUBLIC_KEY="$TMP/public.pem" \
+  NC_MODELS_DIR="$TMP/gguf-models" bash "$ROOT/tools/fetch_models.sh" > "$TMP/gguf-run.log" 2>&1
+gguf_rc=$?
+set -e
+[[ "$gguf_rc" -ne 0 ]] || { echo "Expected fake curl to stop the GGUF download test." >&2; exit 1; }
+[[ -e "$TMP/curl-called" ]] || { cat "$TMP/gguf-run.log" >&2; echo "Valid GGUF Q8_0 pair was rejected before download." >&2; exit 1; }
+
 # Case 1: model weights have no explicit commercial-use approval.
 assert_blocked_before_download false true true
 # Case 2: the model is approved, but its training dataset does not clear derivative-weight distribution.
@@ -194,4 +228,4 @@ if grep -q "超过当前 delivery 分区预算" "$TMP/apk-run.log"; then
   exit 1
 fi
 
-echo "Signed-manifest rights, CC-BY-4.0 attribution and APK >500 MiB preflight: OK"
+echo "Signed-manifest rights, CC-BY-4.0 attribution, GGUF Q8_0 pair and APK >500 MiB preflight: OK"
