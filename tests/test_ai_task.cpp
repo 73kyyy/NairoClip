@@ -101,6 +101,8 @@ NC_TEST(AiTask, FeatureParse) {
     NC_CHECK(aiFeatureFromString("TTS", feature) && feature == AiFeatureType::Tts);
     NC_CHECK(aiFeatureFromString("whisper", feature) &&
              feature == AiFeatureType::SpeechToSubtitle);
+    NC_CHECK(aiFeatureFromString("qwen3_asr", feature) &&
+             feature == AiFeatureType::SpeechToSubtitle);
     NC_CHECK(!aiFeatureFromString("unknown_xyz", feature));
     NC_CHECK(aiFeatureFromInt(1, feature) && feature == AiFeatureType::Matting);
     NC_CHECK(aiFeatureFromInt(10, feature) && feature == AiFeatureType::SpeechToSubtitle);
