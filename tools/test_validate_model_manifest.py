@@ -70,7 +70,7 @@ class ManifestPreflightTests(unittest.TestCase):
         self.assertEqual(model_licenses, set(MODEL_LICENSES))
         self.assertEqual(data_licenses, set(DATA_LICENSES))
         self.assertNotIn("CC-BY-2.0", data_licenses)
-        self.assertNotIn("CC-BY-3.0", data_licenses)
+        self.assertIn("CC-BY-3.0", data_licenses)
 
     def test_json_schema_tensor_shape_contract(self):
         schema_path = Path(__file__).resolve().parents[1] / "config/ai-models/manifest.schema.json"
@@ -86,6 +86,14 @@ class ManifestPreflightTests(unittest.TestCase):
 
     def test_accepts_fully_cleared_cc_by_artifact(self):
         self.assertEqual(validate(fixture()), [])
+
+    def test_accepts_attribution_bound_cc_by_3_training_data(self):
+        data = fixture()
+        dataset = data["artifacts"][0]["training_data_rights"]["datasets"][0]
+        dataset["license"] = "CC-BY-3.0"
+        dataset["license_url"] = "https://creativecommons.org/licenses/by/3.0/"
+        dataset["attribution_text"] = "Per-file author, title and source URL attribution retained."
+        self.assertEqual(validate(data), [])
 
     def test_rejects_missing_upstream_repository_url(self):
         data = fixture()
@@ -118,7 +126,7 @@ class ManifestPreflightTests(unittest.TestCase):
         self.assertTrue(any("dataset[0] license" in error for error in validate(data)))
 
     def test_rejects_unapproved_older_cc_by_dataset_licenses(self):
-        for license_id in ("CC-BY-2.0", "CC-BY-3.0"):
+        for license_id in ("CC-BY-2.0",):
             with self.subTest(license=license_id):
                 data = fixture()
                 data["artifacts"][0]["training_data_rights"]["datasets"][0]["license"] = license_id
