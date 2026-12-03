@@ -1094,11 +1094,11 @@ NC_TEST(Capi, ModelAccessGating) {
     NcEditor* editor = nc_editor_create();
     NC_CHECK_EQ(nc_model_access_allowed(editor, "qwen3_asr_06b_q8_0"), 0);
     authorizeForTest(editor);
-    const char* proModelIds[] = {"david_base_relative_depth_fp16"};
+    const char* proModelIds[] = {"david_base_soft_foreground_fp16", "david_base_relative_depth_fp16"};
     const char* freeModelIds[] = {
         "nerve_4x_fp16", "gaterv3_restore_fp16",
         "bsrnn_urgent25_commercial_fp16", "pp_ocrv6_small_fp16",
-        "david_base_soft_foreground_fp16", "qwen3_asr_06b_q8_0"};
+        "qwen3_asr_06b_q8_0"};
     // Free heartbeat: Pro model access is denied, free-tier models remain eligible.
     for (const char* id : proModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 0);
     for (const char* id : freeModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 1);
