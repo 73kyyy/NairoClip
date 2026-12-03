@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 GIB = 1024 ** 3
-DEFAULT_LIMIT = 18 * GIB // 10
+DEFAULT_LIMIT = 1_800_000_000  # 1.8 GB decimal, total installed app + all models
 DEFAULT_APK_LIMIT = 500_000_000  # 500 MB (decimal), per product requirement
 
 
