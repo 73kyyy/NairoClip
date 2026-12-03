@@ -84,6 +84,18 @@ class ManifestPreflightTests(unittest.TestCase):
         self.assertEqual(shape_items[1]["type"], "null")
         self.assertGreaterEqual(artifact["properties"]["platforms"]["minItems"], 2)
 
+    def test_json_schema_declares_onnx_and_gguf_artifact_contracts(self):
+        schema_path = Path(__file__).resolve().parents[1] / "config/ai-models/manifest.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        artifact = schema["properties"]["artifacts"]["items"]
+        self.assertEqual(set(artifact["properties"]["format"]["enum"]), {"onnx", "gguf"})
+        self.assertEqual(set(artifact["properties"]["precision"]["enum"]), {"fp16", "q8_0"})
+        self.assertIn("audio_projector", artifact["properties"]["artifact_role"]["enum"])
+        self.assertTrue(any(
+            rule.get("if", {}).get("properties", {}).get("format", {}).get("const") == "gguf"
+            for rule in artifact["allOf"]
+        ))
+
     def test_accepts_fully_cleared_cc_by_artifact(self):
         self.assertEqual(validate(fixture()), [])
 
