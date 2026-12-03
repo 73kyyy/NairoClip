@@ -88,10 +88,10 @@ def validate(manifest: Any) -> list[str]:
         if not isinstance(item, dict):
             errors.append(f"{prefix} must be an object")
             continue
-        allowed_artifact = {"model_id", "version", "upstream_revision", "upstream_repo_url", "model_card_url", "path", "url", "size_bytes", "sha256", "format", "artifact_role", "runtime_revision", "precision", "storage_precision", "license", "license_url", "attribution_text", "runtime_version", "opset", "input_signature", "output_signature", "platforms", "delivery", "depends_on", "commercial_use_approved", "weight_redistribution_approved", "training_data_rights"}
+        allowed_artifact = {"model_id", "version", "upstream_revision", "upstream_repo_url", "model_card_url", "path", "url", "size_bytes", "sha256", "format", "artifact_role", "runtime_revision", "source_model_revision", "precision", "storage_precision", "license", "license_url", "attribution_text", "runtime_version", "opset", "input_signature", "output_signature", "platforms", "delivery", "depends_on", "commercial_use_approved", "weight_redistribution_approved", "training_data_rights"}
         if set(item) - allowed_artifact:
             errors.append(f"{prefix} contains unknown properties")
-        required_artifact = allowed_artifact - {"format", "artifact_role", "runtime_revision", "storage_precision", "depends_on", "opset", "input_signature", "output_signature"}
+        required_artifact = allowed_artifact - {"format", "artifact_role", "runtime_revision", "source_model_revision", "storage_precision", "depends_on", "opset", "input_signature", "output_signature"}
         if required_artifact - set(item):
             errors.append(f"{prefix} is missing required properties: {sorted(required_artifact - set(item))}")
         if "depends_on" in item and (not isinstance(item["depends_on"], list) or any(not isinstance(dep, str) or not dep for dep in item["depends_on"])):
@@ -156,7 +156,7 @@ def validate(manifest: Any) -> list[str]:
                             errors.append(f"{tp} shape must be a non-empty array")
                         elif any(dim is not None and (not isinstance(dim, int) or isinstance(dim, bool) or dim <= 0) for dim in shape):
                             errors.append(f"{tp} shape dimensions must be positive integers or null for dynamic dimensions")
-            if "artifact_role" in item or "runtime_revision" in item:
+            if "artifact_role" in item or "runtime_revision" in item or "source_model_revision" in item:
                 errors.append(f"{prefix} artifact_role/runtime_revision are only valid for GGUF artifacts")
         else:
             if item.get("precision") != "q8_0":
@@ -172,6 +172,8 @@ def validate(manifest: Any) -> list[str]:
                 errors.append(f"{prefix} GGUF runtime_version must pin llama.cpp")
             if not isinstance(item.get("runtime_revision"), str) or not REVISION_RE.fullmatch(item["runtime_revision"]):
                 errors.append(f"{prefix} GGUF runtime_revision must be an immutable llama.cpp commit")
+            if not isinstance(item.get("source_model_revision"), str) or not REVISION_RE.fullmatch(item["source_model_revision"]):
+                errors.append(f"{prefix} GGUF source_model_revision must pin the original model")
         if item.get("storage_precision", "fp16") not in ("fp16", "fp32", "q8_0"):
             errors.append(f"{prefix} storage_precision must be fp16, fp32 or q8_0")
         if item.get("license") not in MODEL_LICENSES:
