@@ -66,12 +66,14 @@
         {
           "role": "2x",
           "path": "onnx/2x_NERVE_1x3xHxW_fp16_op20.onnx",
-          "sha256": null
+          "sha256": null,
+          "ioPrecision": "fp32"
         },
         {
           "role": "4x",
           "path": "onnx/4x_NERVE_1x3xHxW_fp16_op20.onnx",
-          "sha256": null
+          "sha256": null,
+          "ioPrecision": "fp32"
         }
       ]
     },
