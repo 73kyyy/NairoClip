@@ -18,7 +18,7 @@ from typing import Any
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 MODEL_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{1,63}$")
 ALLOWED_MODEL_LICENSES = {"Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "CC-BY-4.0"}
-ALLOWED_TRAINING_DATA_LICENSES = {"CC0-1.0", "CC-BY-4.0", "Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib"}
+ALLOWED_TRAINING_DATA_LICENSES = {"CC0-1.0", "CC-BY-3.0", "CC-BY-4.0", "Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib"}
 
 
 def digest_file(path: Path) -> str:
