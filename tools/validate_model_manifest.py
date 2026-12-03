@@ -157,7 +157,7 @@ def validate(manifest: Any) -> list[str]:
                         elif any(dim is not None and (not isinstance(dim, int) or isinstance(dim, bool) or dim <= 0) for dim in shape):
                             errors.append(f"{tp} shape dimensions must be positive integers or null for dynamic dimensions")
             if "artifact_role" in item or "runtime_revision" in item or "source_model_revision" in item:
-                errors.append(f"{prefix} artifact_role/runtime_revision are only valid for GGUF artifacts")
+                errors.append(f"{prefix} artifact_role/runtime_revision/source_model_revision are only valid for GGUF artifacts")
         else:
             if item.get("precision") != "q8_0":
                 errors.append(f"{prefix} GGUF precision must be q8_0")
