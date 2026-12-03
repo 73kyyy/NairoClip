@@ -78,4 +78,17 @@ class NativeEditorToolbarSpecTest {
             NativeEditorToolbarSpec.categories.map { it.iconId }
         )
     }
+    @Test
+    fun everySecondLevelActionHasANativePanelPresentationFallback() {
+        assertTrue(NativeEditorFeaturePanelCatalog.hasCompleteToolbarCoverage())
+        NativeEditorToolbarSpec.categories.forEach { category ->
+            category.subTools.forEach { subTool ->
+                assertTrue(
+                    "Missing native panel presentation: ${category.name} → ${subTool}",
+                    NativeEditorFeaturePanelCatalog.resolve(category.name, subTool) != null
+                )
+            }
+        }
+    }
+
 }
