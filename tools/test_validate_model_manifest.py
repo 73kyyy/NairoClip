@@ -237,7 +237,8 @@ class ManifestPreflightTests(unittest.TestCase):
         data["artifacts"][0]["size_bytes"] = 1025
         self.assertTrue(any("artifact total exceeds" in error for error in validate(data)))
 
-    def test_rejects_budget_above_1_8_gib(self):
+    def test_rejects_budget_above_decimal_1_8_gb(self):
+        self.assertEqual(MAX_MODEL_BYTES, 1_800_000_000)
         data = fixture()
         data["max_models_bytes"] = MAX_MODEL_BYTES + 1
         self.assertTrue(any("max_models_bytes" in error for error in validate(data)))
