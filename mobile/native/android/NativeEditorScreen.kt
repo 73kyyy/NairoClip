@@ -969,7 +969,7 @@ fun NativeEditorScreen(
                             activeTool = tool
                             activeSubTool = subTool
                         }
-                        tool == "背景" && subTool == "颜色" &&
+                        tool == "背景" && subTool in setOf("颜色", "填充") &&
                             onPickImages != null && onRemoveImage != null &&
                             onSetBackgroundColor != null -> {
                             showImageBackgroundPanel = true
