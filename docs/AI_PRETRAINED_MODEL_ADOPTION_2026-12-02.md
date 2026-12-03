@@ -87,6 +87,17 @@ Newly confirmed constraints and blockers:
 
 No item above is promoted into the signed production manifest by this update. Rights, exact files, SHA-256, runtime conversion, model size and device acceptance remain fail-closed requirements.
 
+## 2026-12-03 classical tracking implementation audit
+
+The selected KLT and ORB-SfM-PnP items are algorithms, not downloadable AI models. The current repository audit found no OpenCV package lookup/link in `core/CMakeLists.txt`, no OpenCV references in the Android native CMake file, and no KLT/SfM/PnP implementation source in the Core tree. Existing editor track/timeline data structures are not computer-vision feature tracks.
+
+Required implementation work remains:
+- Pin OpenCV 4.5+ with the smallest audited Apache-2.0 module set: core, imgproc, features2d, video and calib3d. Exclude videoio and DNN; media decoding continues through the existing system/FFmpeg media path.
+- User-selected multi-point tracking: pyramidal Lucas-Kanade sparse optical flow, per-point status/error, forward-backward consistency rejection, configurable re-detection, occlusion/loss state and stable point IDs. This is not a neural model download.
+- 3D camera tracking: calibrated intrinsics; ORB detection/descriptors; robust descriptor matching; two-view essential-matrix initialization and pose recovery; triangulation; incremental map/landmark management; solvePnPRansac for subsequent camera poses; local pose refinement; outlier/relocalization handling and explicit scale ambiguity. A complete SfM solution also needs loop/revisit handling and bundle-adjustment quality gates.
+- Add Android arm64 and iOS arm64 OpenCV builds with exact source tag, build flags, module closure, hashes and notices. The desktop/CI OpenCV library must not be assumed to prove mobile availability.
+- Until these implementations and device tests exist, keep KLT and ORB-SfM-PnP marked as selected-but-not-implemented; never show them as model downloads or claim tracking is operational.
+
 ## 2026-12-03 selected-set capacity risk
 
 The currently published unconverted size figures already create a severe budget constraint:
