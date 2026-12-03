@@ -132,7 +132,7 @@ class ManifestPreflightTests(unittest.TestCase):
     def test_rejects_invalid_tensor_signature(self):
         data = fixture()
         data["artifacts"][0]["input_signature"] = [{"name": "input"}]
-        self.assertTrue(any("input_signature entries" in error for error in validate(data)))
+        self.assertTrue(any("input_signature[0] must contain only name, dtype and shape" in error for error in validate(data)))
 
     def test_accepts_dynamic_tensor_dimensions(self):
         data = fixture()
