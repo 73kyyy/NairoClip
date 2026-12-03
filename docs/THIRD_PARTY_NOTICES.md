@@ -40,6 +40,11 @@
 - 协议：**BSD 2-Clause License**
 - 版权：Copyright (c) 2018-2024, VideoLAN and dav1d authors
 
+### 1.5 bgfx（可选；GPU 渲染后端，规划中）
+
+- 协议：**BSD 2-Clause License**
+- 版权：Copyright (c) 2010-2024 Branimir Karadžić
+
 ### 1.6 llama.cpp（Qwen3-ASR GGUF 后端；已选定版本，尚未集成）
 
 - 计划固定版本：**b12760**，源码 commit **d9dae03**
@@ -48,11 +53,6 @@
 - 作用：加载 Qwen3-ASR-0.6B Q8_0 GGUF 权重及音频 projector
 - 当前状态：仅锁定运行时源码基线；尚未加入 NairoClip 编译目标、APK 或 iOS framework，不应描述为已随 App 分发
 - 集成后义务：随 App 保留 llama.cpp MIT 版权与许可全文，并同步记录构建选项及实际静态/动态链接方式
-
-### 1.5 bgfx（可选；GPU 渲染后端，规划中）
-
-- 协议：**BSD 2-Clause License**
-- 版权：Copyright (c) 2010-2024 Branimir Karadžić
 
 ---
 
