@@ -90,31 +90,86 @@ int superResSuggestedTileSize(const std::vector<std::int64_t>& modelInputShape) 
 }
 
 struct SuperResEstimator::Impl {
-    AiSession session;
-    int modelTile = kDefaultTile;
+    AiSession singleSession;
+    AiSession session2x;
+    AiSession session4x;
+    int singleModelTile = kDefaultTile;
+    int modelTile2x = kDefaultTile;
+    int modelTile4x = kDefaultTile;
+    bool paired = false;
 };
 
 SuperResEstimator::SuperResEstimator() : impl_(new Impl()) {}
 SuperResEstimator::~SuperResEstimator() = default;
 
 bool SuperResEstimator::load(const std::string& modelPath, std::string* outputFailure) {
-    loaded_ = false;
-    if (!impl_->session.load(modelPath, AiBackend::Cpu, outputFailure)) {
+    unload();
+    if (!impl_->singleSession.load(modelPath, AiBackend::Cpu, outputFailure)) {
         return false;
     }
-    const auto& ins = impl_->session.inputs();
-    if (ins.empty()) {
-        if (outputFailure != nullptr) *outputFailure = "模型无输入张量";
-        impl_->session.unload();
+    const auto& ins = impl_->singleSession.inputs();
+    const auto& outs = impl_->singleSession.outputs();
+    if (ins.empty() || outs.empty()) {
+        if (outputFailure != nullptr) *outputFailure = "超分模型缺少输入或输出张量";
+        impl_->singleSession.unload();
         return false;
     }
-    impl_->modelTile = superResSuggestedTileSize(ins[0].shape);
+    if (ins[0].shape.size() != 4 ||
+        (ins[0].shape[1] > 0 && ins[0].shape[1] != 3)) {
+        if (outputFailure != nullptr) *outputFailure = "NERVE 模型输入必须为 NCHW RGB 四维张量";
+        impl_->singleSession.unload();
+        return false;
+    }
+    impl_->singleModelTile = superResSuggestedTileSize(ins[0].shape);
+    impl_->paired = false;
+    loaded_ = true;
+    return true;
+}
+
+bool SuperResEstimator::load(const std::string& model2xPath, const std::string& model4xPath,
+                             std::string* outputFailure) {
+    unload();
+    if (model2xPath.empty() || model4xPath.empty() || model2xPath == model4xPath) {
+        if (outputFailure != nullptr) *outputFailure = "NERVE 2x/4x 必须提供两个不同的模型文件";
+        return false;
+    }
+    if (!impl_->session2x.load(model2xPath, AiBackend::Cpu, outputFailure)) {
+        return false;
+    }
+    if (!impl_->session4x.load(model4xPath, AiBackend::Cpu, outputFailure)) {
+        impl_->session2x.unload();
+        return false;
+    }
+    const auto validate = [&](const AiSession& session, const char* scaleName) {
+        const auto& ins = session.inputs();
+        const auto& outs = session.outputs();
+        if (ins.empty() || outs.empty() || ins[0].shape.size() != 4 ||
+            (ins[0].shape[1] > 0 && ins[0].shape[1] != 3)) {
+            if (outputFailure != nullptr) {
+                *outputFailure = std::string("NERVE ") + scaleName +
+                                 " 模型必须提供 NCHW RGB 输入和输出张量";
+            }
+            return false;
+        }
+        return true;
+    };
+    if (!validate(impl_->session2x, "2x") || !validate(impl_->session4x, "4x")) {
+        impl_->session2x.unload();
+        impl_->session4x.unload();
+        return false;
+    }
+    impl_->modelTile2x = superResSuggestedTileSize(impl_->session2x.inputs()[0].shape);
+    impl_->modelTile4x = superResSuggestedTileSize(impl_->session4x.inputs()[0].shape);
+    impl_->paired = true;
     loaded_ = true;
     return true;
 }
 
 void SuperResEstimator::unload() {
-    impl_->session.unload();
+    impl_->singleSession.unload();
+    impl_->session2x.unload();
+    impl_->session4x.unload();
+    impl_->paired = false;
     loaded_ = false;
 }
 
@@ -133,12 +188,25 @@ bool SuperResEstimator::upscale(const std::uint8_t* pixels, int width, int heigh
         return false;
     }
 
+    AiSession* activeSession = nullptr;
+    int modelTile = impl_->singleModelTile;
+    if (impl_->paired) {
+        activeSession = factor == 2 ? &impl_->session2x : &impl_->session4x;
+        modelTile = factor == 2 ? impl_->modelTile2x : impl_->modelTile4x;
+    } else {
+        activeSession = &impl_->singleSession;
+    }
+    if (activeSession == nullptr || !activeSession->loaded()) {
+        if (outputFailure != nullptr) *outputFailure = "所需倍数的 NERVE 模型未加载";
+        return false;
+    }
+
     const auto t0 = std::chrono::steady_clock::now();
     const int outW = width * factor;
     const int outH = height * factor;
     outPixels.assign(static_cast<std::size_t>(outW) * outH * 4, 0);
 
-    int tile = tiling.tileSize > 0 ? tiling.tileSize : impl_->modelTile;
+    int tile = tiling.tileSize > 0 ? tiling.tileSize : modelTile;
     tile = std::max(32, std::min(tile, std::max(width, height)));
     int halo = tiling.halo > 0 ? tiling.halo : tile / kDefaultHaloDiv;
     halo = std::max(0, std::min(halo, tile / 2));
@@ -180,7 +248,7 @@ bool SuperResEstimator::upscale(const std::uint8_t* pixels, int width, int heigh
             input.dataFloat = inputBuf;
 
             std::vector<AiTensor> outputs;
-            bool ok = impl_->session.run({input}, outputs, nullptr) && !outputs.empty() &&
+            bool ok = activeSession->run({input}, outputs, nullptr) && !outputs.empty() &&
                       !outputs[0].dataFloat.empty();
 
             int outTileW = 0;
@@ -190,13 +258,16 @@ bool SuperResEstimator::upscale(const std::uint8_t* pixels, int width, int heigh
                 const auto& shape = outputs[0].shape;
                 outTileH = readH * factor;
                 outTileW = readW * factor;
-                if (shape.size() >= 2) {
+                if (shape.size() < 4 || (shape[1] > 0 && shape[1] != 3)) {
+                    ok = false;
+                } else {
                     const std::int64_t hh = shape[shape.size() - 2];
                     const std::int64_t ww = shape[shape.size() - 1];
                     if (hh > 0 && ww > 0) {
                         outTileH = static_cast<int>(hh);
                         outTileW = static_cast<int>(ww);
                     }
+                    if (outTileH != readH * factor || outTileW != readW * factor) ok = false;
                 }
                 const std::size_t need = static_cast<std::size_t>(3) * outTileW * outTileH;
                 if (outputs[0].dataFloat.size() < need) ok = false;
@@ -254,6 +325,13 @@ bool SuperResEstimator::upscale(const std::uint8_t* pixels, int width, int heigh
                 }
             }
         }
+    }
+
+    if (stats.tilesTotal == 0 || stats.tilesFallback == stats.tilesTotal) {
+        outPixels.clear();
+        if (outputFailure != nullptr) *outputFailure = "所有 NERVE 推理分块均失败；拒绝将双线性回退伪装为 AI 超分结果";
+        if (outStats != nullptr) *outStats = stats;
+        return false;
     }
 
     for (int y = 0; y < outH; ++y) {
