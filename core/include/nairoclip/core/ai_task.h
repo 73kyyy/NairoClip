@@ -85,7 +85,7 @@ bool aiFeatureCandidateModelIds(AiFeatureType feature,
 
 /// 该功能是否需要联网/登录（文档 Part 5 第 26.1 节 + Part 6 第 41 节：
 /// 9 项联网 AI 需要登录；**参考仿剪按文档同属联网功能**；
-/// 识别字幕/歌词为本地模型（whisper.cpp）不需联网）。
+/// 识别字幕为本地 Qwen3-ASR 模型，不需云端推理）。
 bool aiFeatureRequiresNetwork(AiFeatureType feature);
 
 /// 该功能处理结果是否计入撤销栈（文档 Part 6 第 43 节：
