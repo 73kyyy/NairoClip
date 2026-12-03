@@ -21,7 +21,7 @@
     "max_models_bytes": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 1932735283
+      "maximum": 1800000000
     },
     "artifacts": {
       "type": "array",
