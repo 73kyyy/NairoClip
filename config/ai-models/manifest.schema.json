@@ -44,9 +44,6 @@
           "license_url",
           "attribution_text",
           "runtime_version",
-          "opset",
-          "input_signature",
-          "output_signature",
           "platforms",
           "delivery",
           "commercial_use_approved",
@@ -97,8 +94,11 @@
             "pattern": "^[a-fA-F0-9]{64}$"
           },
           "precision": {
-            "const": "fp16",
-            "description": "ONNX graph compute precision, not merely the stored weight precision."
+            "enum": [
+              "fp16",
+              "q8_0"
+            ],
+            "description": "ONNX requires FP16 graph computation. GGUF requires the exact quantization declared by its runtime adapter."
           },
           "storage_precision": {
             "enum": [
@@ -363,8 +363,101 @@
                 "description": "All third-party assets embedded in the listed training datasets have been rights-reviewed for the declared use."
               }
             }
+          },
+          "format": {
+            "enum": [
+              "onnx",
+              "gguf"
+            ],
+            "description": "Artifact container format. ONNX uses ONNX Runtime; GGUF uses the separately pinned llama.cpp runtime."
+          },
+          "artifact_role": {
+            "enum": [
+              "weights",
+              "audio_projector",
+              "auxiliary"
+            ],
+            "description": "Role within a multi-file model artifact set, e.g. Qwen ASR weights plus required audio projector."
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "format": {
+                  "const": "gguf"
+                }
+              },
+              "required": [
+                "format"
+              ]
+            },
+            "then": {
+              "properties": {
+                "precision": {
+                  "const": "q8_0"
+                }
+              },
+              "required": [
+                "artifact_role"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "opset"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "input_signature"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "output_signature"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "anyOf": [
+                {
+                  "not": {
+                    "required": [
+                      "format"
+                    ]
+                  }
+                },
+                {
+                  "properties": {
+                    "format": {
+                      "const": "onnx"
+                    }
+                  },
+                  "required": [
+                    "format"
+                  ]
+                }
+              ]
+            },
+            "then": {
+              "properties": {
+                "precision": {
+                  "const": "fp16"
+                }
+              },
+              "required": [
+                "opset",
+                "input_signature",
+                "output_signature"
+              ]
+            }
+          }
+        ]
       }
     }
   }
