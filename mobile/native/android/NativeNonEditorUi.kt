@@ -99,6 +99,7 @@ fun NativeNonEditorUi(
     var draftLoadError by remember { mutableStateOf<String?>(null) }
     var mediaAssets by remember { mutableStateOf(emptyList<NativeMediaAsset>()) }
     var mediaLoadError by remember { mutableStateOf<String?>(null) }
+    var libraryRefreshKey by remember { mutableIntStateOf(0) }
     var selectedMediaFiles by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var mediaImportStatus by remember { mutableStateOf("") }
     var draftSearch by rememberSaveable { mutableStateOf("") }
@@ -181,7 +182,7 @@ fun NativeNonEditorUi(
             }
         }
     }
-    LaunchedEffect(context, refreshKey) {
+    LaunchedEffect(context, refreshKey, libraryRefreshKey) {
         try {
             val loadedDrafts = withContext(Dispatchers.IO) {
                 NativeProjectRepository.listDraftsStrict(context)
@@ -243,6 +244,7 @@ fun NativeNonEditorUi(
                     onCutout = { NcNotice("智能抠像工作流尚未接入") },
                     drafts = drafts.filter { it.name.contains(draftSearch.trim(), ignoreCase = true) },
                     draftLoadError = draftLoadError,
+                    onRetryLibrary = { libraryRefreshKey++ },
                     searchText = draftSearch,
                     onSearch = { draftSearch = it },
                     onDraft = { id -> onOpenEditor(NativeEditorLaunchRequest(NativeEditorEntryMode.OPEN_DRAFT, projectFile = id)) },
@@ -303,6 +305,7 @@ fun NativeNonEditorUi(
                 NcRoute.FILL -> FillScreen(
                     assets = mediaAssets,
                     mediaLoadError = mediaLoadError,
+                    onRetryLibrary = { libraryRefreshKey++ },
                     selectedFiles = selectedMediaFiles,
                     importStatus = mediaImportStatus,
                     onToggleAsset = { file ->
@@ -499,7 +502,8 @@ fun NativeNonEditorUi(
     onSettings: () -> Unit, onAccount: () -> Unit, onCreate: () -> Unit,
     onTemplates: () -> Unit, onReference: () -> Unit, onBeat: () -> Unit,
     onCutout: () -> Unit, drafts: List<NativeDraft>, draftLoadError: String?,
-    searchText: String, onSearch: (String) -> Unit, onDraft: (String) -> Unit,
+    onRetryLibrary: () -> Unit, searchText: String,
+    onSearch: (String) -> Unit, onDraft: (String) -> Unit,
     onDraftsDeleted: (List<String>) -> Unit
 ) {
     val context = LocalContext.current
@@ -601,11 +605,15 @@ fun NativeNonEditorUi(
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text("搜索草稿名称") }
             )
+            draftLoadError?.let {
+                NcMutedText(it)
+                NcAction("重试读取草稿", onRetryLibrary)
+            }
             if (drafts.isEmpty()) {
-                NcMutedText(
-                    draftLoadError ?: if (searchText.isBlank()) "暂无草稿。创建项目后会显示在这里。"
-                    else "没有匹配的草稿，请更换关键词。"
-                )
+                if (draftLoadError == null) {
+                    NcMutedText(if (searchText.isBlank()) "暂无草稿。创建项目后会显示在这里。"
+                        else "没有匹配的草稿，请更换关键词。")
+                }
             } else {
                 drafts.forEach { draft ->
                     val selected = draft.fileName in selectedDraftFiles
@@ -673,6 +681,7 @@ fun NativeNonEditorUi(
 @Composable private fun FillScreen(
     assets: List<NativeMediaAsset>,
     mediaLoadError: String?,
+    onRetryLibrary: () -> Unit,
     selectedFiles: List<String>,
     importStatus: String,
     onToggleAsset: (String) -> Unit,
@@ -690,6 +699,7 @@ fun NativeNonEditorUi(
     Text("本机素材库（${assets.size}）", color = NcText, fontWeight = FontWeight.SemiBold)
     if (mediaLoadError != null) {
         NcMutedText(mediaLoadError)
+        NcAction("重试读取素材库", onRetryLibrary)
     }
     if (assets.isEmpty()) {
         if (mediaLoadError == null) NcMutedText("素材库为空。导入素材后会显示在这里。")
