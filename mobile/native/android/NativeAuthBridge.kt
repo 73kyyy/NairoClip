@@ -49,6 +49,9 @@ class NativeAuthBridge(
     private val onAuthResult: ((String, Boolean, String?, String?, String?, String?) -> Unit)? = null
 ) {
     private val tag = "NcAuthBridge"
+    @Volatile private var disposed = false
+    private var ownedWeChatCallback: ((Result) -> Unit)? = null
+    private var ownedQqListener: IUiListener? = null
 
     /** 微信开放平台 AppID（与包名+签名绑定） */
     private val wxAppId: String = BuildConfig.WECHAT_APP_ID
@@ -74,6 +77,8 @@ class NativeAuthBridge(
 
         @Volatile
         var qqListener: IUiListener? = null
+
+        private val pendingAuthLock = Any()
     }
 
     data class Result(
@@ -90,7 +95,9 @@ class NativeAuthBridge(
      */
     @JavascriptInterface
     fun authorize(provider: String) {
+        if (disposed) return
         activity.runOnUiThread {
+            if (disposed) return@runOnUiThread
             when (provider.lowercase()) {
                 "wechat" -> startWeChat()
                 "qq" -> startQQ()
@@ -110,18 +117,27 @@ class NativeAuthBridge(
             finish("wechat", Result(ok = false, error = "未安装微信客户端"))
             return
         }
-        pendingWeChatAuth = { r -> finish("wechat", r) }
+        val callback: (Result) -> Unit = { r -> finish("wechat", r) }
+        ownedWeChatCallback = callback
+        synchronized(pendingAuthLock) {
+            pendingWeChatAuth = callback
+        }
 
         val requestState = java.util.UUID.randomUUID().toString()
-        pendingWeChatState = requestState
+        synchronized(pendingAuthLock) { pendingWeChatState = requestState }
         val req = SendAuth.Req().apply {
             scope = "snsapi_userinfo"
             state = requestState
         }
         val sent = wxApi.sendReq(req)
         if (!sent) {
-            pendingWeChatAuth = null
-            pendingWeChatState = null
+            synchronized(pendingAuthLock) {
+                if (pendingWeChatAuth === callback) {
+                    pendingWeChatAuth = null
+                    pendingWeChatState = null
+                }
+            }
+            ownedWeChatCallback = null
             finish("wechat", Result(ok = false, error = "调起微信失败"))
         }
     }
@@ -132,7 +148,7 @@ class NativeAuthBridge(
             finish("qq", Result(ok = false, error = "QQ AppID 未配置"))
             return
         }
-        qqListener = object : IUiListener {
+        val listener = object : IUiListener {
             override fun onComplete(response: Any?) {
                 val json = runCatching { JSONObject(response.toString()) }.getOrNull()
                 if (json == null) {
@@ -167,7 +183,9 @@ class NativeAuthBridge(
                 Log.w(tag, "QQ onWarning: $code")
             }
         }
-        qqTencent.login(activity, "get_user_info", qqListener)
+        ownedQqListener = listener
+        synchronized(pendingAuthLock) { qqListener = listener }
+        qqTencent.login(activity, "get_user_info", listener)
     }
 
     /**
@@ -209,9 +227,25 @@ class NativeAuthBridge(
 
     // ---------------------------------------------------------------- 回调前端
     private fun finish(provider: String, r: Result) {
-        if (provider.equals("qq", ignoreCase = true)) {
-            // Do not retain an Activity-capturing SDK listener after completion.
-            qqListener = null
+        if (disposed) return
+        when {
+            provider.equals("wechat", ignoreCase = true) -> {
+                val callback = ownedWeChatCallback
+                synchronized(pendingAuthLock) {
+                    if (callback != null && pendingWeChatAuth === callback) {
+                        pendingWeChatAuth = null
+                        pendingWeChatState = null
+                    }
+                }
+                ownedWeChatCallback = null
+            }
+            provider.equals("qq", ignoreCase = true) -> {
+                val listener = ownedQqListener
+                synchronized(pendingAuthLock) {
+                    if (listener != null && qqListener === listener) qqListener = null
+                }
+                ownedQqListener = null
+            }
         }
         val payload = JSONObject().apply {
             put("ok", r.ok)
@@ -224,9 +258,30 @@ class NativeAuthBridge(
                 "'${provider.replace("'", "")}', $payload);"
         Log.i(tag, "auth result: $provider ok=${r.ok} ${r.error ?: ""}")
         activity.runOnUiThread {
+            if (disposed) return@runOnUiThread
             onAuthResult?.invoke(provider, r.ok, r.uid, r.nickname, r.avatar, r.error)
             webView?.evaluateJavascript(js, null)
         }
+    }
+
+    /**
+     * Release only callbacks owned by this bridge instance. A WebView bridge or a
+     * newer authorization request must never be cleared by a stale Compose host.
+     */
+    fun dispose() {
+        if (disposed) return
+        disposed = true
+        synchronized(pendingAuthLock) {
+            val weChatCallback = ownedWeChatCallback
+            if (weChatCallback != null && pendingWeChatAuth === weChatCallback) {
+                pendingWeChatAuth = null
+                pendingWeChatState = null
+            }
+            val listener = ownedQqListener
+            if (listener != null && qqListener === listener) qqListener = null
+        }
+        ownedWeChatCallback = null
+        ownedQqListener = null
     }
     /** 打开系统邮件客户端准备反馈；true 仅表示编辑器已打开，不代表发送成功。 */
     @JavascriptInterface
