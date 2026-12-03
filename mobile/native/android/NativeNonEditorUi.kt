@@ -245,7 +245,7 @@ fun NativeNonEditorUi(
                     onReference = { NcNotice("参考仿剪工作流尚未接入") },
                     onBeat = { NcNotice("音乐卡点工作流尚未接入") },
                     onCutout = { NcNotice("智能抠像工作流尚未接入") },
-                    drafts = drafts.filter { it.name.contains(draftSearch.trim(), ignoreCase = true) },
+                    drafts = drafts,
                     draftLoadError = draftLoadError,
                     onRetryLibrary = { libraryRefreshKey++ },
                     searchText = draftSearch,
