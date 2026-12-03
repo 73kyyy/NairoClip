@@ -122,8 +122,8 @@ internal object NativeEditorFeaturePanelCatalog {
         ("剪辑" to "启用/停用") to panel("片段启用状态", toggle("启用所选片段")),
         ("剪辑" to "场景检测") to panel("场景检测", action("开始场景检测"), note = "检测结果以分割建议呈现，不会自动删除素材"),
 
-        ("模板" to "模板库") to panel("模板库", note = "模板清单由引擎返回；当前显示空状态"),
-        ("模板" to "一键套用") to panel("一键套用", note = "先从模板库选择模板；模板数据由引擎提供"),
+        ("模板" to "模板库") to panel("模板库", note = "模板清单由引擎提供，下一阶段接入工程数据"),
+        ("模板" to "一键套用") to panel("一键套用", note = "模板数据由引擎提供，下一阶段接入工程状态"),
         ("模板" to "AI 剪辑") to panel("AI 剪辑", action("选择参考视频"), action("开始分析"), note = "分析与生成流程将在后续阶段接入"),
 
         ("音频" to "音乐") to grid("音乐", listOf("夜幕铺底音乐"), assets = listOf("static/audio_sm/au_music.jpg"), note = "音频素材库"),
@@ -239,7 +239,7 @@ internal fun NativeEditorFeaturePanel(
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(if (spec.title.contains("模板")) "暂无模板" else "暂无可用内容",
+                    Text(if (spec.title.contains("模板")) "模板列表" else "暂无可用内容",
                         color = Color(0xFFDDE2E5), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     spec.note?.let { Text(it, color = Color(0xFF81898E), fontSize = 9.sp, textAlign = TextAlign.Center) }
                 }
