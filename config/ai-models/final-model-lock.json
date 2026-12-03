@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "project": "NairoClip",
   "decisionDate": "2026-11-30",
-  "selectionStatus": "SUPERSEDED_PRETRAINED_MODEL_RESELECTION_REQUIRED",
+  "selectionStatus": "SUPERSEDED_BY_2026-12-03_THIRD_PARTY_PRETRAINED_SELECTION",
   "commercialPolicy": {
     "thirdPartyPretrainedWeights": "PREFERRED_ONLY_WHEN_EXACT_WEIGHT_LICENSE_TRAINING_DATA_AND_REDISTRIBUTION_RIGHTS_ARE_CLEARED",
     "trainingMode": "THIRD_PARTY_PRETRAINED_ONLY_NO_FROM_SCRATCH_TRAINING",
@@ -190,5 +190,5 @@
     "releaseGate": "ONE_COORDINATED_FULL_MODEL_SUITE_BATCH"
   },
   "idPolicy": "Do not delete or silently remap existing C++ model IDs. Keep legacy IDs as blocked compatibility aliases until an explicit migration updates all callers and tests; final artifact IDs are the new NairoClip-owned IDs above.",
-  "supersededBy": "docs/AI_PRETRAINED_MODEL_ADOPTION_2026-12-02.md"
+  "supersededBy": "config/ai-models/selected-pretrained-models.json"
 }
