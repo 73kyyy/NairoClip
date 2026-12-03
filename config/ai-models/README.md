@@ -30,7 +30,7 @@ The auditor measures actual file bytes and SHA-256 values. It counts every physi
 
 This is a disk-footprint measurement tool, not a model exporter: it cannot turn source checkpoints into FP16 ONNX artifacts.
 
-No production manifest is committed yet. The Core catalog contains only the eight currently scoped candidate entries. They remain marked pending and cannot be downloaded or installed until exact converted artifacts, signed manifest metadata, commercial-use approval, weight redistribution approval, and training-data/derived-weight rights are reviewed. Frame interpolation, music stem separation, object detection, AI color grading, and standalone optical-flow model entries are excluded from the current product scope; their legacy enum values remain for compatibility.
+No production manifest is committed yet. The Core catalog still contains eight legacy, zero-size, blocked model IDs from earlier screening; these are not the selected model set and must not be enabled or treated as production candidates. The selected model families and their current artifact/legal blockers are recorded in `docs/AI_PRETRAINED_MODEL_ADOPTION_2026-12-02.md`. No selected model may be downloaded or installed until its exact artifact, signed manifest metadata, commercial-use approval, weight redistribution approval, training-data/derived-weight rights, runtime conversion and platform validation all pass. Frame interpolation, music stem separation, object detection, AI color grading, and standalone optical-flow model entries are excluded from the current product scope; their legacy enum values remain for compatibility.
 
 ## Manifest-to-disk completeness verification
 
