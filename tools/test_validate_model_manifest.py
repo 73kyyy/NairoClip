@@ -91,6 +91,7 @@ class ManifestPreflightTests(unittest.TestCase):
         self.assertEqual(set(artifact["properties"]["format"]["enum"]), {"onnx", "gguf"})
         self.assertEqual(set(artifact["properties"]["precision"]["enum"]), {"fp16", "q8_0"})
         self.assertIn("audio_projector", artifact["properties"]["artifact_role"]["enum"])
+        self.assertIn("runtime_revision", artifact["allOf"][0]["then"]["required"])
         self.assertTrue(any(
             rule.get("if", {}).get("properties", {}).get("format", {}).get("const") == "gguf"
             for rule in artifact["allOf"]
