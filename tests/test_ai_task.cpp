@@ -123,6 +123,8 @@ NC_TEST(AiTask, FeatureParse) {
              feature == AiFeatureType::AiColorGrading);
     NC_CHECK(aiFeatureFromString("motion_compensation", feature) &&
              feature == AiFeatureType::MotionCompensation);
+    NC_CHECK(aiFeatureFromString("image_denoise", feature) && feature == AiFeatureType::ImageDenoise);
+    NC_CHECK(aiFeatureFromString("video_denoise", feature) && feature == AiFeatureType::VideoDenoise);
 }
 
 NC_TEST(AiTask, CandidateModelMappingIsExplicitAndFailClosed) {
