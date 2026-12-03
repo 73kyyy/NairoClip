@@ -801,20 +801,24 @@ uint64_t nc_detach_audio(NcEditor* editor, int32_t video_track_index, uint64_t v
 // 设计：core 提供**任务簿记状态机**（进度/失败原因/重试标记/结果载荷），
 //       真实推理由平台层执行并回填进度；core 不伪造任何进度。
 // UI 契约：
-//   ① 点击联网 AI 功能图标 → nc_ai_feature_access 检查（登录态由平台层传入）；
-//   ② 展开面板 → nc_ai_task_begin 开始 → 平台层执行推理并周期调用
-//      nc_ai_task_progress 回填进度（UI 显示进度条 + 置灰其他参数）；
+//   ① 应用级 AppAccessGate 必须先确认网络在线且服务端授权会话有效；
+//      此门禁覆盖全部软件功能，不能由 nc_ai_feature_access 代替；
+//   ② 点击 AI 功能图标 → nc_ai_feature_access 只检查该 AI 功能自身的登录/网络分类；
+//   ② 展开面板 → 先完成模型制品/哈希/执行提供程序/真实 Session readiness 检查；未就绪时禁止调用任务开始并显示不可用原因；
+//      只有真实执行器开始推理后，才允许 nc_ai_task_begin 并周期调用 nc_ai_task_progress 回填实测进度；
 //   ③ 完成 → nc_ai_task_succeed（结果载荷 JSON）；失败 → nc_ai_task_fail
 //      （原因非空；UI 弹「✕ 处理失败」+ 重试/取消）；
 //   ④ 关闭提示 → nc_ai_task_reset。
 
-/// 查询 AI 功能可用性（登录态门控；文档 Part 6 第 41.3 节"点击图标时检测"）。
-/// - feature：功能类型（0..10；见 core::AiFeatureType）；
-/// - logged_in：平台层传入的登录态（0/1）；
+/// 查询 AI 功能自身的访问分类（不是全软件联网门禁，也不是会员权益权威校验）。
+/// 调用前必须已通过应用级在线授权门禁；服务端会员校验与 Pro 权益校验由授权会话单独完成。
+/// - feature：功能类型（0..18；见 core::AiFeatureType；0..10 原值保持兼容）；
+/// - logged_in：平台层传入的登录态（0/1）；不能代替网络连通性或服务端签名会员授权；
 /// - out_requires_network：出参（可空）该功能是否需联网/登录；
 /// - out_requires_pro：出参（可空）该功能是否需 Pro（未登录时仍返回网络要求）；
 /// - out_reason：出参（可空）提示文案（需 nc_free_string）；
-/// 返回：1 = 可用；0 = 不可用（弹登录/付费引导）；-1 = 参数错误。
+/// 返回：1 = 此功能自身的分类检查通过；0 = 此功能自身的分类检查未通过；-1 = 参数错误。
+/// 注意：返回 1 不代表软件级联网门禁、Pro 权益、模型完整性或推理后端 readiness 已通过。
 int32_t nc_ai_feature_access(const NcEditor* editor, int32_t feature, int32_t logged_in,
                              int32_t* out_requires_network, int32_t* out_requires_pro,
                              char** out_reason);
@@ -831,7 +835,8 @@ int32_t nc_ai_task_status(const NcEditor* editor, int32_t* out_feature, int32_t*
                           char** out_failure_reason, int32_t* out_retryable,
                           char** out_result_payload);
 
-/// 开始 AI 任务（要求当前无运行中任务；返回 NC_OK 或错误码）。
+/// 请求开始 AI 任务。当前实现先检查应用级在线授权与 Pro 权益，然后因真实推理运行时尚未接通而固定返回 NC_ERROR_UNSUPPORTED。
+/// 不允许 UI/WebView 直接创建仅用于显示进度的假任务。只有后续 Core 接入 feature→model 映射、模型版本/SHA-256/模型组校验、执行提供程序和真实 Session 后，才可开放任务开始。
 /// - feature：功能类型；target_id：关联对象 ID（片段/素材；可 0）。
 /// - out_error：出参（可 NULL）失败原因（**需 nc_free_string**）。
 int32_t nc_ai_task_begin(NcEditor* editor, int32_t feature, uint64_t target_id,
@@ -898,9 +903,7 @@ char* nc_task_query(const NcEditor* editor, const char* task_id);
 /// 看门狗：推进时钟，返回本次被判超时的任务数。
 int32_t nc_task_tick(NcEditor* editor, int64_t now_ms);
 
-/// AI 任务带超时配置的开始（T2.2）。
-/// 平台层按功能传入：快速任务 15s、常规 60s、长耗时分阶段配置。
-/// 返回 task_id（需 nc_free_string）。
+/// AI 任务带超时配置的开始（T2.2）。当前与 nc_ai_task_begin 使用相同的在线授权/Pro 门控，并在推理运行时未就绪时返回 NC_ERROR_UNSUPPORTED；不会创建 task_id。
 int32_t nc_ai_task_begin_ex(NcEditor* editor, int32_t feature, uint64_t target_id,
                             int32_t heartbeat_timeout_ms, int64_t total_timeout_ms,
                             int64_t now_ms, char** out_task_id, char** out_error);
@@ -1523,10 +1526,9 @@ int32_t nc_get_master_gain(const NcEditor* editor, double* out_gain_db);
 
 // ---- 会员权益（本地门控；tier 由平台层在服务端校验后更新）----
 
-/// 设置会员权益（平台层在服务端心跳校验后调用；默认 Free = fail-closed）。
-/// - tier：0 = Free，1 = Pro（其他值返回 NC_ERROR_INVALID_ARGUMENT）；
-/// - lifetime：是否永久买断（0/1）；
-/// - expires_at_unix：到期时间（Unix 秒；0 = 无到期信息）。
+/// 兼容旧接口：仅允许安全降级为 Free；禁止客户端直接授予 Pro。
+/// Pro/Free 权威权益只能由 nc_heartbeat_handle 接收有效服务端心跳后更新。
+/// tier：0 = Free；1 = Pro（返回 NC_ERROR_LOCKED）；其他值返回 NC_ERROR_INVALID_ARGUMENT。
 int32_t nc_set_entitlement(NcEditor* editor, int32_t tier, int32_t lifetime,
                            int64_t expires_at_unix);
 
@@ -2184,6 +2186,21 @@ int32_t nc_watermark_detect(const uint8_t* rgba, int32_t width, int32_t height,
                             uint32_t* out_account_hash, int32_t* out_export_sequence,
                             double* out_agreement, char** out_note);
 
+// ---- 应用级在线访问门禁（覆盖所有页面与功能）----
+
+/// 平台层网络监听器更新当前网络状态（0=断网，1=已连接）。
+/// 断网后会清除当前有效心跳授权；恢复网络必须重新完成服务端校验。
+int32_t nc_app_access_set_network_state(NcEditor* editor, int32_t connected);
+
+/// 查询应用是否允许进入/继续正常使用状态。
+/// - now_unix：平台当前 Unix 时间；max_heartbeat_age_seconds <= 0 使用 1800 秒。
+/// - out_allowed：1=网络在线且服务端授权心跳有效；0=必须锁定软件。
+/// - out_reason：拒绝原因（可空，需 nc_free_string）。
+/// 新建 Editor 默认拒绝访问；本接口只提供统一状态，平台 UI 必须据此锁定全软件。
+int32_t nc_app_access_status(const NcEditor* editor, int64_t now_unix,
+                             int64_t max_heartbeat_age_seconds, int32_t* out_allowed,
+                             char** out_reason);
+
 // ---- 会员心跳校验（文档第 8 部分「五、会员心跳校验具体流程」）----
 
 /// 心跳处理：把服务端校验结果映射为本地权益状态与分级提示。
@@ -2200,7 +2217,7 @@ int32_t nc_heartbeat_handle(NcEditor* editor, int64_t server_time_unix, int32_t 
                             int32_t device_limit, int32_t signature_valid, int32_t server_locked,
                             const char* message, int32_t* out_verdict, char** out_message);
 
-/// 网络失败时的心跳处理（保持权益不变、不累计异常）。
+/// 网络失败时的心跳处理（保留权益展示快照，但立即撤销应用访问授权）。
 /// - out_message：出参（可 NULL）提示信息（**需 nc_free_string**）。
 int32_t nc_heartbeat_network_error(NcEditor* editor, char** out_message);
 
@@ -2214,7 +2231,7 @@ int32_t nc_heartbeat_status(const NcEditor* editor, int32_t* out_locked,
 int32_t nc_heartbeat_periodic_due(const NcEditor* editor, int64_t now_unix,
                                   int64_t interval_seconds);
 
-/// 解除功能锁定（用户完成账号验证后由平台层调用）。
+/// 兼容保留接口：已锁定时拒绝客户端直接解锁；必须收到新的有效服务端心跳响应。
 int32_t nc_heartbeat_clear_lock(NcEditor* editor);
 
 /// 释放字符串数组（nc_model_catalog 的输出）。

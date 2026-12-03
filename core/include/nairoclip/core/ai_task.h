@@ -40,16 +40,27 @@ namespace core {
 /// AI 功能类型（文档 Part 4 的 9 项联网 AI + 参考仿剪）。
 enum class AiFeatureType {
     None = 0,             ///< 未指定
-    Matting = 1,          ///< 智能抠像（Part 4-A 1.6；文档 2.1）
+    Matting = 1,          ///< DAViD Base 人像软前景抠像（本地推理；Pro）。
     FrameInterpolation = 2, ///< 光流补帧（Part 4-A 1.7；文档 7.6）
-    SuperResolution = 3,  ///< 超分辨率（Part 4-B 8.3）
+    SuperResolution = 3,  ///< NERVE 图像超分（本地模型；2x/4x）。
     StemSeparation = 4,   ///< 人声分离（Part 3-A 音频增补第 6 项）
     SubtitleTranslate = 5,///< 字幕翻译（Part 4-A 3.4）
     Tts = 6,              ///< 文本转语音（Part 4-A 3.5）
-    CameraTracking = 7,   ///< 镜头追踪（Part 4-A 3.3）
-    DepthMap = 8,         ///< 深度图（Part 4-C 13.2）
+    CameraTracking = 7,   ///< ORB-SfM-PnP 传统视觉 3D 摄像机跟踪。
+    DepthMap = 8,         ///< DAViD Base 相对深度图。
     ReferenceEdit = 9,    ///< 参考仿剪（Part 4-C 13.1；**唯一不计入撤销栈**）
-    SpeechToSubtitle = 10,///< 识别字幕/歌词（Part 4-A 3.2；whisper）
+    SpeechToSubtitle = 10,///< Qwen3-ASR 中文/英文语音识别与字幕（本地模型）。
+    // Additive IDs: preserve 0..10 for existing C ABI / serialized projects.
+    AudioDenoise = 11,    ///< BSRNN 16 kHz 单声道语音降噪（非通用音乐降噪）。
+    Ocr = 12,             ///< PP-OCRv6 Small 检测 + 识别。
+    ObjectSegmentation = 13, ///< 视频对象分割/遮罩传播（不等同 Alpha matting）。
+    PointTracking = 14,   ///< OpenCV KLT 用户选择点多点跟踪。
+    ObjectDetection = 15, ///< 通用目标检测。
+    VideoSuperResolution = 16, ///< NERVE 视频逐帧超分（须通过时序稳定性验收）。
+    AiColorGrading = 17,  ///< AI 智能调色（DeepLPF 候选；权重许可待验收）。
+    MotionCompensation = 18, ///< AI 运动补偿/光流校正（NeuFlow v2 候选；权重许可待验收）。
+    ImageDenoise = 19,    ///< 图片降噪（GaterV3；待权重/数据准入）。
+    VideoDenoise = 20,    ///< 视频逐帧降噪（GaterV3；待时序一致性验收）。
 };
 
 /// 功能名称（"matting"/...；序列化与 C ABI 使用）。
@@ -58,12 +69,23 @@ const char* aiFeatureName(AiFeatureType feature);
 const char* aiFeatureDisplayName(AiFeatureType feature);
 /// 从字符串解析（大小写不敏感；非法返回 false）。
 bool aiFeatureFromString(const char* text, AiFeatureType& out);
-/// 从整数解析（0..10；非法返回 false）。
+/// 从整数解析（0..20；旧 ID 0..18 保持不变；非法返回 false）。
 bool aiFeatureFromInt(int value, AiFeatureType& out);
+
+/**
+ * Return the current local-model candidates for a feature.
+ *
+ * This is catalog metadata only: it does NOT assert that an artifact is installed,
+ * verified, compatible with the current platform, or executable. Unsupported
+ * features return false and leave outputModelIds empty. Production execution must
+ * still pass manifest/hash/backend/session validation before task creation.
+ */
+bool aiFeatureCandidateModelIds(AiFeatureType feature,
+                                std::vector<std::string>& outputModelIds);
 
 /// 该功能是否需要联网/登录（文档 Part 5 第 26.1 节 + Part 6 第 41 节：
 /// 9 项联网 AI 需要登录；**参考仿剪按文档同属联网功能**；
-/// 识别字幕/歌词为本地模型（whisper.cpp）不需联网）。
+/// 识别字幕为本地 Qwen3-ASR 模型，不需云端推理）。
 bool aiFeatureRequiresNetwork(AiFeatureType feature);
 
 /// 该功能处理结果是否计入撤销栈（文档 Part 6 第 43 节：

@@ -28,6 +28,43 @@ else()
         "或用 tools/fetch_android_core.sh 下载。")
 endif()
 
+# ---- ONNX Runtime 1.22.0（MIT；与 core/CI 固定同一 AAR）----
+# 仅下载官方 Maven Central AAR；校验整个归档 SHA-256 后再提取 Android ABI
+# 的 libonnxruntime.so。通过 IMPORTED SHARED target 链接，避免依赖一个
+# 未被 JNI 链接器解析的 Gradle 传递 AAR。
+set(NC_ORT_VERSION "1.22.0")
+set(NC_ORT_AAR "${CMAKE_BINARY_DIR}/onnxruntime-android-${NC_ORT_VERSION}.aar")
+set(NC_ORT_ROOT "${CMAKE_BINARY_DIR}/onnxruntime-android-${NC_ORT_VERSION}")
+set(NC_ORT_AAR_SHA256 "04a4617a9c797cf49225595e45b5546081cb34c86ac817581141577d3b7dbfe2")
+if(NOT EXISTS "${NC_ORT_AAR}")
+    file(DOWNLOAD
+        "https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/${NC_ORT_VERSION}/onnxruntime-android-${NC_ORT_VERSION}.aar"
+        "${NC_ORT_AAR}"
+        EXPECTED_HASH "SHA256=${NC_ORT_AAR_SHA256}"
+        TLS_VERIFY ON
+        SHOW_PROGRESS
+        STATUS NC_ORT_DOWNLOAD_STATUS)
+    list(GET NC_ORT_DOWNLOAD_STATUS 0 NC_ORT_DOWNLOAD_CODE)
+    if(NOT NC_ORT_DOWNLOAD_CODE EQUAL 0)
+        file(REMOVE "${NC_ORT_AAR}")
+        message(FATAL_ERROR "ONNX Runtime AAR download failed: ${NC_ORT_DOWNLOAD_STATUS}")
+    endif()
+endif()
+file(SHA256 "${NC_ORT_AAR}" NC_ORT_ACTUAL_SHA256)
+if(NOT NC_ORT_ACTUAL_SHA256 STREQUAL NC_ORT_AAR_SHA256)
+    message(FATAL_ERROR "ONNX Runtime AAR SHA-256 mismatch: ${NC_ORT_ACTUAL_SHA256}")
+endif()
+file(MAKE_DIRECTORY "${NC_ORT_ROOT}")
+file(ARCHIVE_EXTRACT INPUT "${NC_ORT_AAR}" DESTINATION "${NC_ORT_ROOT}")
+set(NC_ORT_LIB "${NC_ORT_ROOT}/jni/${ANDROID_ABI}/libonnxruntime.so")
+if(NOT EXISTS "${NC_ORT_LIB}")
+    message(FATAL_ERROR "ONNX Runtime AAR has no library for ABI ${ANDROID_ABI}")
+endif()
+add_library(nc_onnxruntime SHARED IMPORTED GLOBAL)
+set_target_properties(nc_onnxruntime PROPERTIES IMPORTED_LOCATION "${NC_ORT_LIB}")
+target_link_libraries(nc_jni nc_onnxruntime)
+message(STATUS "NairoClip: linked ONNX Runtime ${NC_ORT_VERSION} for ${ANDROID_ABI}")
+
 # ---- FFmpeg 共享库（LGPL 动态链接）----
 # 目录约定：android/app/src/main/jniLibs/<abi>/libav*.so
 # CI 会把 ffmpeg-build 的产物拷到这里（见 android-apk.yml）。

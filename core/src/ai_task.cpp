@@ -19,6 +19,16 @@ const char* aiFeatureName(AiFeatureType feature) {
         case AiFeatureType::DepthMap: return "depth_map";
         case AiFeatureType::ReferenceEdit: return "reference_edit";
         case AiFeatureType::SpeechToSubtitle: return "speech_to_subtitle";
+        case AiFeatureType::AudioDenoise: return "audio_denoise";
+        case AiFeatureType::Ocr: return "ocr";
+        case AiFeatureType::ObjectSegmentation: return "object_segmentation";
+        case AiFeatureType::PointTracking: return "point_tracking";
+        case AiFeatureType::ObjectDetection: return "object_detection";
+        case AiFeatureType::VideoSuperResolution: return "video_super_resolution";
+        case AiFeatureType::AiColorGrading: return "ai_color_grading";
+        case AiFeatureType::MotionCompensation: return "motion_compensation";
+        case AiFeatureType::ImageDenoise: return "image_denoise";
+        case AiFeatureType::VideoDenoise: return "video_denoise";
     }
     return "none";
 }
@@ -36,6 +46,16 @@ const char* aiFeatureDisplayName(AiFeatureType feature) {
         case AiFeatureType::DepthMap: return "深度图";
         case AiFeatureType::ReferenceEdit: return "参考仿剪";
         case AiFeatureType::SpeechToSubtitle: return "识别字幕";
+        case AiFeatureType::AudioDenoise: return "音频降噪";
+        case AiFeatureType::Ocr: return "文字识别";
+        case AiFeatureType::ObjectSegmentation: return "视频对象分割";
+        case AiFeatureType::PointTracking: return "多点跟踪";
+        case AiFeatureType::ObjectDetection: return "目标检测";
+        case AiFeatureType::VideoSuperResolution: return "视频时序超分";
+        case AiFeatureType::AiColorGrading: return "AI 智能调色";
+        case AiFeatureType::MotionCompensation: return "AI 运动补偿";
+        case AiFeatureType::ImageDenoise: return "图片降噪";
+        case AiFeatureType::VideoDenoise: return "视频降噪";
     }
     return "无";
 }
@@ -50,7 +70,7 @@ bool aiFeatureFromString(const char* text, AiFeatureType& out) {
             c = static_cast<char>(c - 'A' + 'a');
         }
     }
-    for (int i = 0; i <= 10; ++i) {
+    for (int i = 0; i <= 20; ++i) {
         const auto feature = static_cast<AiFeatureType>(i);
         if (s == aiFeatureName(feature)) {
             out = feature;
@@ -65,30 +85,93 @@ bool aiFeatureFromString(const char* text, AiFeatureType& out) {
     if (s == "tracking") { out = AiFeatureType::CameraTracking; return true; }
     if (s == "depth") { out = AiFeatureType::DepthMap; return true; }
     if (s == "reference" || s == "smart_edit") { out = AiFeatureType::ReferenceEdit; return true; }
-    if (s == "whisper" || s == "asr" || s == "subtitle") { out = AiFeatureType::SpeechToSubtitle; return true; }
+    if (s == "whisper" || s == "qwen3_asr" || s == "asr" || s == "subtitle") { out = AiFeatureType::SpeechToSubtitle; return true; }
     return false;
 }
 
 bool aiFeatureFromInt(int value, AiFeatureType& out) {
-    if (value < 0 || value > 10) {
+    if (value < 0 || value > 20) {
         return false;
     }
     out = static_cast<AiFeatureType>(value);
     return true;
 }
 
-bool aiFeatureRequiresNetwork(AiFeatureType feature) {
-    // 文档 Part 6 第 41.3 节：智能抠像/光流补帧/超分辨率/人声分离/镜头追踪/
-    // 字幕翻译/TTS/参考仿剪/深度图 共 9 项需登录（联网算力）。
-    // 识别字幕/歌词（whisper.cpp）为**本地模型**，不需联网（文档 Part 4-A 3.2
-    // 明确「本期使用模拟占位文本」——但架构上 whisper 为本地推理）。
+bool aiFeatureCandidateModelIds(AiFeatureType feature,
+                                std::vector<std::string>& outputModelIds) {
+    outputModelIds.clear();
     switch (feature) {
+        case AiFeatureType::SuperResolution:
+        case AiFeatureType::VideoSuperResolution:
+            outputModelIds.emplace_back("nerve_2x4x_fp16");
+            return true;
+        case AiFeatureType::ImageDenoise:
+        case AiFeatureType::VideoDenoise:
+            outputModelIds.emplace_back("gaterv3_restore_fp16");
+            return true;
+        case AiFeatureType::AudioDenoise:
+            outputModelIds.emplace_back("bsrnn_urgent25_commercial_fp16");
+            return true;
+        case AiFeatureType::Ocr:
+            outputModelIds.emplace_back("pp_ocrv6_small_fp16");
+            return true;
+        case AiFeatureType::Matting:
+            outputModelIds.emplace_back("david_base_soft_foreground_fp16");
+            return true;
+        case AiFeatureType::DepthMap:
+            outputModelIds.emplace_back("david_base_relative_depth_fp16");
+            return true;
         case AiFeatureType::SpeechToSubtitle:
+            outputModelIds.emplace_back("qwen3_asr_06b_q8_0");
+            return true;
+        // Classical KLT and ORB-SfM-PnP are implemented without model files.
+        // Legacy/out-of-scope capabilities remain ABI-compatible but have no candidate.
+        case AiFeatureType::FrameInterpolation:
+        case AiFeatureType::StemSeparation:
+        case AiFeatureType::SubtitleTranslate:
+        case AiFeatureType::Tts:
+        case AiFeatureType::CameraTracking:
+        case AiFeatureType::ReferenceEdit:
+        case AiFeatureType::ObjectSegmentation:
+        case AiFeatureType::PointTracking:
+        case AiFeatureType::ObjectDetection:
+        case AiFeatureType::AiColorGrading:
+        case AiFeatureType::MotionCompensation:
         case AiFeatureType::None:
             return false;
-        default:
-            return true;
     }
+    return false;
+}
+
+bool aiFeatureRequiresNetwork(AiFeatureType feature) {
+    // This reports feature-specific cloud inference only. The app still requires
+    // a live server-validated authorization session for all features, including local models.
+    switch (feature) {
+        case AiFeatureType::SubtitleTranslate:
+        case AiFeatureType::Tts:
+        case AiFeatureType::ReferenceEdit:
+            return true;
+        case AiFeatureType::Matting:
+        case AiFeatureType::FrameInterpolation:
+        case AiFeatureType::SuperResolution:
+        case AiFeatureType::StemSeparation:
+        case AiFeatureType::CameraTracking:
+        case AiFeatureType::DepthMap:
+        case AiFeatureType::SpeechToSubtitle:
+        case AiFeatureType::AudioDenoise:
+        case AiFeatureType::Ocr:
+        case AiFeatureType::ObjectSegmentation:
+        case AiFeatureType::PointTracking:
+        case AiFeatureType::ObjectDetection:
+        case AiFeatureType::VideoSuperResolution:
+        case AiFeatureType::AiColorGrading:
+        case AiFeatureType::MotionCompensation:
+        case AiFeatureType::ImageDenoise:
+        case AiFeatureType::VideoDenoise:
+        case AiFeatureType::None:
+            return false;
+    }
+    return false;
 }
 
 bool aiFeatureCountsTowardUndo(AiFeatureType feature) {

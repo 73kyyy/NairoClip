@@ -136,6 +136,9 @@ bool AiTensor::valid() const {
     if (type == AiTensorType::Float32) {
         return dataFloat.size() == count;
     }
+    if (type == AiTensorType::Float16) {
+        return dataBytes.size() == count * sizeof(std::uint16_t);
+    }
     if (type == AiTensorType::Int64) {
         return dataInt64.size() == count;
     }
@@ -150,7 +153,10 @@ std::size_t aiTensorByteSize(const AiTensor& tensor) {
     if (tensor.type == AiTensorType::Int64) {
         return count * sizeof(std::int64_t);
     }
-    return count;  // Int8 / Uint8
+    if (tensor.type == AiTensorType::Float16) {
+        return count * sizeof(std::uint16_t);
+    }
+    return count;  // Int8 / Uint8 / Bool
 }
 
 }  // namespace core
@@ -170,6 +176,8 @@ namespace {
 /// 张量类型映射：ORT 元素类型 → core 张量类型（不支持的默认 Float32）。
 AiTensorType mapOrtType(ONNXTensorElementDataType type) {
     switch (type) {
+        case ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT16:
+            return AiTensorType::Float16;
         case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT8:
             return AiTensorType::Int8;
         case ONNX_TENSOR_ELEMENT_DATA_TYPE_UINT8:
@@ -420,6 +428,11 @@ bool AiSession::run(const std::vector<AiTensor>& inputs, std::vector<AiTensor>& 
                     memInfo, reinterpret_cast<bool*>(
                                  const_cast<std::uint8_t*>(tensor.dataBytes.data())),
                     tensor.dataBytes.size(), tensor.shape.data(), tensor.shape.size()));
+            } else if (tensor.type == AiTensorType::Float16) {
+                if (outputFailure != nullptr) {
+                    *outputFailure = "当前 AiSession 不接受 FP16 I/O；请导出 FP32 输入/输出、FP16 权重的 ONNX";
+                }
+                return false;
             } else {
                 inputValues.push_back(Ort::Value::CreateTensor<std::int8_t>(
                     memInfo, reinterpret_cast<std::int8_t*>(
@@ -461,7 +474,12 @@ bool AiSession::run(const std::vector<AiTensor>& inputs, std::vector<AiTensor>& 
                 if (outputFailure != nullptr) *outputFailure = "输出张量形状无效";
                 return false;
             }
-            if (tensor.type == AiTensorType::Float32) {
+            if (tensor.type == AiTensorType::Float16) {
+                if (outputFailure != nullptr) {
+                    *outputFailure = "当前 AiSession 不支持 FP16 输出张量；请保留 FP32 模型输出";
+                }
+                return false;
+            } else if (tensor.type == AiTensorType::Float32) {
                 const float* data = value.GetTensorData<float>();
                 tensor.dataFloat.assign(data, data + count);
             } else if (tensor.type == AiTensorType::Int64) {

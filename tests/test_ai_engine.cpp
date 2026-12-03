@@ -100,6 +100,13 @@ NC_TEST(AiEngine, TensorElementCountAndValidity) {
     quant.dataBytes.assign(16, 128);
     NC_CHECK(quant.valid());
     NC_CHECK_EQ(aiTensorByteSize(quant), std::size_t(16));
+    // FP16 metadata is explicit and byte accounting is two bytes/element.
+    AiTensor half;
+    half.type = AiTensorType::Float16;
+    half.shape = {1, 3, 4, 4};
+    half.dataBytes.assign(3 * 4 * 4 * sizeof(std::uint16_t), 0);
+    NC_CHECK(half.valid());
+    NC_CHECK_EQ(aiTensorByteSize(half), std::size_t(3 * 4 * 4 * sizeof(std::uint16_t)));
     // 动态维度（<=0）→ 无效
     AiTensor dynamic;
     dynamic.shape = {1, 3, -1, -1};

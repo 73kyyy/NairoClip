@@ -45,7 +45,8 @@ import org.json.JSONObject
  */
 class NativeAuthBridge(
     private val activity: Activity,
-    private val webView: WebView
+    private val webView: WebView,
+    private val onSessionChanged: (() -> Unit)? = null
 ) {
     private val tag = "NcAuthBridge"
 
@@ -77,6 +78,7 @@ class NativeAuthBridge(
         val uid: String? = null,
         val nickname: String? = null,
         val avatar: String? = null,
+        val sessionToken: String? = null,
         val error: String? = null
     )
 
@@ -84,6 +86,12 @@ class NativeAuthBridge(
      * 前端入口。同步返回接受与否，真实结果走 JavaScript 回调。
      * 这里必须切回主线程：JavascriptInterface 方法运行在 WebView 的 JavaBridge 线程。
      */
+    @JavascriptInterface
+    fun logout() {
+        AuthSessionStore.clear(activity.applicationContext)
+        onSessionChanged?.invoke()
+    }
+
     @JavascriptInterface
     fun authorize(provider: String) {
         activity.runOnUiThread {
@@ -172,38 +180,86 @@ class NativeAuthBridge(
                 }
             }.getOrElse { null }
 
-            val r = if (body == null) {
-                Result(ok = false, error = "获取 QQ 资料失败")
-            } else {
-                val j = runCatching { JSONObject(body) }.getOrNull()
-                if (j?.optInt("ret", -1) == 0) {
-                    Result(
-                        ok = true,
-                        uid = openid,
-                        nickname = j.optString("nickname").ifBlank { null },
-                        avatar = j.optString("figureurl_qq_2").ifBlank { null }
-                    )
-                } else {
-                    // 拿到 openid 但资料失败：仍视为登录成功，只是没有昵称头像
-                    Result(ok = true, uid = openid)
-                }
-            }
+            val profile = body?.let { runCatching { JSONObject(it) }.getOrNull() }
+            val nickname = profile?.optString("nickname")?.ifBlank { null }
+            val avatar = profile?.optString("figureurl_qq_2")?.ifBlank { null }
+            val r = exchangeQQSession(openid, token, nickname, avatar)
             activity.runOnUiThread { finish("qq", r) }
         }.start()
     }
 
+    private fun exchangeQQSession(
+        openid: String,
+        accessToken: String,
+        nickname: String?,
+        avatar: String?
+    ): Result {
+        return runCatching {
+            val backend = BuildConfig.AUTH_BACKEND.trim().trimEnd('/')
+            require(backend.startsWith("https://")) { "AUTH_BACKEND 未配置 HTTPS 地址" }
+            val connection = (java.net.URL("$backend/auth/qq").openConnection()
+                    as javax.net.ssl.HttpsURLConnection)
+            try {
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 10_000
+                connection.readTimeout = 10_000
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                val request = JSONObject()
+                    .put("openid", openid)
+                    .put("access_token", accessToken)
+                    .toString()
+                connection.outputStream.use { it.write(request.toByteArray(Charsets.UTF_8)) }
+                val status = connection.responseCode
+                val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+                val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                require(status in 200..299) { "QQ 登录服务返回 HTTP $status" }
+                val json = JSONObject(response)
+                val sessionToken = json.optString("session_token").ifBlank { null }
+                val serverUid = json.optString("uid").ifBlank { null }
+                require(json.optBoolean("ok", false) && !sessionToken.isNullOrBlank() &&
+                    !serverUid.isNullOrBlank()) { "QQ 登录服务未返回有效账号会话" }
+                Result(
+                    ok = true,
+                    uid = serverUid,
+                    sessionToken = sessionToken,
+                    nickname = json.optString("nickname").ifBlank { nickname },
+                    avatar = json.optString("avatar").ifBlank { avatar }
+                )
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrElse { failure ->
+            Result(ok = false, error = "QQ 账号服务端验证失败：" + failure.message)
+        }
+    }
+
     // ---------------------------------------------------------------- 回调前端
     private fun finish(provider: String, r: Result) {
+        var finalResult = r
+        if (r.ok && provider in setOf("wechat", "qq") && r.sessionToken.isNullOrBlank()) {
+            finalResult = Result(ok = false, error = "服务端未签发账号会话，不能完成会员验证")
+        } else if (r.ok && !r.sessionToken.isNullOrBlank()) {
+            val stored = runCatching {
+                AuthSessionStore.save(activity.applicationContext, r.sessionToken)
+            }
+            if (stored.isFailure) {
+                Log.e(tag, "服务端会话令牌安全存储失败", stored.exceptionOrNull())
+                finalResult = Result(ok = false, error = "账号会话安全保存失败，请重试")
+            } else {
+                onSessionChanged?.invoke()
+            }
+        }
         val payload = JSONObject().apply {
-            put("ok", r.ok)
-            r.uid?.let { put("uid", it) }
-            r.nickname?.let { put("nickname", it) }
-            r.avatar?.let { put("avatar", it) }
-            r.error?.let { put("error", it) }
+            put("ok", finalResult.ok)
+            finalResult.uid?.let { put("uid", it) }
+            finalResult.nickname?.let { put("nickname", it) }
+            finalResult.avatar?.let { put("avatar", it) }
+            finalResult.error?.let { put("error", it) }
         }
         val js = "window.NC_AUTH_DONE && window.NC_AUTH_DONE(" +
                 "'${provider.replace("'", "")}', $payload);"
-        Log.i(tag, "auth result: $provider ok=${r.ok} ${r.error ?: ""}")
+        Log.i(tag, "auth result: $provider ok=${finalResult.ok} ${finalResult.error ?: ""}")
         activity.runOnUiThread { webView.evaluateJavascript(js, null) }
     }
 }

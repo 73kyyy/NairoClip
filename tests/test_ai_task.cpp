@@ -9,12 +9,28 @@
 #include "test_framework.h"
 #include "nairoclip/core/ai_task.h"
 #include "nairoclip/core/capi.h"
+#include "nairoclip/core/model_manager.h"
 
 #include <string>
+#include <ctime>
 
 using namespace nairoclip::core;
 
 namespace {
+
+void authorizeForTest(NcEditor* editor) {
+    const auto now = static_cast<std::int64_t>(std::time(nullptr));
+    (void)nc_app_access_set_network_state(editor, 1);
+    (void)nc_heartbeat_handle(editor, now, 0, 0, 0, 1, 3, 1, 0,
+                              "test heartbeat", nullptr, nullptr);
+}
+
+void authorizeProForTest(NcEditor* editor) {
+    const auto now = static_cast<std::int64_t>(std::time(nullptr));
+    (void)nc_app_access_set_network_state(editor, 1);
+    (void)nc_heartbeat_handle(editor, now, 1, 0, now + 86400, 1, 3, 1, 0,
+                              "test Pro heartbeat", nullptr, nullptr);
+}
 
 std::string takeString(char* text) {
     if (text == nullptr) {
@@ -52,6 +68,31 @@ NC_TEST(AiTask, FeatureNamesMatchDocument) {
                 std::string("参考仿剪"));
     NC_CHECK_EQ(std::string(aiFeatureDisplayName(AiFeatureType::SpeechToSubtitle)),
                 std::string("识别字幕"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::AudioDenoise)),
+                std::string("audio_denoise"));
+    NC_CHECK_EQ(std::string(aiFeatureDisplayName(AiFeatureType::AudioDenoise)),
+                std::string("音频降噪"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::Ocr)), std::string("ocr"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::ObjectSegmentation)),
+                std::string("object_segmentation"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::PointTracking)),
+                std::string("point_tracking"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::ObjectDetection)),
+                std::string("object_detection"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::VideoSuperResolution)),
+                std::string("video_super_resolution"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::AiColorGrading)),
+                std::string("ai_color_grading"));
+    NC_CHECK_EQ(std::string(aiFeatureDisplayName(AiFeatureType::AiColorGrading)),
+                std::string("AI 智能调色"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::MotionCompensation)),
+                std::string("motion_compensation"));
+    NC_CHECK_EQ(std::string(aiFeatureDisplayName(AiFeatureType::MotionCompensation)),
+                std::string("AI 运动补偿"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::ImageDenoise)), std::string("image_denoise"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::VideoDenoise)), std::string("video_denoise"));
+    NC_CHECK_EQ(std::string(aiFeatureDisplayName(AiFeatureType::ImageDenoise)), std::string("图片降噪"));
+    NC_CHECK_EQ(std::string(aiFeatureDisplayName(AiFeatureType::VideoDenoise)), std::string("视频降噪"));
 }
 
 NC_TEST(AiTask, FeatureParse) {
@@ -60,26 +101,123 @@ NC_TEST(AiTask, FeatureParse) {
     NC_CHECK(aiFeatureFromString("TTS", feature) && feature == AiFeatureType::Tts);
     NC_CHECK(aiFeatureFromString("whisper", feature) &&
              feature == AiFeatureType::SpeechToSubtitle);
+    NC_CHECK(aiFeatureFromString("qwen3_asr", feature) &&
+             feature == AiFeatureType::SpeechToSubtitle);
     NC_CHECK(!aiFeatureFromString("unknown_xyz", feature));
     NC_CHECK(aiFeatureFromInt(1, feature) && feature == AiFeatureType::Matting);
     NC_CHECK(aiFeatureFromInt(10, feature) && feature == AiFeatureType::SpeechToSubtitle);
-    NC_CHECK(!aiFeatureFromInt(11, feature));
+    NC_CHECK(aiFeatureFromInt(16, feature) && feature == AiFeatureType::VideoSuperResolution);
+    NC_CHECK(aiFeatureFromInt(17, feature) && feature == AiFeatureType::AiColorGrading);
+    NC_CHECK(aiFeatureFromInt(18, feature) && feature == AiFeatureType::MotionCompensation);
+    NC_CHECK(aiFeatureFromInt(19, feature) && feature == AiFeatureType::ImageDenoise);
+    NC_CHECK(aiFeatureFromInt(20, feature) && feature == AiFeatureType::VideoDenoise);
+    NC_CHECK(!aiFeatureFromInt(21, feature));
     NC_CHECK(!aiFeatureFromInt(-1, feature));
+    NC_CHECK(aiFeatureFromString("audio_denoise", feature) && feature == AiFeatureType::AudioDenoise);
+    NC_CHECK(aiFeatureFromString("ocr", feature) && feature == AiFeatureType::Ocr);
+    NC_CHECK(aiFeatureFromString("object_segmentation", feature) &&
+             feature == AiFeatureType::ObjectSegmentation);
+    NC_CHECK(aiFeatureFromString("point_tracking", feature) && feature == AiFeatureType::PointTracking);
+    NC_CHECK(aiFeatureFromString("object_detection", feature) && feature == AiFeatureType::ObjectDetection);
+    NC_CHECK(aiFeatureFromString("video_super_resolution", feature) &&
+             feature == AiFeatureType::VideoSuperResolution);
+    NC_CHECK(aiFeatureFromString("ai_color_grading", feature) &&
+             feature == AiFeatureType::AiColorGrading);
+    NC_CHECK(aiFeatureFromString("motion_compensation", feature) &&
+             feature == AiFeatureType::MotionCompensation);
+    NC_CHECK(aiFeatureFromString("image_denoise", feature) && feature == AiFeatureType::ImageDenoise);
+    NC_CHECK(aiFeatureFromString("video_denoise", feature) && feature == AiFeatureType::VideoDenoise);
+}
+
+NC_TEST(AiTask, CandidateModelMappingIsExplicitAndFailClosed) {
+    std::vector<std::string> modelIds;
+    const struct Candidate { AiFeatureType feature; const char* id; } selected[] = {
+        {AiFeatureType::SuperResolution, "nerve_2x4x_fp16"},
+        {AiFeatureType::VideoSuperResolution, "nerve_2x4x_fp16"},
+        {AiFeatureType::ImageDenoise, "gaterv3_restore_fp16"},
+        {AiFeatureType::VideoDenoise, "gaterv3_restore_fp16"},
+        {AiFeatureType::AudioDenoise, "bsrnn_urgent25_commercial_fp16"},
+        {AiFeatureType::Ocr, "pp_ocrv6_small_fp16"},
+        {AiFeatureType::Matting, "david_base_soft_foreground_fp16"},
+        {AiFeatureType::DepthMap, "david_base_relative_depth_fp16"},
+        {AiFeatureType::SpeechToSubtitle, "qwen3_asr_06b_q8_0"},
+    };
+    for (const Candidate& candidate : selected) {
+        NC_CHECK(aiFeatureCandidateModelIds(candidate.feature, modelIds));
+        NC_CHECK_EQ(modelIds.size(), std::size_t(1));
+        if (modelIds.size() == 1) NC_CHECK_EQ(modelIds[0], std::string(candidate.id));
+    }
+
+    // KLT and ORB-SfM-PnP are classical algorithms and have no model download.
+    // Legacy/out-of-scope feature IDs remain ABI-compatible but have no candidate.
+    const AiFeatureType unsupported[] = {
+        AiFeatureType::FrameInterpolation, AiFeatureType::StemSeparation,
+        AiFeatureType::SubtitleTranslate, AiFeatureType::Tts,
+        AiFeatureType::CameraTracking, AiFeatureType::ReferenceEdit,
+        AiFeatureType::ObjectSegmentation, AiFeatureType::PointTracking,
+        AiFeatureType::ObjectDetection, AiFeatureType::AiColorGrading,
+        AiFeatureType::MotionCompensation, AiFeatureType::None};
+    for (AiFeatureType feature : unsupported) {
+        modelIds.emplace_back("stale-value");
+        NC_CHECK(!aiFeatureCandidateModelIds(feature, modelIds));
+        NC_CHECK(modelIds.empty());
+    }
+}
+
+NC_TEST(AiTask, CandidateMappingsResolveToPendingCatalogEntries) {
+    const struct Mapping {
+        AiFeatureType feature;
+        ModelCapability capability;
+    } mappings[] = {
+        {AiFeatureType::SuperResolution, ModelCapability::ImageVideoSuperResolution},
+        {AiFeatureType::VideoSuperResolution, ModelCapability::ImageVideoSuperResolution},
+        {AiFeatureType::ImageDenoise, ModelCapability::ImageVideoDenoise},
+        {AiFeatureType::VideoDenoise, ModelCapability::ImageVideoDenoise},
+        {AiFeatureType::AudioDenoise, ModelCapability::AudioDenoise},
+        {AiFeatureType::Ocr, ModelCapability::Ocr},
+        {AiFeatureType::Matting, ModelCapability::MattingBasic},
+        {AiFeatureType::DepthMap, ModelCapability::Depth},
+        {AiFeatureType::SpeechToSubtitle, ModelCapability::SpeechToText},
+    };
+    for (const Mapping& mapping : mappings) {
+        std::vector<std::string> modelIds;
+        NC_CHECK(aiFeatureCandidateModelIds(mapping.feature, modelIds));
+        NC_CHECK_EQ(modelIds.size(), std::size_t(1));
+        if (modelIds.size() != 1) continue;
+        const ModelInfo* model = findBuiltinModel(modelIds.front());
+        NC_CHECK(model != nullptr);
+        if (model == nullptr) continue;
+        NC_CHECK_EQ(static_cast<int>(model->capability), static_cast<int>(mapping.capability));
+        NC_CHECK_EQ(model->sizeBytes, std::int64_t(0));
+        NC_CHECK_EQ(model->version, std::string("pending-artifact-validation"));
+        NC_CHECK(!model->sizeExact);
+    }
 }
 
 NC_TEST(AiTask, NetworkRequirementMatchesDocument) {
-    // 文档 Part 6 第 41.3 节：9 项联网 AI 需要登录
-    NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::Matting));
-    NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::FrameInterpolation));
-    NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::SuperResolution));
-    NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::StemSeparation));
-    NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::CameraTracking));
+    // Selected model/algorithm features run locally; app-wide authorization remains separate.
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::Matting));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::CameraTracking));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::ImageDenoise));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::VideoDenoise));
     NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::SubtitleTranslate));
     NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::Tts));
     NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::ReferenceEdit));
-    NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::DepthMap));
-    // 识别字幕/歌词为本地模型（whisper.cpp）：不需联网
+    // These local models do not need a cloud AI inference backend; the independent
+    // application-wide online membership heartbeat is still mandatory.
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::FrameInterpolation));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::SuperResolution));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::StemSeparation));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::DepthMap));
     NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::SpeechToSubtitle));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::AudioDenoise));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::Ocr));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::ObjectSegmentation));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::PointTracking));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::ObjectDetection));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::VideoSuperResolution));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::AiColorGrading));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::MotionCompensation));
 }
 
 NC_TEST(AiTask, UndoScopeMatchesDocument) {
@@ -192,123 +330,153 @@ NC_TEST(AiTask, StateNames) {
 
 NC_TEST(AiTask, CapiLoginGate) {
     NcEditor* editor = nc_editor_create();
-    // 联网功能未登录 → 不可用（弹登录拦截）
     std::int32_t requiresNetwork = -1;
     std::int32_t requiresPro = -1;
     char* reason = nullptr;
-    NC_CHECK_EQ(nc_ai_feature_access(editor, 1, 0, &requiresNetwork, &requiresPro, &reason), 0);
-    NC_CHECK_EQ(requiresNetwork, 1);
-    NC_CHECK_EQ(requiresPro, 1);  // 抠像为 Pro
+    // 本地模型也不能绕过应用级在线门禁。
+    NC_CHECK_EQ(nc_ai_feature_access(editor, 3, 0, &requiresNetwork, &requiresPro, &reason), 0);
     NC_CHECK(!takeString(reason).empty());
-    // 已登录 → 可用
+    reason = nullptr;
+    authorizeForTest(editor);
+    // 应用级联网会员校验已通过；再测试单项 AI 功能的登录分类。
+    NC_CHECK_EQ(nc_ai_feature_access(editor, 1, 0, &requiresNetwork, &requiresPro, &reason), 0);
+    NC_CHECK_EQ(requiresNetwork, 0);  // DAViD 本地推理，不调用云端
+    NC_CHECK_EQ(requiresPro, 1);  // 抠像仍为 Pro
+    NC_CHECK(!takeString(reason).empty());
+    // 登录不等于 Pro：Free 用户仍不能使用 Pro 抠像。
+    NC_CHECK_EQ(nc_ai_feature_access(editor, 1, 1, &requiresNetwork, &requiresPro, &reason), 0);
+    NC_CHECK_EQ(requiresPro, 1);
+    NC_CHECK(!takeString(reason).empty());
+    const std::int32_t proLocalFeatures[] = {2, 3, 4, 8, 14, 17, 18};
+    for (std::int32_t localFeature : proLocalFeatures) {
+        requiresPro = -1;
+        NC_CHECK_EQ(nc_ai_feature_access(editor, localFeature, 0, nullptr, &requiresPro, &reason), 0);
+        NC_CHECK_EQ(requiresPro, 1);
+        NC_CHECK(!takeString(reason).empty());
+    }
+    authorizeProForTest(editor);
     NC_CHECK_EQ(nc_ai_feature_access(editor, 1, 1, nullptr, nullptr, &reason), 1);
     (void)takeString(reason);
-    // 本地功能（识别字幕）未登录也可用
-    NC_CHECK_EQ(nc_ai_feature_access(editor, 10, 0, &requiresNetwork, nullptr, nullptr), 1);
-    NC_CHECK_EQ(requiresNetwork, 0);
+
+    // 免费本地模型不要求 Pro；Pro 本地模型必须有有效会员。
+    const std::int32_t freeLocalFeatures[] = {10, 11, 12, 13, 15, 16};
+    for (std::int32_t localFeature : freeLocalFeatures) {
+        requiresNetwork = -1;
+        requiresPro = -1;
+        NC_CHECK_EQ(nc_ai_feature_access(editor, localFeature, 0, &requiresNetwork, &requiresPro, nullptr), 1);
+        NC_CHECK_EQ(requiresNetwork, 0);  // no cloud inference backend
+        NC_CHECK_EQ(requiresPro, 0);
+    }
+    for (std::int32_t localFeature : proLocalFeatures) {
+        requiresNetwork = -1;
+        requiresPro = -1;
+        NC_CHECK_EQ(nc_ai_feature_access(editor, localFeature, 0, &requiresNetwork, &requiresPro, nullptr), 1);
+        NC_CHECK_EQ(requiresNetwork, 0);  // local inference, but app heartbeat is still mandatory
+        NC_CHECK_EQ(requiresPro, 1);
+    }
     // 非法功能
     NC_CHECK_EQ(nc_ai_feature_access(editor, 99, 1, nullptr, nullptr, nullptr), -1);
     nc_editor_destroy(editor);
 }
 
+NC_TEST(AiTask, CapiProFeatureTaskGate) {
+    const std::int32_t proFeatures[] = {1, 2, 3, 4, 8, 14, 17, 18};
+    for (std::int32_t feature : proFeatures) {
+        NcEditor* editor = nc_editor_create();
+        NC_CHECK(editor != nullptr);
+        if (editor == nullptr) continue;
+        authorizeForTest(editor);
+        // Both AI task entry points must enforce the online app gate and Pro gate.
+        NC_CHECK_EQ(nc_ai_task_begin(editor, feature, 100, nullptr), NC_ERROR_LOCKED);
+        NC_CHECK_EQ(nc_ai_task_begin_ex(editor, feature, 100, 1000, 10000, 1000,
+                                        nullptr, nullptr), NC_ERROR_LOCKED);
+        authorizeProForTest(editor);
+        // Pro entitlement passes, but no real model/session runtime exists yet.
+        char* error = nullptr;
+        NC_CHECK_EQ(nc_ai_task_begin(editor, feature, 100, &error), NC_ERROR_UNSUPPORTED);
+        NC_CHECK(takeString(error).find("运行时尚未就绪") != std::string::npos);
+        error = nullptr;
+        NC_CHECK_EQ(nc_ai_task_begin_ex(editor, feature, 100, 1000, 10000, 1000,
+                                        nullptr, &error), NC_ERROR_UNSUPPORTED);
+        NC_CHECK(takeString(error).find("运行时尚未就绪") != std::string::npos);
+        nc_editor_destroy(editor);
+    }
+}
+
 NC_TEST(AiTask, CapiTaskLifecycle) {
     NcEditor* editor = nc_editor_create();
-    // 初始空闲
     std::int32_t feature = -1;
     std::int32_t state = -1;
     double progress = -1.0;
     NC_CHECK_EQ(nc_ai_task_status(editor, &feature, &state, &progress, nullptr, nullptr, nullptr,
-                                  nullptr),
-                NC_OK);
+                                  nullptr), NC_OK);
     NC_CHECK_EQ(state, 0);  // Idle
-    // 开始任务
-    NC_CHECK_EQ(nc_ai_task_begin(editor, 3, 77, nullptr), NC_OK);  // 超分辨率
-    NC_CHECK_EQ(nc_ai_task_status(editor, &feature, &state, &progress, nullptr, nullptr, nullptr,
-                                  nullptr),
-                NC_OK);
-    NC_CHECK_EQ(feature, 3);
-    NC_CHECK_EQ(state, 1);
-    // 重复开始被拒绝
+
+    // App heartbeat gate remains mandatory, including local inference features.
+    NC_CHECK_EQ(nc_ai_task_begin(editor, 3, 77, nullptr), NC_ERROR_LOCKED);
+    authorizeForTest(editor);
+    // Free users cannot start Pro-only image SR.
+    NC_CHECK_EQ(nc_ai_task_begin(editor, 3, 77, nullptr), NC_ERROR_LOCKED);
+    authorizeProForTest(editor);
+
+    // A valid Pro entitlement is necessary but not sufficient: model resolver,
+    // verified artifact, provider and inference Session are not implemented.
     char* error = nullptr;
-    NC_CHECK_EQ(nc_ai_task_begin(editor, 6, 0, &error), NC_ERROR_UNSUPPORTED);
-    NC_CHECK(!takeString(error).empty());
-    // 回填进度（含阶段文案）
-    NC_CHECK_EQ(nc_ai_task_progress(editor, 0.45, "处理中 45%"), NC_OK);
-    char* stageNote = nullptr;
-    NC_CHECK_EQ(nc_ai_task_status(editor, nullptr, nullptr, &progress, &stageNote, nullptr,
-                                  nullptr, nullptr),
-                NC_OK);
-    NC_CHECK(std::abs(progress - 0.45) < 1e-9);
-    NC_CHECK_EQ(takeString(stageNote), std::string("处理中 45%"));
-    // 成功（载荷交接）
-    NC_CHECK_EQ(nc_ai_task_succeed(editor, "{\"outputPath\":\"/tmp/x.png\"}"), NC_OK);
-    char* payload = nullptr;
-    NC_CHECK_EQ(nc_ai_task_status(editor, nullptr, &state, nullptr, nullptr, nullptr, nullptr,
-                                  &payload),
-                NC_OK);
-    NC_CHECK_EQ(state, 2);
-    NC_CHECK_EQ(takeString(payload), std::string("{\"outputPath\":\"/tmp/x.png\"}"));
-    // 复位
+    NC_CHECK_EQ(nc_ai_task_begin(editor, 3, 77, &error), NC_ERROR_UNSUPPORTED);
+    NC_CHECK(takeString(error).find("运行时尚未就绪") != std::string::npos);
+    NC_CHECK_EQ(nc_ai_task_status(editor, &feature, &state, &progress, nullptr, nullptr, nullptr,
+                                  nullptr), NC_OK);
+    NC_CHECK_EQ(state, 0);
+    NC_CHECK_EQ(nc_ai_task_progress(editor, 0.45, "处理中 45%"), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_ai_task_succeed(editor, "{\"outputPath\":\"/tmp/x.png\"}"),
+                NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_ai_task_fail(editor, "test", 1), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_ai_task_cancel(editor), NC_ERROR_UNSUPPORTED);
     NC_CHECK_EQ(nc_ai_task_reset(editor), NC_OK);
     NC_CHECK_EQ(nc_ai_task_status(editor, nullptr, &state, nullptr, nullptr, nullptr, nullptr,
-                                  nullptr),
-                NC_OK);
+                                  nullptr), NC_OK);
     NC_CHECK_EQ(state, 0);
     nc_editor_destroy(editor);
 }
 
 NC_TEST(AiTask, CapiFailureFlow) {
     NcEditor* editor = nc_editor_create();
-    NC_CHECK_EQ(nc_ai_task_begin(editor, 4, 0, nullptr), NC_OK);  // 人声分离
-    // 失败（原因 + 可重试）
-    NC_CHECK_EQ(nc_ai_task_fail(editor, "未检测到人声", 1), NC_OK);
+    authorizeProForTest(editor);
+    // Failure/progress callbacks cannot manufacture a task without a real executor.
+    NC_CHECK_EQ(nc_ai_task_fail(editor, "未检测到人声", 1), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_ai_task_progress(editor, 0.5, nullptr), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_ai_task_cancel(editor), NC_ERROR_UNSUPPORTED);
     std::int32_t state = -1;
     std::int32_t retryable = -1;
     char* failureReason = nullptr;
     NC_CHECK_EQ(nc_ai_task_status(editor, nullptr, &state, nullptr, nullptr, &failureReason,
-                                  &retryable, nullptr),
-                NC_OK);
-    NC_CHECK_EQ(state, 3);  // Failed
-    NC_CHECK_EQ(retryable, 1);
-    NC_CHECK_EQ(takeString(failureReason), std::string("未检测到人声"));
-    // 统一失败文案
-    const std::string text = takeString(nc_ai_task_failure_text(editor));
-    NC_CHECK(text.find("人声分离") != std::string::npos);
-    NC_CHECK(text.find("未检测到人声") != std::string::npos);
-    // 无运行中任务时操作被拒
-    NC_CHECK_EQ(nc_ai_task_progress(editor, 0.5, nullptr), NC_ERROR_UNSUPPORTED);
-    NC_CHECK_EQ(nc_ai_task_cancel(editor), NC_ERROR_UNSUPPORTED);
-    // NULL 安全
+                                  &retryable, nullptr), NC_OK);
+    NC_CHECK_EQ(state, 0);
+    (void)takeString(failureReason);
     NC_CHECK_EQ(nc_ai_task_status(nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                  nullptr),
-                NC_ERROR_INVALID_ARGUMENT);
+                                  nullptr), NC_ERROR_INVALID_ARGUMENT);
     NC_CHECK(nc_ai_task_failure_text(nullptr) == nullptr);
     nc_editor_destroy(editor);
 }
 
 NC_TEST(AiTask, CapiCancelAndEngineInfo) {
     NcEditor* editor = nc_editor_create();
-    NC_CHECK_EQ(nc_ai_task_begin(editor, 7, 0, nullptr), NC_OK);  // 镜头追踪
-    NC_CHECK_EQ(nc_ai_task_cancel(editor), NC_OK);
+    authorizeForTest(editor);
+    NC_CHECK_EQ(nc_ai_task_begin(editor, 7, 0, nullptr), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_ai_task_cancel(editor), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_ai_task_cancel_ack(editor), NC_ERROR_UNSUPPORTED);
     std::int32_t state = -1;
     NC_CHECK_EQ(nc_ai_task_status(editor, nullptr, &state, nullptr, nullptr, nullptr, nullptr,
-                                  nullptr),
-                NC_OK);
-    NC_CHECK_EQ(state, 1);  // 仍是 Running：取消请求已登记，但未确认停止
-    NC_CHECK_EQ(nc_ai_task_cancel_ack(editor), NC_OK);
-    NC_CHECK_EQ(nc_ai_task_status(editor, nullptr, &state, nullptr, nullptr, nullptr, nullptr,
-                                  nullptr),
-                NC_OK);
-    NC_CHECK_EQ(state, 4);  // 执行器确认后才 Cancelled
-    // 引擎信息（本构建含 ORT → 可用；不含则不可用——两种均为真实状态）
+                                  nullptr), NC_OK);
+    NC_CHECK_EQ(state, 0);  // No fake Running task can be created.
+
     std::int32_t available = -1;
     char* version = nullptr;
     char* note = nullptr;
     NC_CHECK_EQ(nc_ai_engine_info(editor, &available, &version, &note), NC_OK);
     NC_CHECK(available == 0 || available == 1);
-    if (available == 1) {
-        NC_CHECK(!takeString(version).empty());
-    }
+    const std::string engineVersion = takeString(version);
+    if (available == 1) NC_CHECK(!engineVersion.empty());
     (void)takeString(note);
     nc_editor_destroy(editor);
 }

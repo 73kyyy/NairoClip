@@ -15,6 +15,26 @@
 #include <vector>
 
 using namespace nairoclip::core;
+namespace {
+void authorizeForTest(NcEditor* editor) {
+    const auto now = static_cast<std::int64_t>(std::time(nullptr));
+    (void)nc_app_access_set_network_state(editor, 1);
+    (void)nc_heartbeat_handle(editor, now, 0, 0, 0, 1, 3, 1, 0,
+                              "test heartbeat", nullptr, nullptr);
+}
+
+int32_t setServerEntitlementForTest(NcEditor* editor, int32_t tier, int32_t lifetime,
+                                    int64_t expiresAtUnix) {
+    const auto now = static_cast<std::int64_t>(std::time(nullptr));
+    (void)nc_app_access_set_network_state(editor, 1);
+    int32_t verdict = -1;
+    const int32_t rc = nc_heartbeat_handle(editor, now, tier, lifetime, expiresAtUnix,
+                                           1, 3, 1, 0, "test entitlement heartbeat",
+                                           &verdict, nullptr);
+    return rc == NC_OK && verdict == 0 ? NC_OK : NC_ERROR_INTERNAL;
+}
+}  // namespace
+
 NC_TEST(Capi, AbiVersion) {
     NC_CHECK_EQ(nc_abi_version(), NC_ABI_VERSION);
 }
@@ -341,6 +361,7 @@ NC_TEST(Capi, ExportRunEndToEnd) {
     NC_CHECK(editor != nullptr);
     // 空工程导出：主序列存在但无素材 → 导出 0 帧或失败均可接受，但不崩溃
     char* err = nullptr;
+    authorizeForTest(editor);
     const int64_t frames = nc_export_run(editor, "/tmp/media_gen/capi_empty.mp4", 30, 0, 0,
                                          nullptr, nullptr, &err);
     // 空序列：允许成功（0 帧）或失败；重点是健壮性
@@ -363,6 +384,7 @@ NC_TEST(Capi, AiLabelParamPlumbsThrough) {
     NcEditor* editor = nc_editor_create();
     NC_CHECK(editor != nullptr);
     char* err = nullptr;
+    authorizeForTest(editor);
     const int64_t frames = nc_export_run(editor, "/tmp/media_gen/capi_label.mp4", 30, 0, 1,
                                          "AI 生成", nullptr, &err);
     if (frames < 0 && err != nullptr) {
@@ -570,6 +592,9 @@ NC_TEST(Capi, EntitlementSetGetAndTrackGate) {
     NC_CHECK(editor != nullptr);
     // 默认 Free（fail-closed）
     NC_CHECK_EQ(nc_get_entitlement(editor), 0);
+    // 客户端旧 setter 不得直接授予 Pro；只能由服务端心跳更新。
+    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, 0), NC_ERROR_LOCKED);
+    NC_CHECK_EQ(nc_get_entitlement(editor), 0);
     // 免费：可添加到 4 条，第 5 条被拒（UI 置灰依据）
     NC_CHECK_EQ(nc_can_add_track(editor), 1);
     NC_CHECK(nc_add_track(editor, "T1", 0) != 0);
@@ -578,7 +603,7 @@ NC_TEST(Capi, EntitlementSetGetAndTrackGate) {
     NC_CHECK(nc_add_track(editor, "T4", 1) != 0);
     NC_CHECK_EQ(nc_can_add_track(editor), 0);  // 已达 4 条
     // 升级 Pro → 无限轨道
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, 0), NC_OK);
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, 0), NC_OK);
     NC_CHECK_EQ(nc_get_entitlement(editor), 1);
     NC_CHECK_EQ(nc_can_add_track(editor), 1);
     NC_CHECK(nc_add_track(editor, "T5", 1) != 0);
@@ -599,11 +624,11 @@ NC_TEST(Capi, EntitlementExportClampQuery) {
     NC_CHECK_EQ(nc_would_clamp_export(editor, 1080, 1920), 0);
     NC_CHECK_EQ(nc_would_clamp_export(editor, 2160, 3840), 1);
     // Pro：不降级
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 1, 0), NC_OK);  // 永久买断
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 1, 0), NC_OK);  // 永久买断
     NC_CHECK_EQ(nc_would_clamp_export(editor, 3840, 2160), 0);
     // 到期 Pro：恢复降级（fail-closed，文档 3.10）
     const int64_t past = 100;  // 1970 年的时间戳 → 必然过期
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, past), NC_OK);
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, past), NC_OK);
     NC_CHECK_EQ(nc_would_clamp_export(editor, 3840, 2160), 1);
     // 参数错误
     NC_CHECK_EQ(nc_would_clamp_export(editor, 0, 1080), -1);
@@ -792,7 +817,7 @@ NC_TEST(Capi, ExportSetupPresetGating) {
     nc_free_string(presetName);
     nc_free_string(warning);
     // 升级 Pro → 不降级
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, 0), NC_OK);
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, 0), NC_OK);
     NC_CHECK_EQ(nc_export_setup_preset(editor, 5, 23, &w, &h, &fps, &downgraded,
                                        nullptr, nullptr),
                 NC_OK);
@@ -930,216 +955,228 @@ NC_TEST(Capi, ClipMaskSetGetAndClear) {
 NC_TEST(Capi, ModelCatalogAndInfo) {
     int32_t count = 0;
     NC_CHECK_EQ(nc_model_catalog(nullptr, 0, &count), NC_OK);
-    /* 7 个：matting_basic / whisper_zh / flow_interp / super_res_2x4x /
-       stem_sep / translate_zh_en_m2m / depth_midas。
-       tts_zh 已于 2026-11-06 移除（缺符号表 + 无 tts_ai.cpp，是假功能）。 */
-    NC_CHECK(count >= 7);
+    NC_CHECK_EQ(count, 7);
 
     char** ids = nullptr;
-    NC_CHECK_EQ(nc_model_catalog(&ids, count, &count), NC_OK);
+    int32_t got = 0;
+    NC_CHECK_EQ(nc_model_catalog(&ids, count, &got), NC_OK);
     NC_CHECK(ids != nullptr);
-    bool foundWhisper = false;
-    for (int32_t i = 0; i < count; ++i) {
-        if (std::strcmp(ids[i], "whisper_zh") == 0) {
-            foundWhisper = true;
+    NC_CHECK_EQ(got, count);
+    const char* expected[] = {
+        "nerve_2x4x_fp16", "gaterv3_restore_fp16", "bsrnn_urgent25_commercial_fp16",
+        "pp_ocrv6_small_fp16", "david_base_soft_foreground_fp16",
+        "david_base_relative_depth_fp16", "qwen3_asr_06b_q8_0"};
+    for (const char* wanted : expected) {
+        bool found = false;
+        for (int32_t i = 0; i < got; ++i) {
+            if (std::strcmp(ids[i], wanted) == 0) found = true;
         }
+        NC_CHECK(found);
     }
-    NC_CHECK(foundWhisper);
-    nc_free_string_array(ids, count);
+    nc_free_string_array(ids, got);
 
-    // 目录信息（文档展示值 240MB）
+    // 全目录元数据验收：每个候选必须可展示，但均明确保持 pending / 0 bytes。
+    const struct {
+        const char* id;
+        int32_t capability;
+        int32_t requiresPro;
+    } catalogExpected[] = {
+        {"nerve_2x4x_fp16", 20, 0}, {"gaterv3_restore_fp16", 19, 0},
+        {"bsrnn_urgent25_commercial_fp16", 10, 0}, {"pp_ocrv6_small_fp16", 11, 0},
+        {"david_base_soft_foreground_fp16", 1, 1},
+        {"david_base_relative_depth_fp16", 9, 1}, {"qwen3_asr_06b_q8_0", 3, 0},
+    };
+    for (const auto& entry : catalogExpected) {
+        char* entryName = nullptr;
+        char* entryDescription = nullptr;
+        char* entryVersion = nullptr;
+        int32_t entrySize = -1;
+        int32_t entryPro = -1;
+        int32_t entryCapability = -1;
+        NC_CHECK_EQ(nc_model_info(entry.id, &entryName, &entryDescription, &entrySize,
+                                  &entryVersion, &entryPro, &entryCapability), NC_OK);
+        NC_CHECK(entryName != nullptr && std::strlen(entryName) > 0);
+        NC_CHECK(entryDescription != nullptr && std::strlen(entryDescription) > 0);
+        NC_CHECK_EQ(entrySize, 0);
+        NC_CHECK(entryVersion != nullptr);
+        NC_CHECK(entryVersion != nullptr &&
+                 std::strcmp(entryVersion, "pending-artifact-validation") == 0);
+        NC_CHECK_EQ(entryPro, entry.requiresPro);
+        NC_CHECK_EQ(entryCapability, entry.capability);
+        nc_free_string(entryName);
+        nc_free_string(entryDescription);
+        nc_free_string(entryVersion);
+    }
+
     char* name = nullptr;
     char* description = nullptr;
     char* version = nullptr;
-    int32_t sizeBytes = 0;
+    int32_t sizeBytes = -1;
     int32_t requiresPro = -1;
     int32_t capability = -1;
-    NC_CHECK_EQ(nc_model_info("whisper_zh", &name, &description, &sizeBytes, &version,
-                              &requiresPro, &capability),
-                NC_OK);
+    NC_CHECK_EQ(nc_model_info("qwen3_asr_06b_q8_0", &name, &description,
+                              &sizeBytes, &version, &requiresPro, &capability), NC_OK);
     NC_CHECK(name != nullptr && std::strlen(name) > 0);
-    NC_CHECK_EQ(sizeBytes, 240 * 1024 * 1024);
+    NC_CHECK_EQ(sizeBytes, 0);  // 精确产物体积未验收，不得伪造
     NC_CHECK_EQ(requiresPro, 0);
-    NC_CHECK_EQ(capability, 1 + 2);  // ModelCapability::SpeechToText == 3
+    NC_CHECK_EQ(capability, 3);  // ModelCapability::SpeechToText
+    NC_CHECK(version != nullptr);
+    NC_CHECK(std::strcmp(version, "pending-artifact-validation") == 0);
     nc_free_string(name);
     nc_free_string(description);
     nc_free_string(version);
 
-    // 未知模型
+    NC_CHECK_EQ(nc_model_info("whisper_zh", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr),
+                NC_ERROR_NOT_FOUND);
     NC_CHECK_EQ(nc_model_info("nope", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr),
                 NC_ERROR_NOT_FOUND);
     NC_CHECK_EQ(nc_model_info(nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr),
                 NC_ERROR_INVALID_ARGUMENT);
 }
 
-NC_TEST(Capi, ModelStatusLifecycle) {
+NC_TEST(Capi, ModelDownloadRejectsUnverifiedArtifacts) {
     NcEditor* editor = nc_editor_create();
-    // 初始未下载
-    NC_CHECK_EQ(nc_model_status(editor, "matting_basic"), 0);
+    NC_CHECK(editor != nullptr);
     const std::int64_t now = 1700000000;
+    const char* modelId = "qwen3_asr_06b_q8_0";
+    const char* pendingIds[] = {
+        "nerve_2x4x_fp16", "gaterv3_restore_fp16", "bsrnn_urgent25_commercial_fp16",
+        "pp_ocrv6_small_fp16", "david_base_soft_foreground_fp16",
+        "david_base_relative_depth_fp16", "qwen3_asr_06b_q8_0"};
 
-    // 开始下载（120MB）
-    const int64_t total = 120LL * 1024 * 1024;
-    NC_CHECK_EQ(nc_model_download_begin(editor, "matting_basic", total, now), NC_OK);
-    NC_CHECK_EQ(nc_model_status(editor, "matting_basic"), 1);  // Downloading
+    // 当前 7 个选定模型条目均无生产 artifact：任何下载生命周期或安装入口都必须 fail closed。
+    std::vector<std::uint8_t> payload(16, 0x5a);
+    NC_CHECK_EQ(nc_model_status(editor, modelId), 0);
+    for (const char* pendingId : pendingIds) {
+        NC_CHECK_EQ(nc_model_status(editor, pendingId), 0);
+        NC_CHECK_EQ(nc_model_download_begin(editor, pendingId, 1024, now), NC_ERROR_UNSUPPORTED);
+        NC_CHECK_EQ(nc_model_download_progress(editor, pendingId, 10, now + 1), NC_ERROR_UNSUPPORTED);
+        NC_CHECK_EQ(nc_model_download_pause(editor, pendingId, now + 2), NC_ERROR_UNSUPPORTED);
+        NC_CHECK_EQ(nc_model_download_resume(editor, pendingId, now + 3), NC_ERROR_UNSUPPORTED);
+        NC_CHECK_EQ(nc_model_download_cancel(editor, pendingId, now + 4), NC_ERROR_UNSUPPORTED);
+        NC_CHECK_EQ(nc_model_download_finish(editor, pendingId, now + 5), NC_ERROR_UNSUPPORTED);
+        NC_CHECK_EQ(nc_model_download_fail(editor, pendingId, "test", now + 6), NC_ERROR_UNSUPPORTED);
+        NC_CHECK_EQ(nc_model_resume_plan(editor, pendingId, 0, nullptr, nullptr, nullptr),
+                    NC_ERROR_UNSUPPORTED);
+        int32_t pendingInstalled = -1;
+        NC_CHECK_EQ(nc_model_install(editor, pendingId, payload.data(),
+                                     static_cast<int64_t>(payload.size()), "/models/pending.bin",
+                                     "0000000000000000000000000000000000000000000000000000000000000000",
+                                     now + 7, &pendingInstalled, nullptr), NC_ERROR_UNSUPPORTED);
+    }
+    NC_CHECK_EQ(nc_model_download_begin(editor, modelId, 1024, now), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_model_download_progress(editor, modelId, 10, now + 1), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_model_download_pause(editor, modelId, now + 2), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_model_download_resume(editor, modelId, now + 3), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_model_download_cancel(editor, modelId, now + 4), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_model_download_finish(editor, modelId, now + 5), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_model_download_fail(editor, modelId, "test", now + 6), NC_ERROR_UNSUPPORTED);
 
     int32_t phase = -1;
-    int64_t outTotal = 0;
-    int64_t outDone = 0;
-    char* message = nullptr;
-    NC_CHECK_EQ(nc_model_download_state(editor, "matting_basic", &phase, &outTotal, &outDone,
-                                        &message),
-                1);
-    NC_CHECK_EQ(phase, 1);
-    NC_CHECK_EQ(outTotal, total);
-    nc_free_string(message);
+    int64_t total = -1, downloaded = -1;
+    NC_CHECK_EQ(nc_model_download_state(editor, modelId, &phase, &total, &downloaded, nullptr), 0);
+    NC_CHECK_EQ(nc_model_resume_plan(editor, modelId, 0, nullptr, nullptr, nullptr),
+                NC_ERROR_UNSUPPORTED);
 
-    // 进度更新
-    NC_CHECK_EQ(nc_model_download_progress(editor, "matting_basic", total / 2, now + 1), NC_OK);
-    NC_CHECK_EQ(nc_model_download_state(editor, "matting_basic", nullptr, nullptr, &outDone,
-                                        nullptr),
-                1);
-    NC_CHECK_EQ(outDone, total / 2);
-
-    // 暂停 → 恢复（断点保留）
-    NC_CHECK_EQ(nc_model_download_pause(editor, "matting_basic", now + 2), NC_OK);
-    NC_CHECK_EQ(nc_model_download_resume(editor, "matting_basic", now + 3), NC_OK);
-    NC_CHECK_EQ(nc_model_download_state(editor, "matting_basic", nullptr, nullptr, &outDone,
-                                        nullptr),
-                1);
-    NC_CHECK_EQ(outDone, total / 2);
-
-    // 下载完成 → 校验 → 安装（提供正确摘要）
-    NC_CHECK_EQ(nc_model_download_finish(editor, "matting_basic", now + 4), NC_OK);
-    NC_CHECK_EQ(nc_model_status(editor, "matting_basic"), 5);  // Verifying
-
-    // 构造密文载荷 + 摘要（模拟真实下载结果）
-    std::vector<std::uint8_t> payload(1024);
-    for (std::size_t i = 0; i < payload.size(); ++i) {
-        payload[i] = static_cast<std::uint8_t>(i & 0xff);
-    }
-    // 摘要由测试侧计算（内部 API 可用；此处用 C ABI 安装路径验证校验逻辑）
-    char* installMessage = nullptr;
     int32_t installed = -1;
-    NC_CHECK_EQ(nc_model_install(editor, "matting_basic", payload.data(),
-                                 static_cast<int64_t>(payload.size()), "/models/matting_basic.bin",
-                                 "deadbeef", now + 5, &installed, &installMessage),
-                NC_OK);
-    NC_CHECK_EQ(installed, 0);  // 摘要不匹配 → 拒绝
-    NC_CHECK(installMessage != nullptr);
-    nc_free_string(installMessage);
-    NC_CHECK_EQ(nc_model_status(editor, "matting_basic"), 3);  // Corrupt
+    NC_CHECK_EQ(nc_model_install(editor, modelId, payload.data(),
+                                 static_cast<int64_t>(payload.size()), "/models/pending.bin",
+                                 "0000000000000000000000000000000000000000000000000000000000000000",
+                                 now + 7, &installed, nullptr), NC_ERROR_UNSUPPORTED);
+    NC_CHECK_EQ(nc_model_download_begin(editor, "whisper_zh", 1024, now), NC_ERROR_NOT_FOUND);
 
-    // 删除记录
-    NC_CHECK_EQ(nc_model_remove(editor, "matting_basic"), NC_OK);
-    NC_CHECK_EQ(nc_model_status(editor, "matting_basic"), 0);
-
-    // 空安全
-    NC_CHECK_EQ(nc_model_status(nullptr, "x"), -1);
-    NC_CHECK_EQ(nc_model_download_begin(editor, "ghost", 100, now), NC_ERROR_NOT_FOUND);
+    // 移除旧记录仍允许执行，以便清理升级前残留的本地状态。
+    NC_CHECK_EQ(nc_model_remove(editor, "whisper_zh"), NC_OK);
     nc_editor_destroy(editor);
 }
 
 NC_TEST(Capi, ModelAccessGating) {
     NcEditor* editor = nc_editor_create();
-    /* 免费版：Pro 能力（补帧 / 翻译）不可用；基础能力可用。
-       注意：原用例用 matting_basic 测「不可用」是错的 ——
-       它是免费能力，两道断言互相矛盾（同一个 id 先期望 0 再期望 1）。
-       2026-11-05 matting_hq 移除后改成 matting_basic，冲突才暴露出来。 */
-    NC_CHECK_EQ(nc_model_access_allowed(editor, "flow_interp"), 0);
-    NC_CHECK_EQ(nc_model_access_allowed(editor, "translate_zh_en_m2m"), 0);
-    NC_CHECK_EQ(nc_model_access_allowed(editor, "matting_basic"), 1);
-    NC_CHECK_EQ(nc_model_access_allowed(editor, "whisper_zh"), 1);
+    NC_CHECK_EQ(nc_model_access_allowed(editor, "qwen3_asr_06b_q8_0"), 0);
+    authorizeForTest(editor);
+    const char* proModelIds[] = {"david_base_soft_foreground_fp16", "david_base_relative_depth_fp16"};
+    const char* freeModelIds[] = {
+        "nerve_2x4x_fp16", "gaterv3_restore_fp16",
+        "bsrnn_urgent25_commercial_fp16", "pp_ocrv6_small_fp16",
+        "qwen3_asr_06b_q8_0"};
+    // Free heartbeat: Pro model access is denied, free-tier models remain eligible.
+    for (const char* id : proModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 0);
+    for (const char* id : freeModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 1);
 
-    // Pro（无到期）→ 全部可用
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, 0), NC_OK);
-    NC_CHECK_EQ(nc_model_access_allowed(editor, "matting_basic"), 1);
-    NC_CHECK_EQ(nc_model_access_allowed(editor, "flow_interp"), 1);
+    // Offline means the whole app is locked: even Free local models cannot be accessed.
+    NC_CHECK_EQ(nc_app_access_set_network_state(editor, 0), NC_OK);
+    for (const char* id : proModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 0);
+    for (const char* id : freeModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 0);
+    // Reconnecting alone must not revive the previous heartbeat snapshot.
+    NC_CHECK_EQ(nc_app_access_set_network_state(editor, 1), NC_OK);
+    NC_CHECK_EQ(nc_model_access_allowed(editor, "qwen3_asr_06b_q8_0"), 0);
+    authorizeForTest(editor);
+    for (const char* id : proModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 0);
+    for (const char* id : freeModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 1);
 
-    // 过期 Pro → 降级
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, 1), NC_OK);  // 1970-01-01 到期
-    NC_CHECK_EQ(nc_model_access_allowed(editor, "flow_interp"), 0);
-    NC_CHECK_EQ(nc_model_access_allowed(editor, "matting_basic"), 1);  // 免费能力不受影响
+    NC_CHECK_EQ(nc_model_access_allowed(editor, "matting_basic"), -1);
+    NC_CHECK_EQ(nc_model_access_allowed(editor, "translate_zh_en_m2m"), -1);
+
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, 0), NC_OK);
+    for (const char* id : proModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 1);
+    for (const char* id : freeModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 1);
+
+    // Expired Pro is not enough to unlock any Pro-only model.
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, 1), NC_OK);
+    for (const char* id : proModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 0);
+    for (const char* id : freeModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 1);
 
     NC_CHECK_EQ(nc_model_access_allowed(editor, "nope"), -1);
-    NC_CHECK_EQ(nc_model_access_allowed(nullptr, "matting_basic"), -1);
+    NC_CHECK_EQ(nc_model_access_allowed(nullptr, "qwen3_asr_06b_q8_0"), -1);
     nc_editor_destroy(editor);
 }
 
 NC_TEST(Capi, ModelResumePlanAndDecrypt) {
     NcEditor* editor = nc_editor_create();
-    int64_t offset = -1;
-    uint8_t counter[16] = {};
-    int32_t intraSkip = -1;
-    NC_CHECK_EQ(nc_model_resume_plan(editor, "whisper_zh", 33, &offset, counter, &intraSkip),
-                NC_OK);
-    NC_CHECK_EQ(offset, std::int64_t(33));
-    NC_CHECK_EQ(intraSkip, 1);  // 33 % 16
+    // Resume coordinates are unavailable until a verified model version/manifest is installed.
+    NC_CHECK_EQ(nc_model_resume_plan(editor, "qwen3_asr_06b_q8_0", 33,
+                                     nullptr, nullptr, nullptr), NC_ERROR_UNSUPPORTED);
     NC_CHECK_EQ(nc_model_resume_plan(editor, "ghost", 0, nullptr, nullptr, nullptr),
                 NC_ERROR_NOT_FOUND);
-    NC_CHECK_EQ(nc_model_resume_plan(nullptr, "whisper_zh", 0, nullptr, nullptr, nullptr),
-                NC_ERROR_INVALID_ARGUMENT);
+    NC_CHECK_EQ(nc_model_resume_plan(nullptr, "qwen3_asr_06b_q8_0", 0,
+                                     nullptr, nullptr, nullptr), NC_ERROR_INVALID_ARGUMENT);
 
-    // 解密：用确定密钥加密（core API）→ C ABI 解密还原（含偏移）
-    const std::string modelId = "whisper_zh";
-    const std::string version = "2.0.0";
+    // Decryption primitive remains independently testable and is keyed by model ID + version.
+    const std::string modelId = "qwen3_asr_06b_q8_0";
+    const std::string version = "pending-artifact-validation";
     uint8_t key[32];
     for (int i = 0; i < 32; ++i) key[i] = static_cast<uint8_t>(i);
-    std::vector<std::uint8_t> plaintext(256);
-    for (std::size_t i = 0; i < plaintext.size(); ++i) {
-        plaintext[i] = static_cast<std::uint8_t>((i * 17) & 0xff);
-    }
-    // 加密（等价于服务端分发前的密文；CTR 对称，直接对明文加密）
-    std::vector<std::uint8_t> ciphertext(plaintext.size());
-    {
-        uint8_t derivedCounter[16] = {};
-        // 与 core 派生规则一致：从 C ABI 的 resume_plan 获取计数器（offset=0）
-        NC_CHECK_EQ(nc_model_resume_plan(editor, "whisper_zh", 0, nullptr, derivedCounter,
-                                         nullptr),
-                    NC_OK);
-        // 直接使用内部推导（测试中链接 core 静态库；头部已含 crypto）
-        std::uint8_t expected[16] = {};
-        // 通过公开 API 无法拿到 key 派生 counter 之外的细节；用 resume_plan 的 counter
-        // 配合加密方向进行一致性验证：对同一数据先加密再偏移解密。
-        std::vector<std::uint8_t> scratch = plaintext;
-        (void)expected;
-        (void)derivedCounter;
-        (void)scratch;
+    std::vector<std::uint8_t> ciphertext(256);
+    for (std::size_t i = 0; i < ciphertext.size(); ++i) {
+        ciphertext[i] = static_cast<std::uint8_t>((i * 17) & 0xff);
     }
 
-    // 以「加密后的数据」构造：使用 nc_model_decrypt 的偏移语义验证一致性：
-    // 先整体解密（偏移 0），再对同一密文尾部用偏移解密，两者必须一致。
     uint8_t* full = nullptr;
     int64_t fullSize = 0;
-    NC_CHECK_EQ(nc_model_decrypt(modelId.c_str(), version.c_str(), key, plaintext.data(),
-                                 static_cast<int64_t>(plaintext.size()), 0, &full, &fullSize),
+    NC_CHECK_EQ(nc_model_decrypt(modelId.c_str(), version.c_str(), key, ciphertext.data(),
+                                 static_cast<int64_t>(ciphertext.size()), 0, &full, &fullSize),
                 NC_OK);
-    NC_CHECK_EQ(fullSize, static_cast<int64_t>(plaintext.size()));
+    NC_CHECK_EQ(fullSize, static_cast<int64_t>(ciphertext.size()));
     NC_CHECK(full != nullptr);
 
     const int64_t tailOffset = 100;
     uint8_t* tail = nullptr;
     int64_t tailSize = 0;
     NC_CHECK_EQ(nc_model_decrypt(modelId.c_str(), version.c_str(), key,
-                                 plaintext.data() + tailOffset,
-                                 static_cast<int64_t>(plaintext.size()) - tailOffset, tailOffset,
-                                 &tail, &tailSize),
-                NC_OK);
-    NC_CHECK_EQ(tailSize, static_cast<int64_t>(plaintext.size()) - tailOffset);
+                                 ciphertext.data() + tailOffset,
+                                 static_cast<int64_t>(ciphertext.size()) - tailOffset,
+                                 tailOffset, &tail, &tailSize), NC_OK);
+    NC_CHECK_EQ(tailSize, static_cast<int64_t>(ciphertext.size()) - tailOffset);
     bool matched = true;
     for (int64_t i = 0; i < tailSize; ++i) {
-        if (tail[i] != full[tailOffset + i]) {
-            matched = false;
-            break;
-        }
+        if (tail[i] != full[tailOffset + i]) { matched = false; break; }
     }
     NC_CHECK(matched);
 
     nc_free_buffer(full);
     nc_free_buffer(tail);
-    NC_CHECK_EQ(nc_model_decrypt(nullptr, version.c_str(), key, plaintext.data(), 1, 0, nullptr,
-                                 nullptr),
-                NC_ERROR_INVALID_ARGUMENT);
+    NC_CHECK_EQ(nc_model_decrypt(nullptr, version.c_str(), key, ciphertext.data(), 1, 0,
+                                 nullptr, nullptr), NC_ERROR_INVALID_ARGUMENT);
     nc_editor_destroy(editor);
 }
 
@@ -1383,7 +1420,7 @@ NC_TEST(Capi, ExportQueueSchedulingAndLifecycle) {
 NC_TEST(Capi, ExportQueueProTierAndCancelAll) {
     NcEditor* editor = nc_editor_create();
     // 升级 Pro → 可入队 5 个
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, 0), NC_OK);
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, 0), NC_OK);
     for (int i = 0; i < 5; ++i) {
         uint64_t id = 0;
         NC_CHECK_EQ(nc_export_enqueue(editor, ("任务" + std::to_string(i)).c_str(), "/tmp/x.mp4",
@@ -1578,7 +1615,7 @@ NC_TEST(Capi, ReferenceStyleAndVersionGates) {
     NC_CHECK(reason != nullptr);
     nc_free_string(reason);
     // 升级 Pro → 参考风格可用；3 个版本可用
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, 0), NC_OK);
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, 0), NC_OK);
     reason = nullptr;
     NC_CHECK_EQ(nc_reference_style_access(editor, &reason), 1);
     nc_free_string(reason);
@@ -1593,7 +1630,7 @@ NC_TEST(Capi, ReferenceStyleAndVersionGates) {
 
 NC_TEST(Capi, SmartMoviePlanAndApply) {
     NcEditor* editor = nc_editor_create();
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, 0), NC_OK);  // Pro（多版本）
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, 0), NC_OK);  // Pro（多版本）
     // 导入 3 个真实素材 + 建 3 条轨道
     uint64_t materialIds[3];
     double materialSeconds[3];
@@ -1632,7 +1669,7 @@ NC_TEST(Capi, SmartMoviePlanAndApply) {
 
 NC_TEST(Capi, SmartMoviePartialFailure) {
     NcEditor* editor = nc_editor_create();
-    NC_CHECK_EQ(nc_set_entitlement(editor, 1, 0, 0), NC_OK);
+    NC_CHECK_EQ(setServerEntitlementForTest(editor, 1, 0, 0), NC_OK);
     uint64_t materialIds[2];
     double materialSeconds[2];
     for (int i = 0; i < 2; ++i) {
@@ -1798,6 +1835,7 @@ NC_TEST(Capi, WatermarkRealExportEndToEnd) {
            编码器，而软件 H.264 已按合规要求移除，默认 h264 必然失败。
            VP9 有 royalty-free 软件实现（libvpx-vp9），纯 CPU 就能编。
            这也顺带验证了 nc_export_run_ex 的编码格式参数通路。 */
+        authorizeForTest(editor);
         const int64_t frames = nc_export_run_ex(editor, "/tmp/media_gen/capi_wm_export.mp4",
                                                 18, 0, 0, nullptr, "vp9", nullptr, &err);
         NC_CHECK(frames > 0);
@@ -1898,6 +1936,63 @@ NC_TEST(Capi, WatermarkRealExportEndToEnd) {
 }
 #endif
 
+NC_TEST(Capi, AppAccessGateFailsClosedAndRequiresFreshHeartbeat) {
+    NcEditor* editor = nc_editor_create();
+    NC_CHECK(editor != nullptr);
+    const int64_t now = static_cast<int64_t>(std::time(nullptr));
+    int32_t allowed = -1;
+    char* reason = nullptr;
+
+    // 新建实例默认锁定：既无网络状态，也没有服务端会员心跳。
+    NC_CHECK_EQ(nc_app_access_status(editor, now, 1800, &allowed, &reason), NC_OK);
+    NC_CHECK_EQ(allowed, 0);
+    NC_CHECK(reason != nullptr);
+    nc_free_string(reason);
+    reason = nullptr;
+
+    // 只有网络连接仍不够，必须有有效的服务端响应。
+    NC_CHECK_EQ(nc_app_access_set_network_state(editor, 1), NC_OK);
+    NC_CHECK_EQ(nc_app_access_status(editor, now, 1800, &allowed, &reason), NC_OK);
+    NC_CHECK_EQ(allowed, 0);
+    nc_free_string(reason);
+    reason = nullptr;
+
+    int32_t verdict = -1;
+    NC_CHECK_EQ(nc_heartbeat_handle(editor, now, 0, 0, 0, 1, 3, 1, 0,
+                                    "Free 用户校验成功", &verdict, nullptr), NC_OK);
+    NC_CHECK_EQ(verdict, 0);
+    NC_CHECK_EQ(nc_app_access_status(editor, now, 1800, &allowed, &reason), NC_OK);
+    NC_CHECK_EQ(allowed, 1);
+    NC_CHECK(reason != nullptr);
+    NC_CHECK_EQ(std::string(reason).empty(), true);
+    nc_free_string(reason);
+    reason = nullptr;
+
+    // 断网立即撤销访问资格；重连不能复用断网前的会员快照。
+    NC_CHECK_EQ(nc_app_access_set_network_state(editor, 0), NC_OK);
+    NC_CHECK_EQ(nc_app_access_status(editor, now, 1800, &allowed, &reason), NC_OK);
+    NC_CHECK_EQ(allowed, 0);
+    nc_free_string(reason);
+    reason = nullptr;
+    NC_CHECK_EQ(nc_app_access_set_network_state(editor, 1), NC_OK);
+    NC_CHECK_EQ(nc_app_access_status(editor, now, 1800, &allowed, &reason), NC_OK);
+    NC_CHECK_EQ(allowed, 0);
+    nc_free_string(reason);
+    reason = nullptr;
+
+    // 重新验证后放行；超出心跳有效期再次锁定。
+    NC_CHECK_EQ(nc_heartbeat_handle(editor, now, 1, 0, now + 86400, 1, 3, 1, 0,
+                                    "Pro 用户校验成功", &verdict, nullptr), NC_OK);
+    NC_CHECK_EQ(verdict, 0);
+    NC_CHECK_EQ(nc_app_access_status(editor, now + 1801, 1800, &allowed, &reason), NC_OK);
+    NC_CHECK_EQ(allowed, 0);
+    nc_free_string(reason);
+
+    NC_CHECK_EQ(nc_app_access_set_network_state(editor, 2), NC_ERROR_INVALID_ARGUMENT);
+    NC_CHECK_EQ(nc_app_access_status(nullptr, now, 1800, &allowed, nullptr), NC_ERROR_INVALID_ARGUMENT);
+    nc_editor_destroy(editor);
+}
+
 // ---- 会员心跳校验（文档第 8 部分「五」）----
 
 NC_TEST(Capi, HeartbeatLifecycle) {
@@ -1948,8 +2043,13 @@ NC_TEST(Capi, HeartbeatLifecycle) {
     NC_CHECK_EQ(nc_heartbeat_status(editor, &locked, &warnings, nullptr), NC_OK);
     NC_CHECK_EQ(locked, 1);
 
-    // 解除锁定
-    NC_CHECK_EQ(nc_heartbeat_clear_lock(editor), NC_OK);
+    // 客户端不得自行解除服务端锁定；必须收到新的有效服务端响应。
+    NC_CHECK_EQ(nc_heartbeat_clear_lock(editor), NC_ERROR_LOCKED);
+    NC_CHECK_EQ(nc_heartbeat_status(editor, &locked, &warnings, nullptr), NC_OK);
+    NC_CHECK_EQ(locked, 1);
+    NC_CHECK_EQ(nc_heartbeat_handle(editor, now, 1, 0, now + 86400, 1, 3, 1, 0,
+                                   "重新验证成功", &verdict, nullptr), NC_OK);
+    NC_CHECK_EQ(verdict, 0);
     NC_CHECK_EQ(nc_heartbeat_status(editor, &locked, &warnings, nullptr), NC_OK);
     NC_CHECK_EQ(locked, 0);
     NC_CHECK_EQ(warnings, 0);

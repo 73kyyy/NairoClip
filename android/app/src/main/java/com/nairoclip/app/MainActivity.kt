@@ -1,6 +1,9 @@
 package com.nairoclip.app
 
 import android.os.Bundle
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -27,6 +30,12 @@ class MainActivity : AppCompatActivity() {
     /** 正常状态下的帧缓存预算（字节）；压力兜底时按比例下调。 */
     private var cacheBudgetBase: Long = 0L
     private var engine: NativeEngineBridge? = null
+    private var membershipVerifier: MembershipVerifier? = null
+    private var authBridge: NativeAuthBridge? = null
+    private var accessGateLoginRow: android.widget.LinearLayout? = null
+    private var accessGateOverlay: android.widget.FrameLayout? = null
+    private var accessGateMessage: android.widget.TextView? = null
+    private var accessNetworkCallback: ConnectivityManager.NetworkCallback? = null
 
     /**
      * 面板层级（由 JS 通过 NCEngine.setPanelDepth 推送）。
@@ -41,6 +50,83 @@ class MainActivity : AppCompatActivity() {
 
     fun updatePanelDepth(depth: Int) {
         panelDepth = depth.coerceAtLeast(0)
+    }
+
+    private fun refreshAppAccessGate(triggerVerify: Boolean = true) {
+        val bridge = engine ?: run {
+            accessGateOverlay?.visibility = android.view.View.VISIBLE
+            return
+        }
+        val manager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = manager.activeNetwork
+        val caps = network?.let { manager.getNetworkCapabilities(it) }
+        val connected = caps != null &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+
+        runCatching { bridge.appAccessSetNetworkState(connected) }
+        if (!connected) runCatching { bridge.markHeartbeatNetworkError() }
+
+        val status = runCatching { org.json.JSONObject(bridge.appAccessStatus()) }.getOrNull()
+        val result = status?.optJSONObject("result")
+        val allowed = status?.optBoolean("ok", false) == true &&
+            result?.optBoolean("allowed", false) == true
+        val reason = result?.optString("reason").orEmpty()
+        if (connected && !allowed && triggerVerify) membershipVerifier?.verifyNow()
+        accessGateOverlay?.visibility =
+            if (allowed) android.view.View.GONE else android.view.View.VISIBLE
+        accessGateLoginRow?.visibility =
+            if (connected && !allowed) android.view.View.VISIBLE else android.view.View.GONE
+
+        if (!connected) {
+            accessGateMessage?.text = "NairoClip 必须连接互联网并验证账号状态后才能使用。\n请检查 Wi-Fi 或移动网络连接。"
+        } else if (!allowed) {
+            val failure = membershipVerifier?.lastError
+            accessGateMessage?.text = if (!failure.isNullOrBlank()) {
+                "服务器会员验证失败：$failure\n验证成功前，软件功能暂不可用。"
+            } else if (reason.contains("校验已过期")) {
+                "会员状态校验已过期，正在重新验证。\n验证完成前，软件功能暂不可用。"
+            } else {
+                "网络已连接，正在向服务器验证账号与会员状态。\n验证完成前，软件功能暂不可用。"
+            }
+        } else {
+            accessGateMessage?.text = reason.ifBlank { "正在验证账号与会员状态，请稍候。" }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val manager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        if (accessNetworkCallback == null) {
+            accessNetworkCallback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    runOnUiThread { refreshAppAccessGate() }
+                }
+                override fun onLost(network: Network) {
+                    runOnUiThread { refreshAppAccessGate() }
+                }
+                override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+                    runOnUiThread { refreshAppAccessGate() }
+                }
+            }
+            runCatching { manager.registerDefaultNetworkCallback(accessNetworkCallback!!) }
+                .onFailure { android.util.Log.w("NcAccessGate", "网络监听注册失败", it) }
+        }
+        refreshAppAccessGate()
+    }
+
+    override fun onStop() {
+        val manager = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        accessNetworkCallback?.let { callback ->
+            runCatching { manager.unregisterNetworkCallback(callback) }
+        }
+        accessNetworkCallback = null
+        super.onStop()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshAppAccessGate()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -164,6 +250,9 @@ class MainActivity : AppCompatActivity() {
 
         val eng = NativeEngineBridge(applicationContext, ::updatePanelDepth)
         engine = eng
+        membershipVerifier = MembershipVerifier(applicationContext, eng) {
+            if (!isFinishing && !isDestroyed) refreshAppAccessGate(triggerVerify = false)
+        }
         webView.addJavascriptInterface(eng, "NCEngine")
         /* 登记实例供 Surface 相关 companion 方法转发（P6）。
            必须在 WebView 加载页面之前 —— JS 一加载就可能请求帧。
@@ -192,7 +281,7 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Throwable) {
             android.util.Log.w("NcCrash", "安装失败（不影响启动）", e)
         }
-        webView.addJavascriptInterface(NativeAuthBridge(this, webView), "NCAndroid")
+        webView.addJavascriptInterface(NativeAuthBridge(this, webView) { membershipVerifier?.verifyNow(force = true) }, "NCAndroid")
         /* 预览区坐标桥（P6）：JS 上报预览区位置，SurfaceView 据此定位。
            独立命名空间，不与认证桥混用。 */
         webView.addJavascriptInterface(PreviewBridge(this, webView), "NCPreview")
@@ -269,12 +358,64 @@ class MainActivity : AppCompatActivity() {
         // WebView 背景透明：让下层 Surface 的画面透出来
         webView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         root.addView(webView)
+
+        // 全局在线授权锁定层：覆盖 WebView 与预览 Surface，断网/会员校验失效时
+        // 阻断所有页面交互；有效服务端心跳接入后由 refreshAppAccessGate 自动解锁。
+        accessGateOverlay = android.widget.FrameLayout(this).apply {
+            setBackgroundColor(android.graphics.Color.rgb(10, 10, 12))
+            isClickable = true
+            isFocusable = true
+            val label = android.widget.TextView(this@MainActivity).apply {
+                text = "正在验证网络与账号状态…"
+                setTextColor(android.graphics.Color.WHITE)
+                textSize = 15f
+                gravity = android.view.Gravity.CENTER
+                setPadding(32, 32, 32, 32)
+            }
+            val content = android.widget.LinearLayout(this@MainActivity).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                setPadding(32, 32, 32, 32)
+                addView(label, android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                ))
+                accessGateLoginRow = android.widget.LinearLayout(this@MainActivity).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER
+                    val wechat = android.widget.Button(this@MainActivity).apply {
+                        text = "微信登录"
+                        setOnClickListener { authBridge?.authorize("wechat") }
+                    }
+                    val qq = android.widget.Button(this@MainActivity).apply {
+                        text = "QQ 登录"
+                        setOnClickListener { authBridge?.authorize("qq") }
+                    }
+                    addView(wechat)
+                    addView(qq)
+                }
+                accessGateLoginRow?.let { addView(it) }
+            }
+            addView(content, android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.CENTER
+            ))
+        }
+        root.addView(accessGateOverlay, android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+        ))
         setContentView(root)
+        refreshAppAccessGate()
     }
 
     override fun onDestroy() {
         memoryGuard?.let { unregisterComponentCallbacks(it) }
         memoryGuard = null
+        membershipVerifier?.close()
+        membershipVerifier = null
+        authBridge = null
         engine?.release()
         engine = null
         if (this::webView.isInitialized) {

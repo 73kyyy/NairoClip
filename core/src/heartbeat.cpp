@@ -127,7 +127,9 @@ HeartbeatVerdict HeartbeatState::handleResponse(const HeartbeatResponse& respons
         entitlement.expiresAtUnix = response.expiresAtUnix;
         return HeartbeatVerdict::Warning;
     }
-    // ✅ 正常：更新权益（服务端权威值）+ 清零异常计数
+    // 正常响应才可恢复授权；不能通过客户端 clearLock 绕过服务端锁定。
+    locked_ = false;
+    lockReason_.clear();
     warningCount_ = 0;
     entitlement.tier = response.tier;
     entitlement.lifetime = response.lifetime;

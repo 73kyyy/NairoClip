@@ -1,10 +1,14 @@
 name: CI
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [ main, development/v3.3.3 ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, development/v3.3.3 ]
   workflow_dispatch:
 
 # 全量测试由 CI 承担，本地不再跑（本地是 aarch64 手机环境，一次约 9 分钟
@@ -15,9 +19,106 @@ on:
 # 「本地绿 + CI 绿」就不代表同一件事。因此这里显式安装 ORT 并断言其生效。
 
 jobs:
+  android-debug-build:
+    name: android-debug-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Install Android SDK and CMake packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "cmake;3.22.1"
+      - name: Setup Android NDK r27d
+        uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r27d
+          add-to-path: false
+      - name: Cache FFmpeg sources
+        id: ffmpeg-cache
+        uses: actions/cache@v4
+        with:
+          path: ffmpeg-build/src
+          key: ffmpeg-src-${{ hashFiles('ffmpeg-build/VERSION') }}
+      - name: Build FFmpeg shared libraries (LGPL, arm64-v8a)
+        env:
+          ANDROID_NDK: ${{ steps.ndk.outputs.ndk-path }}
+          ANDROID_API: '24'
+        run: |
+          set -euo pipefail
+          chmod +x ffmpeg-build/build-android.sh
+          ./ffmpeg-build/build-android.sh
+          DEST="android/app/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$DEST"
+          for L in libavformat libavcodec libswscale libswresample libavutil; do
+            cp "ffmpeg-build/out/arm64-v8a/lib/$L.so" "$DEST/"
+          done
+          ls -lh "$DEST"
+      - name: Build Android Core static library
+        env:
+          ANDROID_NDK: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          set -euo pipefail
+          TOOLCHAIN="$ANDROID_NDK/build/cmake/android.toolchain.cmake"
+          cmake -S . -B build-core-arm64-v8a \
+            -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-24 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DNAIROCLIP_BUILD_TESTS=OFF \
+            -DNAIROCLIP_ORT_ROOT=OFF \
+            -DNAIROCLIP_FFMPEG_ROOT="$PWD/ffmpeg-build/out/arm64-v8a"
+          cmake --build build-core-arm64-v8a --parallel 4 --target nairoclip_core
+          DEST="android/app/src/main/cpp/prebuilt/arm64-v8a"
+          mkdir -p "$DEST"
+          find build-core-arm64-v8a -name libnairoclip_core.a -exec cp {} "$DEST/" \;
+          test -s "$DEST/libnairoclip_core.a"
+          ls -lh "$DEST/libnairoclip_core.a"
+      - name: Build Android debug APK (Kotlin + JNI + Core)
+        run: gradle -p android :app:assembleDebug --no-daemon
+      - name: Enforce standalone APK <= 500 MB
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          SIZE="$(stat -c%s "$APK")"
+          LIMIT=500000000
+          echo "Debug APK bytes: $SIZE / $LIMIT"
+          test "$SIZE" -le "$LIMIT" || { echo "APK exceeds the 500 MB product limit"; exit 1; }
+      - name: Enforce APK + downloaded-model combined 1.8 GB budget
+        run: |
+          python3 tools/audit_release_footprint.py \
+            --apk android/app/build/outputs/apk/debug/app-debug.apk \
+            --models-root models \
+            --max-apk-bytes 500000000
+
+  ios-swift-parse:
+    name: ios-swift-parse
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: '6.0'
+      - name: Parse iOS native bridge and facade
+        run: |
+          swiftc -frontend -parse mobile/native/ios/NativeEngineBridge.swift mobile/native/ios/ModelRuntimeFacade.swift
+
   build-and-test:
     name: build-and-test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # 全量测试在 x64 上通常 3-6 分钟；30 分钟足够，超时说明卡死。
     timeout-minutes: 30
 
@@ -74,6 +175,53 @@ jobs:
         # 既有检查器都只看括号/参数个数，抓不到「条件编译块内的类型声明」。
         # 这里直接调真编译器，两种配置各验一遍。
         run: python3 tools/check_cond_compile.py .
+
+      - name: AI 模型实际文件体积审计器自检
+        run: python3 tools/test_audit_model_artifacts.py
+      - name: AI 模型 APK + 下载模型总占用门禁自检
+        run: python3 tools/test_audit_release_footprint.py
+      - name: AI 模型清单与磁盘制品一一核验自检
+        run: python3 tools/test_verify_model_artifact_set.py
+      - name: AI 模型下载器商用权利预检自检
+        run: bash tools/test_fetch_models_manifest_gate.sh
+      - name: AI 模型签名清单结构预检单元测试
+        run: python3 tools/test_validate_model_manifest.py
+      - name: AI 模型选定清单锁定回归测试
+        run: |
+          python3 tools/test_selected_pretrained_models.py
+          python3 tools/test_final_model_lock.py
+
+      - name: AI 模型清单与下载器静态检查
+        run: |
+          bash -n tools/fetch_models.sh
+          python3 -m json.tool config/ai-models/manifest.schema.json >/dev/null
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          schema = json.loads(Path("config/ai-models/manifest.schema.json").read_text())
+          assert schema["properties"]["schema_version"]["const"] == 2
+          assert schema["properties"]["max_models_bytes"]["maximum"] == 1800000000
+          artifact = schema["properties"]["artifacts"]["items"]
+          assert set(artifact["properties"]["format"]["enum"]) == {"onnx", "gguf"}
+          assert set(artifact["properties"]["precision"]["enum"]) == {"fp16", "q8_0"}
+          assert "runtime_revision" in artifact["allOf"][0]["then"]["required"]
+          assert "source_model_revision" in artifact["allOf"][0]["then"]["required"]
+          assert artifact["allOf"][0]["then"]["properties"]["storage_precision"]["const"] == "q8_0"
+          assert artifact["properties"]["platforms"]["minItems"] >= 2
+          tensor = artifact["properties"]["input_signature"]["items"]
+          assert set(tensor["required"]) == {"name", "dtype", "shape"}
+          assert tensor["additionalProperties"] is False
+          assert tensor["properties"]["shape"]["minItems"] >= 1
+          required = set(artifact["required"])
+          assert {"commercial_use_approved", "weight_redistribution_approved", "training_data_rights", "upstream_repo_url", "model_card_url"} <= required
+          rights = artifact["properties"]["training_data_rights"]
+          assert rights["properties"]["status"]["const"] == "approved"
+          assert rights["properties"]["third_party_assets_reviewed"]["const"] is True
+          assert {"source_url", "attribution_text", "content_manifest_sha256", "content_manifest_url"} <= set(rights["properties"]["datasets"]["items"]["required"])
+          data_licenses = rights["properties"]["datasets"]["items"]["properties"]["license"]["enum"]
+          assert "CC-BY-4.0" in data_licenses and "CC-BY-3.0" in data_licenses and "CC-BY-2.0" not in data_licenses
+          print("AI model manifest v2, commercial-rights gate, ONNX FP16 and GGUF Q8_0 delivery contracts: OK")
+          PY
 
       - name: 前端静态检查
         # CI 此前只编译 C++/Kotlin，mobile/assets/*.js|css 与 pages/*.html
@@ -563,7 +711,7 @@ jobs:
   # ---------------------------------------------------------------
   asan-diagnose:
     name: ASAN 诊断
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     continue-on-error: false
 
@@ -696,7 +844,7 @@ jobs:
   # 并行，并启用 --leak-check 给出真实泄漏分类。
   ub-diagnose:
     name: UB 诊断
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     continue-on-error: true
 

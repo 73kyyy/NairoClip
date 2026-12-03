@@ -20,8 +20,10 @@
 #include "nairoclip/core/particle_engine.h"
 #include "nairoclip/core/render_engine.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -426,9 +428,23 @@ NC_TEST(AtmosphereMotionPipeline, SerializationRoundtrip) {
 
 namespace {
 
+NcEditor* createAuthorizedEditorForTest() {
+    NcEditor* editor = nc_editor_create();
+    if (editor == nullptr) return nullptr;
+    const auto now = static_cast<std::int64_t>(std::time(nullptr));
+    if (nc_app_access_set_network_state(editor, 1) != NC_OK ||
+        nc_heartbeat_handle(editor, now, 0, 0, 0, 1, 3, 1, 0,
+                            "Atmosphere motion test heartbeat", nullptr, nullptr) != NC_OK) {
+        nc_editor_destroy(editor);
+        return nullptr;
+    }
+    return editor;
+}
+
 bool exportWithEffect(int effectType, const char* outPath, std::vector<std::uint8_t>& pixels,
                       int& width, int& height, int skipFrames = 0) {
-    NcEditor* editor = nc_editor_create();
+    NcEditor* editor = createAuthorizedEditorForTest();
+    if (editor == nullptr) return false;
     const std::uint64_t assetId = nc_import_asset(editor, "detail_src.mp4",
                                                   "/tmp/media_gen/detail_src.mp4", 0, 2000000);
     if (assetId == 0) {
@@ -448,6 +464,9 @@ bool exportWithEffect(int effectType, const char* outPath, std::vector<std::uint
     char* err = nullptr;
     const std::int64_t frames =
         nc_export_run_ex(editor, outPath, 18, 0, 0, nullptr, "vp9", nullptr, &err);
+    if (frames <= 0 && err != nullptr) {
+        std::fprintf(stderr, "[AtmosphereMotionTest] export failed: %s\n", err);
+    }
     if (err != nullptr) nc_free_string(err);
     nc_editor_destroy(editor);
     if (frames <= 0) return false;
@@ -476,15 +495,28 @@ NC_TEST(AtmosphereMotionE2E, SnowBrightensDarkAreas) {
     }
     std::vector<std::uint8_t> snow, plain;
     int w1 = 0, h1 = 0, w2 = 0, h2 = 0;
-    NC_CHECK(exportWithEffect(19, "/tmp/media_gen/t_snow.mp4", snow, w1, h1));
-    NC_CHECK(exportWithEffect(0, "/tmp/media_gen/t_plain3.mp4", plain, w2, h2));
+    const bool snowExported =
+        exportWithEffect(19, "/tmp/media_gen/t_snow.mp4", snow, w1, h1);
+    NC_CHECK(snowExported);
+    if (!snowExported) return;
+    const bool plainExported =
+        exportWithEffect(0, "/tmp/media_gen/t_plain3.mp4", plain, w2, h2);
+    NC_CHECK(plainExported);
+    if (!plainExported) return;
     NC_CHECK_EQ(w1, w2);
-    // 雪花是白色加法粒子 → 亮像素数增加
+    NC_CHECK_EQ(h1, h2);
+    NC_CHECK_EQ(snow.size(), plain.size());
+    if (w1 <= 0 || h1 <= 0 || snow.size() != plain.size()) return;
+    // 雪花是白色加法粒子 → 亮像素数增加；采样范围按真实输出尺寸裁剪。
     long long brighter = 0, samples = 0;
-    for (int y = 560; y < 1360; y += 3) {
-        for (int x = 80; x < 1000; x += 3) {
+    const int yBegin = std::min(560, h1);
+    const int yEnd = std::min(1360, h1);
+    const int xBegin = std::min(80, w1);
+    const int xEnd = std::min(1000, w1);
+    for (int y = yBegin; y < yEnd; y += 3) {
+        for (int x = xBegin; x < xEnd; x += 3) {
             const std::size_t i = (static_cast<std::size_t>(y) * w1 + x) * 4;
-            if (snow[i] > plain[i]) ++brighter;
+            if (i < snow.size() && i < plain.size() && snow[i] > plain[i]) ++brighter;
             ++samples;
         }
     }

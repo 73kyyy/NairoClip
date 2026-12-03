@@ -35,17 +35,28 @@ namespace core {
 /// 模型能力分类（决定权益门控与 UI 分组）。
 enum class ModelCapability {
     None = 0,
-    MattingBasic = 1,          ///< 智能抠像（基础版）——免费
+    MattingBasic = 1,          ///< DAViD Base 人像软前景抠像（Pro）。
     /// 智能抠像（高精度版）——**当前无模型文件，目录里也不列该条目**。
     /// 保留枚举：序列化(.nclip)与 C ABI 用整数值，删掉会让老工程解析失败。
     MattingHighPrecision = 2,
-    SpeechToText = 3,          ///< 语音转字幕（Whisper 中文优化）
+    SpeechToText = 3,          ///< 语音转字幕（当前选定方向：Qwen3-ASR 中英文；权重仍待准入）
     FrameInterpolation = 4,    ///< 光流补帧——Pro（文档 7.6）
-    SuperResolution = 5,       ///< 超分辨率——Pro 无限次（免费 2x 每月 3 次）
+    SuperResolution = 5,       ///< Legacy 单独图片超分能力 ID；当前 NERVE 使用合并能力 ID 20。
     Tts = 6,                   ///< 智能配音（TTS；合规标识见 ai_label）
-    StemSeparation = 7,        ///< 人声分离（标准/高精度）
+    StemSeparation = 7,        ///< 人声/伴奏分离——当前模型为 Pro
     Translation = 8,           ///< 字幕翻译
-    Depth = 9,                 ///< 深度图（景深虚化等效果的基础）
+    Depth = 9,                 ///< 深度估计（当前选定方向：DAViD Base Relative Depth；权重仍待准入）
+    AudioDenoise = 10,         ///< BSRNN 16 kHz 单声道语音降噪。
+    Ocr = 11,                  ///< PP-OCRv6 Small 检测 + 识别。
+    VideoSuperResolution = 12, ///< Legacy 单独视频超分能力 ID；当前 NERVE 使用合并能力 ID 20。
+    ObjectSegmentation = 13,  ///< 视频对象分割/遮罩
+    PointTracking = 14,        ///< 多点目标跟踪（当前选定方向：OpenCV KLT 传统算法）
+    ObjectDetection = 15,      ///< 人体/通用目标检测
+    CameraTracking3D = 16,     ///< 3D 摄像机跟踪（当前选定方向：ORB-SfM-PnP 传统算法）
+    ColorGrading = 17,         ///< AI 智能调色（DeepLPF）。
+    OpticalFlow = 18,          ///< AI 运动补偿/光流校正（NeuFlow v2）。
+    ImageVideoDenoise = 19,    ///< GaterV3 图片/视频逐帧降噪。
+    ImageVideoSuperResolution = 20, ///< NERVE 图片/视频超分。
 };
 
 /// 能力名称（"matting_basic" / ...；序列化与 UI 用）。
@@ -73,7 +84,7 @@ struct ModelInfo {
     std::string version;
     /// 能力分类（权益门控依据）。
     ModelCapability capability = ModelCapability::None;
-    /// 是否 Pro 专属（展示用；权威判定见 modelAccessAllowed）。
+    /// 是否 Pro 专属；模型访问、下载和安装均由 modelAccessAllowed 权威判定。
     bool requiresPro = false;
 
     bool valid() const { return !id.empty() && sizeBytes > 0; }
@@ -86,9 +97,9 @@ const std::vector<ModelInfo>& builtinModelCatalog();
 const ModelInfo* findBuiltinModel(const std::string& modelId);
 
 /// 模型在该权益与时刻下是否可用（权威门控；与 Entitlement 单一事实来源一致）。
-/// - MattingHighPrecision → Entitlement::highPrecisionMatting()；
-/// - FrameInterpolation → Entitlement::frameInterpolation()；
-/// - 其余能力本地放行（次数/时长配额由服务端计数裁决，见文档 8.3）。
+/// - requiresPro=true 的模型必须具有有效 Pro 权益；
+/// - MattingHighPrecision / FrameInterpolation 还需通过对应能力细分校验；
+/// - 其余模型按目录 requiresPro 标志判定，不能默认放行。
 bool modelAccessAllowed(const ModelInfo& info, const Entitlement& entitlement,
                         std::int64_t nowUnix);
 

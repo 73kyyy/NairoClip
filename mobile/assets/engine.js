@@ -240,6 +240,122 @@ const Engine = {
     try { return b.taskTick(); } catch (e) { return 0; }
   },
 
+  /* ---- AI 模型管理契约（Native UI / WebView 共用同一 C ABI）----
+     下载传输仍由平台层执行；这些方法只驱动 core 状态机，不伪造网络下载。 */
+  modelDirectory() {
+    const b = this.bridge;
+    if (!b || typeof b.modelsDir !== 'function') return '';
+    try { return String(b.modelsDir() || ''); } catch (_) { return ''; }
+  },
+
+  modelCatalog() {
+    const b = this.bridge;
+    if (!b || typeof b.models !== 'function') return null;
+    try { return parseBridge(b.models()); }
+    catch (e) { this.lastError = String((e && e.message) || e); return null; }
+  },
+
+  modelAction(op, args = {}) {
+    const b = this.bridge;
+    if (!b || typeof b.call !== 'function') {
+      return { ok: false, message: '模型管理桥未连接' };
+    }
+    try {
+      const result = parseBridge(b.call(op, JSON.stringify(args)));
+      if (!result || result.ok !== true) {
+        return { ok: false, message: (result && result.message) || '模型操作失败' };
+      }
+      return result;
+    } catch (e) {
+      return { ok: false, message: String((e && e.message) || e) };
+    }
+  },
+
+  modelDownloadBegin(modelId, totalBytes, nowUnix) {
+    return this.modelAction('nc_model_download_begin',
+      { model_id: modelId, total_bytes: totalBytes, now_unix: nowUnix });
+  },
+  modelDownloadProgress(modelId, downloadedBytes, nowUnix) {
+    return this.modelAction('nc_model_download_progress',
+      { model_id: modelId, downloaded_bytes: downloadedBytes, now_unix: nowUnix });
+  },
+  modelDownloadPause(modelId, nowUnix) {
+    return this.modelAction('nc_model_download_pause', { model_id: modelId, now_unix: nowUnix });
+  },
+  modelDownloadResume(modelId, nowUnix) {
+    return this.modelAction('nc_model_download_resume', { model_id: modelId, now_unix: nowUnix });
+  },
+  modelDownloadCancel(modelId, nowUnix) {
+    return this.modelAction('nc_model_download_cancel', { model_id: modelId, now_unix: nowUnix });
+  },
+  modelDownloadFinish(modelId, nowUnix) {
+    return this.modelAction('nc_model_download_finish', { model_id: modelId, now_unix: nowUnix });
+  },
+  modelDownloadFail(modelId, reason, nowUnix) {
+    return this.modelAction('nc_model_download_fail',
+      { model_id: modelId, reason: reason, now_unix: nowUnix });
+  },
+  modelDownloadState(modelId) {
+    return this.modelAction('nc_model_download_state', { model_id: modelId });
+  },
+  modelResumePlan(modelId, downloadedBytes) {
+    return this.modelAction('nc_model_resume_plan',
+      { model_id: modelId, downloaded_bytes: downloadedBytes });
+  },
+  modelStorageStats(deviceTotalBytes, deviceFreeBytes) {
+    return this.modelAction('nc_model_storage_stats',
+      { device_total_bytes: deviceTotalBytes, device_free_bytes: deviceFreeBytes });
+  },
+  modelRemove(modelId) {
+    const b = this.bridge;
+    if (!b || typeof b.removeModel !== 'function') {
+      return { ok: false, message: '平台未提供安全模型文件清理入口' };
+    }
+    try { return parseBridge(b.removeModel(modelId)); }
+    catch (e) { return { ok: false, message: String((e && e.message) || e) }; }
+  },
+
+  /* AI 工具统一任务状态：所有模型功能共用 Core 的单活动任务状态机。 */
+  aiTaskAction(op, args = {}) {
+    return this.modelAction(op, args);
+  },
+  aiTaskBegin(feature, targetId = 0) {
+    return this.aiTaskAction('nc_ai_task_begin', { feature, target_id: targetId });
+  },
+  aiTaskProgress(progress, stageNote = '') {
+    return this.aiTaskAction('nc_ai_task_progress',
+      { progress: Math.max(0, Math.min(1, Number(progress) || 0)), stage_note: stageNote });
+  },
+  aiTaskSucceed(resultPayload = '') {
+    return this.aiTaskAction('nc_ai_task_succeed', { result_payload: resultPayload });
+  },
+  aiTaskFail(reason, retryable = false) {
+    return this.aiTaskAction('nc_ai_task_fail',
+      { reason: reason || '平台层未提供原因', retryable: retryable ? 1 : 0 });
+  },
+  aiTaskCancel() {
+    return this.aiTaskAction('nc_ai_task_cancel');
+  },
+  aiTaskReset() {
+    return this.aiTaskAction('nc_ai_task_reset');
+  },
+  aiTaskStatus() {
+    return this.aiTaskAction('nc_ai_task_status');
+  },
+  modelInstall(modelId, filePath) {
+    const b = this.bridge;
+    if (!b || typeof b.installModel !== 'function') {
+      return { ok: false, message: '平台未提供模型安装入口' };
+    }
+    try {
+      // Android and iOS bridges own file reading + SHA-256; desktop will
+      // implement this same semantic contract in its native facade.
+      return parseBridge(b.installModel(modelId, filePath));
+    } catch (e) {
+      return { ok: false, message: String((e && e.message) || e) };
+    }
+  },
+
   waveform(assetId) {
     if (!this.bridge || typeof this.bridge.waveform !== 'function') {
       return { buckets: [] };

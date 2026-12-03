@@ -2062,6 +2062,109 @@ bool DispatchEdit(NcEditor* ed, const std::string& op, const std::string& a,
         *out = Ok(j);
         return true;
     }
+    if (op == "nc_model_download_begin") {
+        const std::string id = JStrField(a, "model_id");
+        const int32_t rc = nc_model_download_begin(
+            ed, id.c_str(), JInt(a, "total_bytes", 0), JInt(a, "now_unix", 0));
+        *out = rc == NC_OK ? Ok("{}") : Err("开始模型下载失败，错误码 " + std::to_string(rc));
+        return true;
+    }
+    if (op == "nc_model_download_progress") {
+        const std::string id = JStrField(a, "model_id");
+        const int32_t rc = nc_model_download_progress(
+            ed, id.c_str(), JInt(a, "downloaded_bytes", 0), JInt(a, "now_unix", 0));
+        *out = rc == NC_OK ? Ok("{}") : Err("更新模型下载进度失败，错误码 " + std::to_string(rc));
+        return true;
+    }
+    if (op == "nc_model_download_pause" || op == "nc_model_download_resume" ||
+        op == "nc_model_download_cancel" || op == "nc_model_download_finish") {
+        const std::string id = JStrField(a, "model_id");
+        const int64_t now = JInt(a, "now_unix", 0);
+        int32_t rc = NC_ERROR_UNSUPPORTED;
+        if (op == "nc_model_download_pause") rc = nc_model_download_pause(ed, id.c_str(), now);
+        else if (op == "nc_model_download_resume") rc = nc_model_download_resume(ed, id.c_str(), now);
+        else if (op == "nc_model_download_cancel") rc = nc_model_download_cancel(ed, id.c_str(), now);
+        else rc = nc_model_download_finish(ed, id.c_str(), now);
+        *out = rc == NC_OK ? Ok("{}") : Err("模型下载状态变更失败，错误码 " + std::to_string(rc));
+        return true;
+    }
+    if (op == "nc_model_download_fail") {
+        const std::string id = JStrField(a, "model_id");
+        const std::string reason = JStrField(a, "reason");
+        const int32_t rc = nc_model_download_fail(ed, id.c_str(), reason.c_str(),
+                                                   JInt(a, "now_unix", 0));
+        *out = rc == NC_OK ? Ok("{}") : Err("记录模型下载失败状态失败，错误码 " + std::to_string(rc));
+        return true;
+    }
+    if (op == "nc_model_download_state") {
+        const std::string id = JStrField(a, "model_id");
+        int32_t phase = 0;
+        int64_t total = 0, downloaded = 0;
+        char* message = nullptr;
+        const int32_t found = nc_model_download_state(ed, id.c_str(), &phase, &total,
+                                                       &downloaded, &message);
+        if (found < 0) {
+            if (message) nc_free_string(message);
+            *out = Err("读取模型下载状态失败");
+            return true;
+        }
+        std::string j = "{\"found\":" + std::string(found == 1 ? "true" : "false");
+        j += ",\"phase\":" + std::to_string(phase);
+        j += ",\"total_bytes\":" + std::to_string(total);
+        j += ",\"downloaded_bytes\":" + std::to_string(downloaded);
+        j += ",\"message\":\"" + JEsc(message ? message : "") + "\"}";
+        if (message) nc_free_string(message);
+        *out = Ok(j);
+        return true;
+    }
+    if (op == "nc_model_resume_plan") {
+        const std::string id = JStrField(a, "model_id");
+        int64_t offset = 0;
+        uint8_t counter[16] = {};
+        int32_t skip = 0;
+        const int32_t rc = nc_model_resume_plan(ed, id.c_str(),
+            JInt(a, "downloaded_bytes", 0), &offset, counter, &skip);
+        if (rc != NC_OK) {
+            *out = Err("读取模型断点续传坐标失败，错误码 " + std::to_string(rc));
+            return true;
+        }
+        static const char kHex[] = "0123456789abcdef";
+        std::string counterHex;
+        counterHex.reserve(32);
+        for (uint8_t byte : counter) {
+            counterHex.push_back(kHex[(byte >> 4) & 0x0f]);
+            counterHex.push_back(kHex[byte & 0x0f]);
+        }
+        std::string j = "{\"offset_bytes\":" + std::to_string(offset);
+        j += ",\"counter_hex\":\"" + counterHex + "\"";
+        j += ",\"intra_block_skip\":" + std::to_string(skip) + "}";
+        *out = Ok(j);
+        return true;
+    }
+    if (op == "nc_model_storage_stats") {
+        int64_t modelBytes = 0;
+        int32_t installed = 0, corrupt = 0;
+        char* usage = nullptr;
+        char* models = nullptr;
+        const int32_t rc = nc_model_storage_stats(ed,
+            JInt(a, "device_total_bytes", 0), JInt(a, "device_free_bytes", 0),
+            &modelBytes, &installed, &corrupt, &usage, &models);
+        if (rc != NC_OK) {
+            if (usage) nc_free_string(usage);
+            if (models) nc_free_string(models);
+            *out = Err("读取模型存储统计失败，错误码 " + std::to_string(rc));
+            return true;
+        }
+        std::string j = "{\"model_bytes\":" + std::to_string(modelBytes);
+        j += ",\"installed_count\":" + std::to_string(installed);
+        j += ",\"corrupt_count\":" + std::to_string(corrupt);
+        j += ",\"usage_text\":\"" + JEsc(usage ? usage : "") + "\"";
+        j += ",\"model_text\":\"" + JEsc(models ? models : "") + "\"}";
+        if (usage) nc_free_string(usage);
+        if (models) nc_free_string(models);
+        *out = Ok(j);
+        return true;
+    }
     if (op == "nc_model_remove") {
         const int32_t rc = nc_model_remove(ed, JStrField(a, "model_id").c_str());
         *out = rc == NC_OK ? Ok("") : Err("删除失败，错误码 " + std::to_string(rc));
@@ -2756,8 +2859,12 @@ Java_com_nairoclip_app_NativeEngineBridge_nativeModels(JNIEnv* env, jobject, jlo
 
         j += "{\"id\":\"" + JEsc(ids[i]) + "\"";
         j += ",\"name\":\"" + JEsc(name ? name : "") + "\"";
+        j += ",\"description\":\"" + JEsc(desc ? desc : "") + "\"";
         j += ",\"version\":\"" + JEsc(ver ? ver : "") + "\"";
         j += ",\"size_bytes\":" + std::to_string(size);
+        const bool artifactReady = size > 0 && ver != nullptr &&
+            std::string(ver) != "pending-artifact-validation";
+        j += ",\"artifact_ready\":" + std::string(artifactReady ? "true" : "false");
         j += ",\"requires_pro\":" + std::to_string(pro);
         j += ",\"capability\":" + std::to_string(cap);
         j += ",\"status\":" + std::to_string(st);
@@ -3143,5 +3250,81 @@ Java_com_nairoclip_app_NativeEngineBridge_nativePreviewGetCacheBudget(JNIEnv*, j
         return static_cast<jlong>(nc_preview_get_cache_budget(ed));
     });
 }
+
+}  // extern "C"
+
+
+extern "C" {
+/* 应用级在线访问门禁：使用 typed JNI 入口，刻意不放入 WebView 可调用的
+   nativeCall(fn, args) 字符串分发白名单，防止页面脚本伪造服务端会员响应。 */
+JNIEXPORT jint JNICALL
+Java_com_nairoclip_app_NativeEngineBridge_nativeAppAccessSetNetworkState(
+    JNIEnv*, jobject, jlong h, jboolean connected) {
+    EditorHandleGuard guard(h);
+    NcEditor* ed = guard.get();
+    if (!ed) return NC_ERROR_INVALID_ARGUMENT;
+    return nc_app_access_set_network_state(ed, connected == JNI_TRUE ? 1 : 0);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_nairoclip_app_NativeEngineBridge_nativeAppAccessStatus(
+    JNIEnv* env, jobject, jlong h, jlong nowUnix, jlong maxAgeSeconds) {
+    EditorHandleGuard guard(h);
+    NcEditor* ed = guard.get();
+    if (!ed) return ToJStr(env, Err("引擎句柄已失效"));
+    int32_t allowed = 0;
+    char* reason = nullptr;
+    const int32_t rc = nc_app_access_status(ed, nowUnix, maxAgeSeconds, &allowed, &reason);
+    if (rc != NC_OK) {
+        if (reason) nc_free_string(reason);
+        return ToJStr(env, Err("查询应用在线授权状态失败"));
+    }
+    std::string json = "{\"allowed\":" + std::string(allowed == 1 ? "true" : "false");
+    json += ",\"reason\":\"" + JEsc(reason ? reason : "") + "\"}";
+    if (reason) nc_free_string(reason);
+    return ToJStr(env, Ok(json));
+}
+
+/* 仅由原生 MembershipVerifier 在验证 HTTPS 响应签名后调用。
+   不加 @JavascriptInterface，WebView 页面无法直接注入 Pro/Free 权益。 */
+JNIEXPORT jstring JNICALL
+Java_com_nairoclip_app_NativeEngineBridge_nativeHeartbeatHandle(
+    JNIEnv* env, jobject, jlong h, jstring responseJson) {
+    EditorHandleGuard guard(h);
+    NcEditor* ed = guard.get();
+    if (!ed) return ToJStr(env, Err("引擎句柄已失效"));
+    const std::string response = JStr(env, responseJson);
+    const int32_t signatureValid = JInt(response, "signature_valid", 0) == 1 ? 1 : 0;
+    const int32_t serverLocked = JInt(response, "server_locked", 0) == 1 ? 1 : 0;
+    int32_t verdict = -1;
+    char* message = nullptr;
+    const int32_t rc = nc_heartbeat_handle(
+        ed, JInt(response, "server_time_unix", 0),
+        static_cast<int32_t>(JInt(response, "tier", 0)),
+        static_cast<int32_t>(JInt(response, "lifetime", 0)),
+        JInt(response, "expires_at_unix", 0),
+        static_cast<int32_t>(JInt(response, "active_devices", 0)),
+        static_cast<int32_t>(JInt(response, "device_limit", 0)),
+        signatureValid, serverLocked, JStrField(response, "message").c_str(),
+        &verdict, &message);
+    if (rc != NC_OK) {
+        if (message) nc_free_string(message);
+        return ToJStr(env, Err("处理服务端会员校验结果失败"));
+    }
+    std::string json = "{\"verdict\":" + std::to_string(verdict);
+    json += ",\"message\":\"" + JEsc(message ? message : "") + "\"}";
+    if (message) nc_free_string(message);
+    return ToJStr(env, Ok(json));
+}
+
+JNIEXPORT jint JNICALL
+Java_com_nairoclip_app_NativeEngineBridge_nativeHeartbeatNetworkError(
+    JNIEnv*, jobject, jlong h) {
+    EditorHandleGuard guard(h);
+    NcEditor* ed = guard.get();
+    if (!ed) return NC_ERROR_INVALID_ARGUMENT;
+    return nc_heartbeat_network_error(ed, nullptr);
+}
+
 
 }  // extern "C"

@@ -7,6 +7,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <ctime>
 #include <string>
 #include <thread>
 #include <vector>
@@ -14,6 +15,20 @@
 #include "nairoclip/core/capi.h"
 
 namespace {
+
+NcEditor* createAuthorizedEditorForTest() {
+    NcEditor* editor = nc_editor_create();
+    if (editor == nullptr) return nullptr;
+    const auto now = static_cast<std::int64_t>(std::time(nullptr));
+    if (nc_app_access_set_network_state(editor, 1) != NC_OK ||
+        nc_heartbeat_handle(editor, now, 0, 0, 0, 1, 3, 1, 0,
+                            "S1 lifecycle test heartbeat", nullptr, nullptr) != NC_OK) {
+        nc_editor_destroy(editor);
+        return nullptr;
+    }
+    return editor;
+}
+
 
 std::string savedText(NcEditor* ed) {
     char* t = nc_project_save(ed);
@@ -62,7 +77,7 @@ NC_TEST(S1Concurrency, IndependentEditorsConcurrentLifecycle) {
 
     for (int t = 0; t < kThreads; ++t) {
         threads.emplace_back([&] {
-            NcEditor* ed = nc_editor_create();
+            NcEditor* ed = createAuthorizedEditorForTest();
             if (ed == nullptr) {
                 failures.fetch_add(1);
                 return;
@@ -94,8 +109,8 @@ NC_TEST(S1Concurrency, IndependentEditorsConcurrentLifecycle) {
 
 NC_TEST(S1Concurrency, DestroyAfterIndependentConcurrentAccess) {
     // 两个线程分别访问不同句柄；全部 join 后再销毁，避免悬空句柄竞态。
-    NcEditor* first = nc_editor_create();
-    NcEditor* second = nc_editor_create();
+    NcEditor* first = createAuthorizedEditorForTest();
+    NcEditor* second = createAuthorizedEditorForTest();
     NC_CHECK(first != nullptr);
     NC_CHECK(second != nullptr);
     if (first == nullptr || second == nullptr) {
@@ -155,7 +170,7 @@ NC_TEST(S1Concurrency, RepeatedCreateDestroyStress) {
     for (int t = 0; t < kThreads; ++t) {
         threads.emplace_back([&] {
             for (int round = 0; round < kRounds; ++round) {
-                NcEditor* ed = nc_editor_create();
+                NcEditor* ed = createAuthorizedEditorForTest();
                 if (ed == nullptr) {
                     failures.fetch_add(1);
                     continue;
@@ -184,8 +199,8 @@ NC_TEST(S1Concurrency, RepeatedCreateDestroyStress) {
 NC_TEST(S1Concurrency, LoadFailureDoesNotCorruptIndependentEditors) {
     // 错误载入与正常分发并行，但分别作用于不同句柄。
     // 这样既验证多句柄并发，又不违反单句柄串行化约束。
-    NcEditor* badEditor = nc_editor_create();
-    NcEditor* goodEditor = nc_editor_create();
+    NcEditor* badEditor = createAuthorizedEditorForTest();
+    NcEditor* goodEditor = createAuthorizedEditorForTest();
     NC_CHECK(badEditor != nullptr);
     NC_CHECK(goodEditor != nullptr);
     if (badEditor == nullptr || goodEditor == nullptr) {

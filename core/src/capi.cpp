@@ -90,8 +90,7 @@ using namespace nairoclip::core;
 struct NcEditor {
     Project project;
     TimelineEditor* editor;  // 堆分配（依赖 project 引用，必须在 project 之后构造）
-    /// 会员权益快照（账号级状态；由平台层在服务端校验后经
-    /// nc_set_entitlement 更新；默认 Free = fail-closed）。
+    /// 会员权益快照（账号级状态；仅由有效服务端心跳更新；默认 Free）。
     Entitlement entitlement;
     /// 代理设置（平台层持久化；默认自动 + 1/2 分辨率）。
     ProxySettings proxySettings;
@@ -113,6 +112,10 @@ struct NcEditor {
     contract::CommandDispatcher* dispatcher = nullptr;
     /// 会员心跳状态机（文档第 8 部分五；平台层驱动）。
     HeartbeatState heartbeat;
+    /// 当前物理网络状态；默认 false。断网后必须重新完成一次有效服务端心跳。
+    bool networkAvailable = false;
+    /// 最近一次心跳是否得到完整、有效的服务端授权响应。
+    bool heartbeatAuthorized = false;
     /// AI 任务状态机（文档 Part 4 各 AI 功能的统一任务契约）。
     AiTaskRunner aiTask;
     /// AI 真实推理会话（深度图 / 人像抠像 / 语音识别；按需加载）。
@@ -155,6 +158,47 @@ struct NcEditor {
 };
 
 namespace {
+
+bool aiFeatureRequiresPro(AiFeatureType feature) {
+    switch (feature) {
+        case AiFeatureType::Matting:
+        case AiFeatureType::FrameInterpolation:
+        case AiFeatureType::StemSeparation:
+        case AiFeatureType::DepthMap:
+        case AiFeatureType::SuperResolution:
+        case AiFeatureType::PointTracking:
+        case AiFeatureType::AiColorGrading:
+        case AiFeatureType::MotionCompensation:
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool appAccessAllowed(const NcEditor* editor, std::int64_t nowUnix,
+                       std::int64_t maxHeartbeatAgeSeconds, std::string* outReason) {
+    auto deny = [&](const char* reason) {
+        if (outReason != nullptr) *outReason = reason;
+        return false;
+    };
+    if (editor == nullptr) return deny("应用访问状态不可用");
+    if (!editor->networkAvailable) return deny("网络未连接，NairoClip 暂不可使用");
+    if (editor->heartbeat.locked()) {
+        return deny(editor->heartbeat.lockReason().empty()
+                        ? "账号当前被服务端锁定"
+                        : editor->heartbeat.lockReason().c_str());
+    }
+    if (!editor->heartbeatAuthorized) {
+        return deny("尚未完成有效的服务端账号/会员校验");
+    }
+    const std::int64_t checkedAt = editor->heartbeat.lastCheckedUnix();
+    if (checkedAt <= 0 || nowUnix < checkedAt ||
+        nowUnix - checkedAt > maxHeartbeatAgeSeconds) {
+        return deny("会员状态校验已过期，请联网重新验证");
+    }
+    if (outReason != nullptr) outReason->clear();
+    return true;
+}
 
 char* dupString(const std::string& text) {
     char* out = new (std::nothrow) char[text.size() + 1];
@@ -305,6 +349,15 @@ void nc_editor_destroy(NcEditor* editor) {
 char* nc_apply_command(NcEditor* editor, const char* request_json) {
     if (editor == nullptr || request_json == nullptr || editor->dispatcher == nullptr) {
         return nullptr;
+    }
+    std::string accessReason;
+    if (!appAccessAllowed(editor, static_cast<std::int64_t>(std::time(nullptr)), 1800,
+                          &accessReason)) {
+        contract::CommandResult denied;
+        denied.status = contract::CommandStatus::Rejected;
+        denied.error = contract::makeError(contract::ErrorDomain::Project, "APP_ACCESS_LOCKED",
+                                            accessReason, std::string(), false);
+        return dupString(toJsonString(contract::commandResultToJson(denied)));
     }
     JsonValue parsed;
     JsonParseError parseError;
@@ -3556,13 +3609,19 @@ int32_t nc_get_master_gain(const NcEditor* editor, double* out_gain_db) {
 
 int32_t nc_set_entitlement(NcEditor* editor, int32_t tier, int32_t lifetime,
                            int64_t expires_at_unix) {
+    (void)lifetime;
+    (void)expires_at_unix;
     if (editor == nullptr || (tier != 0 && tier != 1)) {
-        return failNc(NC_ERROR_INVALID_ARGUMENT, "editor 为空");
+        return failNc(NC_ERROR_INVALID_ARGUMENT, "editor 或会员等级参数非法");
     }
-    editor->entitlement.tier =
-        tier == 1 ? MembershipTier::Pro : MembershipTier::Free;
-    editor->entitlement.lifetime = lifetime != 0;
-    editor->entitlement.expiresAtUnix = expires_at_unix < 0 ? 0 : expires_at_unix;
+    if (tier == 1) {
+        return failNc(NC_ERROR_LOCKED, "Pro 权益只能由有效的服务端会员心跳响应授予");
+    }
+    // 旧接口仅保留安全降级能力；Free/Pro 的权威状态只能由 nc_heartbeat_handle 更新。
+    editor->entitlement.tier = MembershipTier::Free;
+    editor->entitlement.lifetime = false;
+    editor->entitlement.expiresAtUnix = 0;
+    editor->heartbeatAuthorized = false;
     return NC_OK;
 }
 
@@ -4545,6 +4604,14 @@ static int64_t ncExportRunImpl(NcEditor* editor, const char* out_path, int32_t c
                                int32_t include_audio, int32_t attach_ai_label,
                                const char* ai_label_text, const char* video_codec,
                                int32_t (*progress_cb)(double), char** out_error) {
+    if (editor != nullptr) {
+        std::string accessReason;
+        if (!appAccessAllowed(editor, static_cast<std::int64_t>(std::time(nullptr)), 1800,
+                              &accessReason)) {
+            if (out_error != nullptr) *out_error = dupString(accessReason);
+            return -1;
+        }
+    }
     if (editor == nullptr || out_path == nullptr) {
         if (out_error != nullptr) *out_error = dupString("参数为空");
         return -1;
@@ -4718,18 +4785,31 @@ int32_t nc_model_info(const char* model_id, char** out_name, char** out_descript
     }
     const ModelInfo* info = findBuiltinModel(model_id);
     if (info == nullptr) {
-        return failNc(NC_ERROR_NOT_FOUND, "info 为空");
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
     }
-    if (out_name != nullptr) *out_name = dupString(info->name);
-    if (out_description != nullptr) *out_description = dupString(info->description);
-    if (out_size_bytes != nullptr) {
-        *out_size_bytes = static_cast<int32_t>(info->sizeBytes);
-    }
-    if (out_version != nullptr) *out_version = dupString(info->version);
+    // 目录元数据必须可查询，包括尚未通过产物验收的 pending 模型。
+    // pending 仅禁止下载/安装/推理；不能让客户端无法显示模型名称和待验收状态。
+    if (out_name != nullptr) *out_name = nullptr;
+    if (out_description != nullptr) *out_description = nullptr;
+    if (out_version != nullptr) *out_version = nullptr;
+    if (out_size_bytes != nullptr) *out_size_bytes = static_cast<int32_t>(info->sizeBytes);
     if (out_requires_pro != nullptr) *out_requires_pro = info->requiresPro ? 1 : 0;
-    if (out_capability != nullptr) {
-        *out_capability = static_cast<int32_t>(info->capability);
+    if (out_capability != nullptr) *out_capability = static_cast<int32_t>(info->capability);
+
+    char* name = out_name != nullptr ? dupString(info->name) : nullptr;
+    char* description = out_description != nullptr ? dupString(info->description) : nullptr;
+    char* version = out_version != nullptr ? dupString(info->version) : nullptr;
+    if ((out_name != nullptr && name == nullptr) ||
+        (out_description != nullptr && description == nullptr) ||
+        (out_version != nullptr && version == nullptr)) {
+        delete[] name;
+        delete[] description;
+        delete[] version;
+        return failNc(NC_ERROR_INTERNAL, "模型元数据分配失败");
     }
+    if (out_name != nullptr) *out_name = name;
+    if (out_description != nullptr) *out_description = description;
+    if (out_version != nullptr) *out_version = version;
     return NC_OK;
 }
 
@@ -4754,6 +4834,11 @@ int32_t nc_model_access_allowed(const NcEditor* editor, const char* model_id) {
     if (info == nullptr) {
         return -1;
     }
+    std::string accessReason;
+    if (!appAccessAllowed(editor, static_cast<std::int64_t>(std::time(nullptr)), 1800,
+                          &accessReason)) {
+        return 0;
+    }
     return modelAccessAllowed(*info, editor->entitlement,
                               static_cast<std::int64_t>(std::time(nullptr)))
                ? 1
@@ -4768,8 +4853,20 @@ int32_t nc_model_download_begin(NcEditor* editor, const char* model_id, int64_t 
     if (model_id == nullptr) {
         return failNc(NC_ERROR_INVALID_ARGUMENT, "model_id 为空");
     }
-    if (findBuiltinModel(model_id) == nullptr) {
-        return failNc(NC_ERROR_NOT_FOUND, "editor、model_id 为空");
+    const ModelInfo* model = findBuiltinModel(model_id);
+    if (model == nullptr) {
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (model->sizeBytes <= 0 || model->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型的 FP16 权重、精确体积与签名 manifest 尚未验收，禁止下载");
+    }
+    std::string accessReason;
+    if (!appAccessAllowed(editor, now_unix, 1800, &accessReason)) {
+        return failNc(NC_ERROR_LOCKED, accessReason);
+    }
+    if (!modelAccessAllowed(*model, editor->entitlement, now_unix)) {
+        return failNc(NC_ERROR_LOCKED, "该模型需要有效的 Pro 会员权益");
     }
     return failResult(modelDownloads().begin(model_id, total_bytes, now_unix));
 }
@@ -4782,6 +4879,21 @@ int32_t nc_model_download_progress(NcEditor* editor, const char* model_id,
     if (model_id == nullptr) {
         return failNc(NC_ERROR_INVALID_ARGUMENT, "model_id 为空");
     }
+    const ModelInfo* model = findBuiltinModel(model_id);
+    if (model == nullptr) {
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (model->sizeBytes <= 0 || model->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型尚未通过 FP16 产物与签名 manifest 验收");
+    }
+    std::string accessReason;
+    if (!appAccessAllowed(editor, now_unix, 1800, &accessReason)) {
+        return failNc(NC_ERROR_LOCKED, accessReason);
+    }
+    if (!modelAccessAllowed(*model, editor->entitlement, now_unix)) {
+        return failNc(NC_ERROR_LOCKED, "该模型需要有效的 Pro 会员权益");
+    }
     return failResult(modelDownloads().markProgress(model_id, downloaded_bytes, now_unix));
 }
 
@@ -4791,6 +4903,14 @@ int32_t nc_model_download_pause(NcEditor* editor, const char* model_id, int64_t 
     }
     if (model_id == nullptr) {
         return failNc(NC_ERROR_INVALID_ARGUMENT, "model_id 为空");
+    }
+    const ModelInfo* model = findBuiltinModel(model_id);
+    if (model == nullptr) {
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (model->sizeBytes <= 0 || model->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型尚未通过 FP16 产物与签名 manifest 验收");
     }
     return failResult(modelDownloads().pause(model_id, now_unix));
 }
@@ -4802,6 +4922,21 @@ int32_t nc_model_download_resume(NcEditor* editor, const char* model_id, int64_t
     if (model_id == nullptr) {
         return failNc(NC_ERROR_INVALID_ARGUMENT, "model_id 为空");
     }
+    const ModelInfo* model = findBuiltinModel(model_id);
+    if (model == nullptr) {
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (model->sizeBytes <= 0 || model->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型尚未通过 FP16 产物与签名 manifest 验收");
+    }
+    std::string accessReason;
+    if (!appAccessAllowed(editor, now_unix, 1800, &accessReason)) {
+        return failNc(NC_ERROR_LOCKED, accessReason);
+    }
+    if (!modelAccessAllowed(*model, editor->entitlement, now_unix)) {
+        return failNc(NC_ERROR_LOCKED, "该模型需要有效的 Pro 会员权益");
+    }
     return failResult(modelDownloads().resume(model_id, now_unix));
 }
 
@@ -4812,6 +4947,14 @@ int32_t nc_model_download_cancel(NcEditor* editor, const char* model_id, int64_t
     if (model_id == nullptr) {
         return failNc(NC_ERROR_INVALID_ARGUMENT, "model_id 为空");
     }
+    const ModelInfo* model = findBuiltinModel(model_id);
+    if (model == nullptr) {
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (model->sizeBytes <= 0 || model->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型尚未通过 FP16 产物与签名 manifest 验收");
+    }
     return failResult(modelDownloads().cancel(model_id, now_unix));
 }
 
@@ -4821,6 +4964,21 @@ int32_t nc_model_download_finish(NcEditor* editor, const char* model_id, int64_t
     }
     if (model_id == nullptr) {
         return failNc(NC_ERROR_INVALID_ARGUMENT, "model_id 为空");
+    }
+    const ModelInfo* model = findBuiltinModel(model_id);
+    if (model == nullptr) {
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (model->sizeBytes <= 0 || model->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型尚未通过 FP16 产物与签名 manifest 验收");
+    }
+    std::string accessReason;
+    if (!appAccessAllowed(editor, now_unix, 1800, &accessReason)) {
+        return failNc(NC_ERROR_LOCKED, accessReason);
+    }
+    if (!modelAccessAllowed(*model, editor->entitlement, now_unix)) {
+        return failNc(NC_ERROR_LOCKED, "该模型需要有效的 Pro 会员权益");
     }
     return failResult(modelDownloads().finishDownload(model_id, now_unix));
 }
@@ -4833,6 +4991,14 @@ int32_t nc_model_download_fail(NcEditor* editor, const char* model_id, const cha
     if (model_id == nullptr) {
         return failNc(NC_ERROR_INVALID_ARGUMENT, "model_id 为空");
     }
+    const ModelInfo* model = findBuiltinModel(model_id);
+    if (model == nullptr) {
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (model->sizeBytes <= 0 || model->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型尚未通过 FP16 产物与签名 manifest 验收");
+    }
     const std::string text = reason != nullptr ? reason : "下载失败";
     return failResult(modelDownloads().fail(model_id, text, now_unix));
 }
@@ -4842,6 +5008,11 @@ int32_t nc_model_download_state(const NcEditor* editor, const char* model_id, in
                                 char** out_message) {
     if (editor == nullptr || model_id == nullptr) {
         return -1;
+    }
+    const ModelInfo* model = findBuiltinModel(model_id);
+    if (model == nullptr || model->sizeBytes <= 0 ||
+        model->version == "pending-artifact-validation") {
+        return 0;
     }
     const DownloadState* state = modelDownloads().find(model_id);
     if (state == nullptr) {
@@ -4865,7 +5036,19 @@ int32_t nc_model_resume_plan(const NcEditor* editor, const char* model_id,
     }
     const ModelInfo* info = findBuiltinModel(model_id);
     if (info == nullptr) {
-        return failNc(NC_ERROR_NOT_FOUND, "info 为空");
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (info->sizeBytes <= 0 || info->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型尚未通过 FP16 产物与签名 manifest 验收");
+    }
+    const std::int64_t nowUnix = static_cast<std::int64_t>(std::time(nullptr));
+    std::string accessReason;
+    if (!appAccessAllowed(editor, nowUnix, 1800, &accessReason)) {
+        return failNc(NC_ERROR_LOCKED, accessReason);
+    }
+    if (!modelAccessAllowed(*info, editor->entitlement, nowUnix)) {
+        return failNc(NC_ERROR_LOCKED, "该模型需要有效的 Pro 会员权益");
     }
     const DownloadResumePlan plan =
         planDownloadResume(info->id, info->version, downloaded_bytes);
@@ -4891,7 +5074,18 @@ int32_t nc_model_install(NcEditor* editor, const char* model_id, const uint8_t* 
     }
     const ModelInfo* info = findBuiltinModel(model_id);
     if (info == nullptr) {
-        return failNc(NC_ERROR_NOT_FOUND, "info 为空");
+        return failNc(NC_ERROR_NOT_FOUND, "模型 ID 不在当前生产目录");
+    }
+    if (info->sizeBytes <= 0 || info->version == "pending-artifact-validation") {
+        return failNc(NC_ERROR_UNSUPPORTED,
+                      "该模型的 FP16 权重、精确体积与签名 manifest 尚未验收，禁止安装");
+    }
+    std::string accessReason;
+    if (!appAccessAllowed(editor, now_unix, 1800, &accessReason)) {
+        return failNc(NC_ERROR_LOCKED, accessReason);
+    }
+    if (!modelAccessAllowed(*info, editor->entitlement, now_unix)) {
+        return failNc(NC_ERROR_LOCKED, "该模型需要有效的 Pro 会员权益");
     }
     std::vector<std::uint8_t> payload;
     if (size > 0) {
@@ -6473,22 +6667,14 @@ int32_t nc_ai_feature_access(const NcEditor* editor, int32_t feature, int32_t lo
     if (!aiFeatureFromInt(feature, featureType) || featureType == AiFeatureType::None) {
         return -1;
     }
-    const bool requiresNetwork = aiFeatureRequiresNetwork(featureType);
-    // Pro 门控：抠像/补帧/超分/人声分离/深度图属 Pro（文档权益矩阵；
-    // 与既有 mattingAccessFor 等保持一致；此处供 UI 提前判断展示）。
-    bool requiresPro = false;
-    switch (featureType) {
-        case AiFeatureType::Matting:
-        case AiFeatureType::FrameInterpolation:
-        case AiFeatureType::StemSeparation:
-        case AiFeatureType::DepthMap:
-        case AiFeatureType::SuperResolution:
-            requiresPro = true;
-            break;
-        default:
-            requiresPro = false;
-            break;
+    std::string appAccessReason;
+    if (!appAccessAllowed(editor, static_cast<std::int64_t>(std::time(nullptr)), 1800,
+                          &appAccessReason)) {
+        if (out_reason != nullptr) *out_reason = dupString(appAccessReason);
+        return 0;
     }
+    const bool requiresNetwork = aiFeatureRequiresNetwork(featureType);
+    const bool requiresPro = aiFeatureRequiresPro(featureType);
     if (out_requires_network != nullptr) *out_requires_network = requiresNetwork ? 1 : 0;
     if (out_requires_pro != nullptr) *out_requires_pro = requiresPro ? 1 : 0;
     // 可用性判定（文档 Part 5 第 26.1 节 + Part 6 第 41 节）
@@ -6497,6 +6683,11 @@ int32_t nc_ai_feature_access(const NcEditor* editor, int32_t feature, int32_t lo
             *out_reason = dupString("该功能需要联网AI算力支持，登录账号后即可使用");
         }
         return 0;  // 不可用（弹登录拦截弹窗）
+    }
+    if (requiresPro && !editor->entitlement.proActiveAt(
+            static_cast<std::int64_t>(std::time(nullptr)))) {
+        if (out_reason != nullptr) *out_reason = dupString("该功能需要有效的 Pro 会员权益");
+        return 0;
     }
     if (out_reason != nullptr) {
         *out_reason = dupString(std::string(aiFeatureDisplayName(featureType)) + "可用");
@@ -6532,12 +6723,26 @@ int32_t nc_ai_task_begin(NcEditor* editor, int32_t feature, uint64_t target_id,
         if (out_error != nullptr) *out_error = dupString("未指定 AI 功能类型");
         return failNc(NC_ERROR_INVALID_ARGUMENT, "调用失败");
     }
-    std::string failure;
-    if (!editor->aiTask.begin(featureType, target_id, &failure)) {
-        if (out_error != nullptr) *out_error = dupString(failure);
-        return NC_ERROR_UNSUPPORTED;  // 已有任务运行中
+    std::string accessReason;
+    if (!appAccessAllowed(editor, static_cast<std::int64_t>(std::time(nullptr)), 1800,
+                          &accessReason)) {
+        if (out_error != nullptr) *out_error = dupString(accessReason);
+        return failNc(NC_ERROR_LOCKED, accessReason);
     }
-    return NC_OK;
+    const std::int64_t nowUnix = static_cast<std::int64_t>(std::time(nullptr));
+    if (aiFeatureRequiresPro(featureType) && !editor->entitlement.proActiveAt(nowUnix)) {
+        const std::string reason = "该 AI 功能需要有效的 Pro 会员权益";
+        if (out_error != nullptr) *out_error = dupString(reason);
+        return failNc(NC_ERROR_LOCKED, reason);
+    }
+    // No feature-to-model resolver, verified artifact set, execution provider and
+    // real inference session are wired into Core yet. The C ABI is reachable from
+    // the WebView bridge, so it must fail closed rather than start a bookkeeping
+    // task that the UI could mistake for real inference.
+    const std::string reason =
+        "AI 推理运行时尚未就绪：模型解析器、已验收模型制品、执行提供程序或真实推理 Session 尚未接通";
+    if (out_error != nullptr) *out_error = dupString(reason);
+    return failNc(NC_ERROR_UNSUPPORTED, reason);
 }
 
 int32_t nc_ai_task_progress(NcEditor* editor, double progress, const char* stage_note) {
@@ -6739,16 +6944,25 @@ int32_t nc_ai_task_begin_ex(NcEditor* editor, int32_t feature, uint64_t target_i
     if (!aiFeatureFromInt(feature, featureType) || featureType == AiFeatureType::None) {
         return taskError(NC_ERROR_INVALID_ARGUMENT, "未指定 AI 功能类型", out_error);
     }
-    contract::TaskConfig config;
-    if (heartbeat_timeout_ms > 0) config.heartbeatTimeoutMs = heartbeat_timeout_ms;
-    config.totalTimeoutMs = total_timeout_ms;
-    std::string failure;
-    if (!editor->aiTask.beginEx(featureType, target_id, config, now_ms, &failure)) {
-        return taskError(NC_ERROR_UNSUPPORTED, failure.empty() ? "任务开始失败" : failure.c_str(),
-                         out_error);
+    std::string accessReason;
+    if (!appAccessAllowed(editor, static_cast<std::int64_t>(std::time(nullptr)), 1800,
+                          &accessReason)) {
+        return taskError(NC_ERROR_LOCKED, accessReason.c_str(), out_error);
     }
-    if (out_task_id != nullptr) *out_task_id = dupString(editor->aiTask.taskId());
-    return NC_OK;
+    const std::int64_t nowUnix = static_cast<std::int64_t>(std::time(nullptr));
+    if (aiFeatureRequiresPro(featureType) && !editor->entitlement.proActiveAt(nowUnix)) {
+        return taskError(NC_ERROR_LOCKED, "该 AI 功能需要有效的 Pro 会员权益", out_error);
+    }
+    (void)target_id;
+    (void)heartbeat_timeout_ms;
+    (void)total_timeout_ms;
+    (void)now_ms;
+    // Same fail-closed boundary as nc_ai_task_begin: a task registry entry is
+    // not evidence of a model artifact, execution provider or inference session.
+    return taskError(
+        NC_ERROR_UNSUPPORTED,
+        "AI 推理运行时尚未就绪：模型解析器、已验收模型制品、执行提供程序或真实推理 Session 尚未接通",
+        out_error);
 }
 
 char* nc_ai_task_failure_text(const NcEditor* editor) {
@@ -8454,6 +8668,33 @@ int32_t nc_watermark_detect(const uint8_t* rgba, int32_t width, int32_t height,
 
 // ---- 会员心跳校验（文档第 8 部分「五、会员心跳校验具体流程」）----
 
+int32_t nc_app_access_set_network_state(NcEditor* editor, int32_t connected) {
+    if (editor == nullptr || (connected != 0 && connected != 1)) {
+        return failNc(NC_ERROR_INVALID_ARGUMENT, "editor 或网络状态参数非法");
+    }
+    editor->networkAvailable = connected != 0;
+    if (connected == 0) {
+        // 重新联网后必须重新核验服务端会员状态，不允许复用断网前的快照。
+        editor->heartbeatAuthorized = false;
+    }
+    return NC_OK;
+}
+
+int32_t nc_app_access_status(const NcEditor* editor, int64_t now_unix,
+                             int64_t max_heartbeat_age_seconds, int32_t* out_allowed,
+                             char** out_reason) {
+    if (editor == nullptr || out_allowed == nullptr || now_unix <= 0) {
+        return failNc(NC_ERROR_INVALID_ARGUMENT, "应用访问状态参数非法");
+    }
+    const std::int64_t maxAge =
+        max_heartbeat_age_seconds > 0 ? max_heartbeat_age_seconds : 1800;
+    std::string reason;
+    const bool allowed = appAccessAllowed(editor, now_unix, maxAge, &reason);
+    *out_allowed = allowed ? 1 : 0;
+    if (out_reason != nullptr) *out_reason = dupString(reason);
+    return NC_OK;
+}
+
 int32_t nc_heartbeat_handle(NcEditor* editor, int64_t server_time_unix, int32_t tier,
                             int32_t lifetime, int64_t expires_at_unix, int32_t active_devices,
                             int32_t device_limit, int32_t signature_valid, int32_t server_locked,
@@ -8478,6 +8719,8 @@ int32_t nc_heartbeat_handle(NcEditor* editor, int64_t server_time_unix, int32_t 
     const HeartbeatVerdict verdict = editor->heartbeat.handleResponse(
         response, HeartbeatConfig{}, editor->entitlement,
         static_cast<std::int64_t>(std::time(nullptr)), &outText);
+    editor->networkAvailable = true;
+    editor->heartbeatAuthorized = verdict == HeartbeatVerdict::Ok;
     if (out_verdict != nullptr) *out_verdict = static_cast<int32_t>(verdict);
     if (out_message != nullptr) *out_message = dupString(outText);
     return NC_OK;
@@ -8493,6 +8736,8 @@ int32_t nc_heartbeat_network_error(NcEditor* editor, char** out_message) {
     const HeartbeatVerdict verdict = editor->heartbeat.handleResponse(
         response, HeartbeatConfig{}, editor->entitlement,
         static_cast<std::int64_t>(std::time(nullptr)), &outText);
+    editor->networkAvailable = false;
+    editor->heartbeatAuthorized = false;
     if (out_message != nullptr) *out_message = dupString(outText);
     return static_cast<int32_t>(verdict);
 }
@@ -8522,6 +8767,9 @@ int32_t nc_heartbeat_periodic_due(const NcEditor* editor, int64_t now_unix,
 int32_t nc_heartbeat_clear_lock(NcEditor* editor) {
     if (editor == nullptr) {
         return failNc(NC_ERROR_INVALID_ARGUMENT, "editor 为空");
+    }
+    if (editor->heartbeat.locked()) {
+        return failNc(NC_ERROR_LOCKED, "必须重新完成有效的服务端心跳校验才能解除锁定");
     }
     editor->heartbeat.clearLock();
     return NC_OK;

@@ -20,15 +20,8 @@ using namespace nairoclip::core;
 namespace {
 
 bool rifeModelAvailable() {
-    if (!aiEngineAvailable()) {
-        return false;
-    }
-    FILE* f = std::fopen("/workspace/deps/rife47.onnx", "rb");
-    if (f == nullptr) {
-        return false;
-    }
-    std::fclose(f);
-    return true;
+    // Legacy RIFE 4.7 weights are retired; Practical-RIFE 4.26 FP16 adapter is pending.
+    return false;
 }
 
 /// 合成渐变帧（左暗右亮；用于验证插值真实性）。

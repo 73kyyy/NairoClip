@@ -98,7 +98,7 @@ class WXEntryActivity : Activity(), IWXAPIEventHandler {
      * 约定的服务端接口（POST JSON）：
      *   POST {NC_AUTH_BACKEND}/auth/wechat
      *   { "code": "...", "state": "..." }
-     *   -> 200 { "ok": true, "uid": "...", "nickname": "...", "avatar": "..." }
+     *   -> 200 { "ok": true, "uid": "...", "session_token": "...", "nickname": "...", "avatar": "..." }
      *   -> 4xx { "ok": false, "error": "..." }
      *
      * 该接口地址未配置时，如实返回「后端未配置」，不伪造登录成功。
@@ -108,8 +108,8 @@ class WXEntryActivity : Activity(), IWXAPIEventHandler {
         state: String?,
         callback: ((NativeAuthBridge.Result) -> Unit)?
     ) {
-        val backend = BuildConfig.AUTH_BACKEND
-        if (backend.isBlank()) {
+        val backend = BuildConfig.AUTH_BACKEND.trim().trimEnd('/')
+        if (!backend.startsWith("https://")) {
             Log.w("WXEntry", "AUTH_BACKEND 未配置，无法用 code 换 token")
             callback?.invoke(NativeAuthBridge.Result(
                 ok = false,
@@ -121,7 +121,8 @@ class WXEntryActivity : Activity(), IWXAPIEventHandler {
         Thread {
             val r = runCatching {
                 val conn = java.net.URL("$backend/auth/wechat").openConnection()
-                        as java.net.HttpURLConnection
+                        as javax.net.ssl.HttpsURLConnection
+                conn.instanceFollowRedirects = false
                 conn.requestMethod = "POST"
                 conn.doOutput = true
                 conn.setRequestProperty("Content-Type", "application/json")
@@ -136,12 +137,22 @@ class WXEntryActivity : Activity(), IWXAPIEventHandler {
                 val text = conn.inputStream.bufferedReader().use { it.readText() }
                 val j = org.json.JSONObject(text)
                 if (j.optBoolean("ok", false)) {
-                    NativeAuthBridge.Result(
-                        ok = true,
-                        uid = j.optString("uid").ifBlank { null },
-                        nickname = j.optString("nickname").ifBlank { null },
-                        avatar = j.optString("avatar").ifBlank { null }
-                    )
+                    val sessionToken = j.optString("session_token").ifBlank { null }
+                    val uid = j.optString("uid").ifBlank { null }
+                    if (sessionToken.isNullOrBlank() || uid.isNullOrBlank()) {
+                        NativeAuthBridge.Result(
+                            ok = false,
+                            error = "服务端未返回有效账号会话，无法完成会员验证"
+                        )
+                    } else {
+                        NativeAuthBridge.Result(
+                            ok = true,
+                            uid = uid,
+                            sessionToken = sessionToken,
+                            nickname = j.optString("nickname").ifBlank { null },
+                            avatar = j.optString("avatar").ifBlank { null }
+                        )
+                    }
                 } else {
                     NativeAuthBridge.Result(
                         ok = false, error = j.optString("error").ifBlank { "服务端拒绝" }

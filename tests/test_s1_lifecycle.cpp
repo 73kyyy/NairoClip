@@ -11,12 +11,27 @@
 
 #include <atomic>
 #include <cstdint>
+#include <ctime>
 #include <cstring>
 #include <string>
 
 #include "nairoclip/core/capi.h"
 
 namespace {
+
+NcEditor* createAuthorizedEditorForTest() {
+    NcEditor* editor = nc_editor_create();
+    if (editor == nullptr) return nullptr;
+    const auto now = static_cast<std::int64_t>(std::time(nullptr));
+    if (nc_app_access_set_network_state(editor, 1) != NC_OK ||
+        nc_heartbeat_handle(editor, now, 0, 0, 0, 1, 3, 1, 0,
+                            "S1 lifecycle test heartbeat", nullptr, nullptr) != NC_OK) {
+        nc_editor_destroy(editor);
+        return nullptr;
+    }
+    return editor;
+}
+
 
 /// 取当前工程的可回载文本（失败返回空串）。
 std::string savedProjectText(NcEditor* editor) {
@@ -54,7 +69,7 @@ bool dispatchTouchesEditor(NcEditor* editor) {
 }  // namespace
 
 NC_TEST(S1Lifecycle, LoadKeepsDispatcherUsable) {
-    NcEditor* editor = nc_editor_create();
+    NcEditor* editor = createAuthorizedEditorForTest();
     NC_CHECK(editor != nullptr);
     if (editor == nullptr) {
         return;
@@ -76,7 +91,7 @@ NC_TEST(S1Lifecycle, LoadKeepsDispatcherUsable) {
 }
 
 NC_TEST(S1Lifecycle, RepeatedLoadDispatchIsStable) {
-    NcEditor* editor = nc_editor_create();
+    NcEditor* editor = createAuthorizedEditorForTest();
     NC_CHECK(editor != nullptr);
     if (editor == nullptr) {
         return;
@@ -108,7 +123,7 @@ NC_TEST(S1Lifecycle, RepeatedLoadDispatchIsStable) {
 }
 
 NC_TEST(S1Lifecycle, LoadKeepsProjectContentIntact) {
-    NcEditor* editor = nc_editor_create();
+    NcEditor* editor = createAuthorizedEditorForTest();
     NC_CHECK(editor != nullptr);
     if (editor == nullptr) {
         return;
@@ -131,7 +146,7 @@ NC_TEST(S1Lifecycle, LoadKeepsProjectContentIntact) {
 }
 
 NC_TEST(S1Lifecycle, FailedLoadKeepsEditorUsable) {
-    NcEditor* editor = nc_editor_create();
+    NcEditor* editor = createAuthorizedEditorForTest();
     NC_CHECK(editor != nullptr);
     if (editor == nullptr) {
         return;
@@ -158,7 +173,7 @@ NC_TEST(S1Lifecycle, FailedLoadKeepsEditorUsable) {
 NC_TEST(S1Lifecycle, DestroyAfterLoadReleasesObjects) {
     // 覆盖「加载后释放」路径：修复前 dispatcher 悬垂，
     // 销毁时 delete 顺序错误会暴露双重释放或访问已释放对象。
-    NcEditor* editor = nc_editor_create();
+    NcEditor* editor = createAuthorizedEditorForTest();
     NC_CHECK(editor != nullptr);
     if (editor == nullptr) {
         return;
@@ -185,7 +200,7 @@ NC_TEST(S1Lifecycle, DispatcherRevisionTracksLiveEditor) {
     // 读到的是旧对象里那份独立的 undoStack_ 版本号，与当前工程无关。
     // 用 nc_set_project_name_ex 的「乐观并发」语义把这条链变成可观测判据：
     // 它要求 expected_revision 与当前 revision 一致才执行。
-    NcEditor* editor = nc_editor_create();
+    NcEditor* editor = createAuthorizedEditorForTest();
     NC_CHECK(editor != nullptr);
     if (editor == nullptr) {
         return;
@@ -240,7 +255,7 @@ NC_TEST(S1Lifecycle, LoadInvalidatesPreviewState) {
     //
     // 实现细节（首版断言曾因不知此而失败）：
     //   setFrameCacheBudgetBytes 把预算钳制到 [24MB, 256MB]，探针须在区间内。
-    NcEditor* editor = nc_editor_create();
+    NcEditor* editor = createAuthorizedEditorForTest();
     NC_CHECK(editor != nullptr);
     if (editor == nullptr) {
         return;

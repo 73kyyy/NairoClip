@@ -1,0 +1,365 @@
+{
+  "schemaVersion": 1,
+  "project": "NairoClip",
+  "decisionDate": "2026-12-03",
+  "selectionStatus": "SELECTED_PENDING_ARTIFACT_AND_RIGHTS_CLEARANCE",
+  "authoritative": true,
+  "policy": {
+    "trainingMode": "THIRD_PARTY_PRETRAINED_ONLY",
+    "localInferenceOnly": true,
+    "androidIosModelBytesIdentical": true,
+    "maxApkBytes": 500000000,
+    "maxCombinedInstalledBytes": 1800000000,
+    "commercialUseRequired": true,
+    "redistributionAndDerivedWeightRightsRequired": true,
+    "exactSourceRevisionAndSha256Required": true,
+    "unclearTrainingDataOrWeightLineage": "BLOCK",
+    "noSilentModelSubstitution": true
+  },
+  "models": [
+    {
+      "id": "nerve_2x4x_fp16",
+      "family": "NERVE",
+      "capability": [
+        "image_super_resolution",
+        "video_super_resolution"
+      ],
+      "source": {
+        "repository": "https://huggingface.co/Phips/NERVE",
+        "revision": "5a8f833",
+        "artifacts": [
+          {
+            "role": "2x",
+            "path": "onnx/2x_NERVE_1x3xHxW_fp32_op20.onnx",
+            "reportedSize": "7.15 MB",
+            "sha256": "a499bc54cb9d442a94f63fab201de61c72b32bf88bab6dffffbd5abbb43cb5f7"
+          },
+          {
+            "role": "4x",
+            "path": "onnx/4x_NERVE_1x3xHxW_fp32_op20.onnx",
+            "reportedSize": "7.23 MB",
+            "sha256": "eeecdc430db756f36096b110ee275d860feab6b5c036a7c94e55c82d2d01b616"
+          }
+        ]
+      },
+      "sourceFormat": "onnx",
+      "sourcePrecision": "fp32",
+      "targetFormat": "onnx",
+      "targetPrecision": "fp16",
+      "weightLicense": "Apache-2.0",
+      "trainingData": {
+        "repository": "https://huggingface.co/datasets/Phips/lucid-cc0-v2-hc-512",
+        "revision": "6acd43f65023c3f08c48918cb4b3ebc703e3f644",
+        "license": "CC0-1.0",
+        "reportedContents": "100866 512x512 tiles across 51 shards",
+        "contentManifestSha256": null
+      },
+      "productionEnabled": false,
+      "status": "BLOCKED_FP16_CONVERSION_AND_PINNED_DATA_CONTENT_MANIFEST",
+      "blockers": [
+        "Convert both FP32 ONNX scale variants to FP16 and verify graph compute dtypes and numerical quality",
+        "Pin and hash the exact 51-shard training-data content manifest",
+        "Audit the original PxHere uploader/license provenance",
+        "Run temporal flicker tests before enabling video frame processing"
+      ],
+      "targetArtifacts": [
+        {
+          "role": "2x",
+          "path": "onnx/2x_NERVE_1x3xHxW_fp16_op20.onnx",
+          "sha256": null,
+          "ioPrecision": "fp32"
+        },
+        {
+          "role": "4x",
+          "path": "onnx/4x_NERVE_1x3xHxW_fp16_op20.onnx",
+          "sha256": null,
+          "ioPrecision": "fp32"
+        }
+      ]
+    },
+    {
+      "id": "gaterv3_restore_fp16",
+      "family": "GaterV3",
+      "capability": [
+        "image_denoise",
+        "video_denoise"
+      ],
+      "source": {
+        "repository": "https://github.com/Phhofm/models",
+        "revision": "c16e557",
+        "releaseTag": "1xgaterv3_r_restore",
+        "path": "1xgaterv3_r_restore_fp16_op17_onnxslim.onnx",
+        "sizeBytes": 43493461,
+        "sha256": "9a295ea96472a5e130935e4c7e6148428b9f45987164847ac6fdb39b5d95f62d"
+      },
+      "sourceFormat": "onnx",
+      "sourcePrecision": "fp16_declared",
+      "targetFormat": "onnx",
+      "targetPrecision": "fp16",
+      "weightLicense": "CC-BY-4.0",
+      "trainingData": {
+        "declaredLicense": "CC0-1.0",
+        "exactDatasetIdentity": null,
+        "contentManifestSha256": null
+      },
+      "productionEnabled": false,
+      "status": "BLOCKED_TRAINING_DATA_PROVENANCE_AND_GRAPH_DTYPE_VERIFICATION",
+      "blockers": [
+        "Identify and pin the exact CC0 training datasets and their revisions",
+        "Verify the ONNX graph actually uses FP16 compute",
+        "Apply required CC BY 4.0 attribution and modification disclosure",
+        "Run temporal flicker tests before enabling video denoising"
+      ]
+    },
+    {
+      "id": "bsrnn_urgent25_commercial_fp16",
+      "family": "BSRNN",
+      "capability": [
+        "speech_denoise"
+      ],
+      "source": {
+        "repository": "https://huggingface.co/espnet/urgent25_snoar_supervised_commercial_bsrnn",
+        "modelCardRevision": "fc773eb41",
+        "fileRevision": "991ee52",
+        "path": "exp/supervised_commercial_bsrnn/export/model.pth",
+        "reportedSize": "23.3 MB",
+        "sha256": "67913285fd99daeed8c09da8bf589f6f075ce3e5330f00fbc3ef6306e3e15c4d"
+      },
+      "sourceFormat": "pytorch_pth",
+      "sourcePrecision": "fp32",
+      "targetFormat": "onnx",
+      "targetPrecision": "fp16",
+      "weightLicense": "CC-BY-4.0",
+      "trainingData": {
+        "licenseFamilies": [
+          "CC0-1.0",
+          "CC-BY-3.0",
+          "CC-BY-4.0",
+          "Apache-2.0",
+          "Public-Domain"
+        ],
+        "noiseAttributionPath": "data/noise_attribution.tsv",
+        "noiseAttributionRevision": "991ee52",
+        "noiseAttributionReportedSize": "3.75 MB",
+        "noiseAttributionSha256": null,
+        "exactSpeechSubsetRevisions": null
+      },
+      "productionEnabled": false,
+      "status": "BLOCKED_EXPORT_AND_COMPLETE_DATASET_MANIFEST",
+      "blockers": [
+        "Export PyTorch checkpoint safely to ONNX FP16 and verify parity",
+        "Pin and hash noise_attribution.tsv and all speech/noise subset manifests",
+        "Verify each subset's commercial and derivative-weight rights",
+        "Restrict the initial feature claim to mono speech denoising at 16 kHz; general music/effects denoising is not proven"
+      ]
+    },
+    {
+      "id": "pp_ocrv6_small_fp16",
+      "family": "PP-OCRv6 Small",
+      "capability": [
+        "ocr_detection"
+      ],
+      "source": {
+        "repository": "https://github.com/PaddlePaddle/PaddleOCR",
+        "release": "v3.7.0",
+        "revision": "b03f464",
+        "path": "PP-OCRv6_small_det_infer.tar",
+        "url": "https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv6_small_det_infer.tar",
+        "reportedSize": "9.6 MB",
+        "sha256": null,
+        "artifactRole": "detector"
+      },
+      "sourceFormat": "paddle_inference_archive",
+      "targetFormat": "onnx",
+      "targetPrecision": "fp16",
+      "weightLicense": "Apache-2.0",
+      "trainingData": {
+        "exactDatasetIdentity": null,
+        "contentManifestSha256": null
+      },
+      "productionEnabled": false,
+      "status": "BLOCKED_CONVERSION_AND_TRAINING_DATA_PROVENANCE",
+      "blockers": [
+        "Pin archive bytes and SHA-256",
+        "Export to ONNX FP16 and verify the graph",
+        "Identify and license-audit training data"
+      ]
+    },
+    {
+      "id": "pp_ocrv6_small_fp16",
+      "family": "PP-OCRv6 Small",
+      "capability": [
+        "ocr_recognition"
+      ],
+      "source": {
+        "repository": "https://github.com/PaddlePaddle/PaddleOCR",
+        "release": "v3.7.0",
+        "revision": "b03f464",
+        "path": "PP-OCRv6_small_rec_infer.tar",
+        "url": "https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv6_small_rec_infer.tar",
+        "reportedSize": "20.4 MB",
+        "sha256": null,
+        "artifactRole": "recognizer"
+      },
+      "sourceFormat": "paddle_inference_archive",
+      "targetFormat": "onnx",
+      "targetPrecision": "fp16",
+      "weightLicense": "Apache-2.0",
+      "trainingData": {
+        "exactDatasetIdentity": null,
+        "contentManifestSha256": null
+      },
+      "productionEnabled": false,
+      "status": "BLOCKED_CONVERSION_DICTIONARY_AND_TRAINING_DATA_PROVENANCE",
+      "blockers": [
+        "Pin archive bytes and SHA-256",
+        "Export to ONNX FP16 and verify the graph",
+        "Pin the exact recognition dictionary and its license",
+        "Identify and license-audit training data"
+      ]
+    },
+    {
+      "id": "david_base_soft_foreground_fp16",
+      "family": "DAViD Base",
+      "capability": [
+        "video_human_soft_foreground"
+      ],
+      "source": {
+        "repository": "https://github.com/microsoft/DAViD",
+        "modelCard": "model_cards/soft_foreground_segmentation_model.md",
+        "reportedSize": "428.42 MB"
+      },
+      "sourceFormat": "onnx",
+      "targetFormat": "onnx",
+      "targetPrecision": "fp16",
+      "weightLicense": "MIT",
+      "trainingData": {
+        "dataset": "SynthHuman",
+        "license": "CDLA-Permissive-2.0",
+        "pretrainedBackboneDeclared": true,
+        "pretrainedBackboneIdentity": null
+      },
+      "productionEnabled": false,
+      "status": "BLOCKED_PRETRAINED_BACKBONE_LINEAGE",
+      "blockers": [
+        "Identify and pin the pretrained backbone checkpoint",
+        "Verify backbone weights, training data and redistribution license",
+        "Convert to FP16 and measure actual installed bytes and mobile latency"
+      ],
+      "requiresPro": true
+    },
+    {
+      "id": "david_base_relative_depth_fp16",
+      "family": "DAViD Base",
+      "capability": [
+        "relative_depth"
+      ],
+      "source": {
+        "repository": "https://github.com/microsoft/DAViD",
+        "modelCard": "model_cards/depth_model.md",
+        "reportedSize": "428.42 MB"
+      },
+      "sourceFormat": "onnx",
+      "targetFormat": "onnx",
+      "targetPrecision": "fp16",
+      "weightLicense": "MIT",
+      "trainingData": {
+        "dataset": "SynthHuman",
+        "license": "CDLA-Permissive-2.0",
+        "pretrainedBackboneDeclared": true,
+        "pretrainedBackboneIdentity": null
+      },
+      "productionEnabled": false,
+      "status": "BLOCKED_PRETRAINED_BACKBONE_LINEAGE",
+      "blockers": [
+        "Identify and pin the pretrained backbone checkpoint",
+        "Verify backbone weights, training data and redistribution license",
+        "Convert to FP16 and measure actual installed bytes and mobile latency"
+      ]
+    },
+    {
+      "id": "qwen3_asr_06b_q8_0",
+      "family": "Qwen3-ASR-0.6B",
+      "capability": [
+        "zh_en_asr"
+      ],
+      "source": {
+        "repository": "https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF",
+        "conversionRevision": "b98bf43",
+        "sourceModelRevision": "5eb144179a02acc5e5ba31e748d22b0cf3e303b0",
+        "artifacts": [
+          {
+            "role": "weights",
+            "path": "Qwen3-ASR-0.6B-Q8_0.gguf",
+            "reportedSize": "805 MB",
+            "sha256": "05c9e10cecb37f6fc0cac0e786195dba82f12c15021f0b8a09473dbf3b6f090d"
+          },
+          {
+            "role": "audio_projector",
+            "path": "mmproj-Qwen3-ASR-0.6B-Q8_0.gguf",
+            "reportedSize": "214 MB",
+            "sha256": "41a342b5e4c514e968cb756de6cd1b7be39eff43c44c57a2ef5fc6522e36603d"
+          }
+        ]
+      },
+      "sourceFormat": "gguf",
+      "sourcePrecision": "q8_0",
+      "runtime": {
+        "name": "llama.cpp",
+        "version": "b12760",
+        "revision": "d9dae03",
+        "license": "MIT"
+      },
+      "modelLicense": "Apache-2.0",
+      "trainingData": {
+        "exactCorpusRightsLedger": null
+      },
+      "productionEnabled": false,
+      "status": "BLOCKED_TRAINING_DATA_RIGHTS",
+      "blockers": [
+        "Obtain complete training corpus and rightsholder provenance; model card does not disclose it",
+        "Complete NairoClip llama.cpp integration and Android/iOS device validation",
+        "Measure full two-file working set, memory, latency and thermal behavior",
+        "Keep user-facing languages limited to Chinese and English; no forced aligner"
+      ]
+    }
+  ],
+  "nonModelPipelines": [
+    {
+      "id": "opencv_klt_multi_point",
+      "capability": "user_selected_multi_point_tracking",
+      "library": "OpenCV",
+      "minimumVersion": "4.5.0",
+      "license": "Apache-2.0",
+      "productionEnabled": false,
+      "status": "NOT_IMPLEMENTED",
+      "blockers": [
+        "No OpenCV dependency or KLT implementation exists in the current Core build"
+      ]
+    },
+    {
+      "id": "orb_sfm_pnp_camera_tracking",
+      "capability": "camera_tracking_3d",
+      "library": "OpenCV",
+      "minimumVersion": "4.5.0",
+      "license": "Apache-2.0",
+      "productionEnabled": false,
+      "status": "NOT_IMPLEMENTED",
+      "blockers": [
+        "No OpenCV dependency or SfM/PnP implementation exists in the current Core build"
+      ]
+    }
+  ],
+  "capacityAssessment": {
+    "reportedBytesForDaviDBasePairAndQwenQ8Pair": 1875840000,
+    "assessment": "SOURCE_ARTIFACT_SUBTOTAL_EXCEEDS_BUDGET_BEFORE_CONVERSION",
+    "notes": [
+      "Uses reported model-card sizes and is only a pre-conversion estimate",
+      "Two DAViD Base files plus the Qwen Q8_0 weights/projector pair total 1,875,840,000 bytes, already 75,840,000 bytes above the 1.8 GB decimal cap",
+      "NERVE, GaterV3, BSRNN and PP-OCRv6 are not included in this subtotal",
+      "DAViD FP16 conversion may reduce size but must be measured; no 50 percent reduction is assumed"
+    ],
+    "remainingBytesUnder1_8GB": -75840000
+  },
+  "releaseGate": "NO_MODEL_IS_PRODUCTION_ENABLED_UNTIL_EACH_ARTIFACT_AND_ITS_COMPLETE_TRAINING_DATA_RIGHTS_PASS_THE_SIGNED_MANIFEST_GATE"
+}

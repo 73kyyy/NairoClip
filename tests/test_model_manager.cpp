@@ -36,65 +36,97 @@ std::uint8_t testKey[kAes256KeySize] = {
 // 模型目录
 // =============================================================================
 
-NC_TEST(ModelManager, CatalogHasExpectedEntries) {
+NC_TEST(ModelManager, CatalogHasExpandedTargetCapabilities) {
     const auto& catalog = builtinModelCatalog();
-    // 文档第 5 部分列举：抠像（高精度）、Whisper、光流补帧；第 7 部分补充超分/TTS/人声分离/翻译。
-    /* 7 个（tts_zh 移除后）。见 model_manager.cpp 里 tts_zh 的移除说明。 */
-    NC_CHECK(catalog.size() >= 7);
-    NC_CHECK(findBuiltinModel("matting_basic") != nullptr);
-    NC_CHECK(findBuiltinModel("whisper_zh") != nullptr);
-    NC_CHECK(findBuiltinModel("flow_interp") != nullptr);
-    NC_CHECK(findBuiltinModel("super_res_2x4x") != nullptr);
-    /* tts_zh 已移除：模型缺符号表 + 无 tts_ai.cpp，是假功能。
-       它是「有模型但用户点了没反应」的典型，比不提供更糟。 */
-    NC_CHECK(findBuiltinModel("tts_zh") == nullptr);
-    NC_CHECK(findBuiltinModel("stem_sep") != nullptr);
-    /* 翻译只剩 m2m100（OPUS-MT 因复读退化已移除，2026-11-05） */
-    NC_CHECK(findBuiltinModel("translate_zh_en_m2m") != nullptr);
-    NC_CHECK(findBuiltinModel("translate_zh_en") == nullptr);
+    NC_CHECK_EQ(catalog.size(), std::size_t(7));
+    const char* expected[] = {
+        "nerve_2x4x_fp16", "gaterv3_restore_fp16", "bsrnn_urgent25_commercial_fp16",
+        "pp_ocrv6_small_fp16", "david_base_soft_foreground_fp16",
+        "david_base_relative_depth_fp16", "qwen3_asr_06b_q8_0"};
+    for (const char* id : expected) NC_CHECK(findBuiltinModel(id) != nullptr);
+    NC_CHECK(findBuiltinModel("whisper_zh") == nullptr);
+    NC_CHECK(findBuiltinModel("flow_interp") == nullptr);
+    NC_CHECK(findBuiltinModel("super_res_2x4x") == nullptr);
+    NC_CHECK(findBuiltinModel("stem_sep") == nullptr);
+    NC_CHECK(findBuiltinModel("dpdfnet8_48khz_hr") == nullptr);
+    NC_CHECK(findBuiltinModel("pp_ocrv6_small") == nullptr);
+    NC_CHECK(findBuiltinModel("matting_basic") == nullptr);
+    NC_CHECK(findBuiltinModel("translate_zh_en_m2m") == nullptr);
+    NC_CHECK(findBuiltinModel("depth_midas") == nullptr);
     NC_CHECK(findBuiltinModel("not_exist") == nullptr);
+    NC_CHECK(findBuiltinModel("practical_rife_426_fp16") == nullptr);
+    NC_CHECK(findBuiltinModel("mini_bs_roformer_v2_5_fp16") == nullptr);
+    NC_CHECK(findBuiltinModel("edgetam_fp16") == nullptr);
+    NC_CHECK(findBuiltinModel("rf_detr_nano_fp16") == nullptr);
+    NC_CHECK(findBuiltinModel("deeplpf_fp16") == nullptr);
+    NC_CHECK(findBuiltinModel("neuflow_v2_fp16") == nullptr);
 }
 
-NC_TEST(ModelManager, CatalogEntriesAreValid) {
+NC_TEST(ModelManager, CatalogEntriesAreGatedUntilVerifiedManifest) {
     for (const auto& info : builtinModelCatalog()) {
-        NC_CHECK(info.valid());
+        NC_CHECK(!info.valid());
         NC_CHECK(!info.name.empty());
-        NC_CHECK(info.sizeBytes > 0);
+        NC_CHECK_EQ(info.sizeBytes, std::int64_t(0));
+        NC_CHECK(!info.sizeExact);
+        NC_CHECK_EQ(info.version, std::string("pending-artifact-validation"));
     }
 }
 
-NC_TEST(ModelManager, CatalogSizesMatchDocument) {
-    // 文档第 5 部分展示：高精度抠像 120MB、Whisper 240MB、光流补帧 85MB。
-    /* matting_basic 标称 60MB（原用例写 120MB —— 那是 matting_hq 的值，
-       matting_hq 于 2026-11-05 移除后此处失配）。 */
-    const ModelInfo* matting = findBuiltinModel("matting_basic");
-    NC_CHECK(matting != nullptr);
-    if (matting != nullptr) {
-        NC_CHECK_EQ(matting->sizeBytes, std::int64_t(60) * 1024 * 1024);
+NC_TEST(ModelManager, UnapprovedAiCapabilitiesAreNotExposedInCatalog) {
+    const char* excludedIds[] = {
+        "real_esrgan_x4plus_fp16", "hat_s_x4_fp16", "nanovsr_644k_fp16",
+        "x_asr_zh_en_zipformer2", "gtcrn_fp16", "depth_anything_3_small_fp16",
+        "tapnextpp_512_fp16", "practical_rife_426_fp16",
+        "mini_bs_roformer_v2_5_fp16", "edgetam_fp16", "rf_detr_nano_fp16",
+        "deeplpf_fp16", "neuflow_v2_fp16"};
+    for (const char* id : excludedIds) {
+        NC_CHECK(findBuiltinModel(id) == nullptr);
     }
-    const ModelInfo* whisper = findBuiltinModel("whisper_zh");
-    NC_CHECK(whisper != nullptr);
-    if (whisper != nullptr) {
-        NC_CHECK_EQ(whisper->sizeBytes, std::int64_t(240) * 1024 * 1024);
+    // Enum values remain available for old project/C-ABI compatibility.
+    NC_CHECK_EQ(static_cast<int>(ModelCapability::FrameInterpolation), 4);
+    NC_CHECK_EQ(static_cast<int>(ModelCapability::StemSeparation), 7);
+    NC_CHECK_EQ(static_cast<int>(ModelCapability::ObjectSegmentation), 13);
+    NC_CHECK_EQ(static_cast<int>(ModelCapability::ObjectDetection), 15);
+    NC_CHECK_EQ(static_cast<int>(ModelCapability::ColorGrading), 17);
+    NC_CHECK_EQ(static_cast<int>(ModelCapability::OpticalFlow), 18);
+}
+
+NC_TEST(ModelManager, ConditionalModelCheckpointsAreExplicitlyBlocked) {
+    const char* conditionalIds[] = {
+        "nerve_2x4x_fp16", "gaterv3_restore_fp16",
+        "bsrnn_urgent25_commercial_fp16", "pp_ocrv6_small_fp16",
+        "david_base_soft_foreground_fp16", "david_base_relative_depth_fp16",
+        "qwen3_asr_06b_q8_0"};
+    for (const char* id : conditionalIds) {
+        const ModelInfo* info = findBuiltinModel(id);
+        NC_CHECK(info != nullptr);
+        if (info == nullptr) continue;
+        NC_CHECK(!info->valid());
+        NC_CHECK_EQ(info->sizeBytes, std::int64_t(0));
+        NC_CHECK(info->description.find("BLOCKED:") != std::string::npos);
     }
-    const ModelInfo* flow = findBuiltinModel("flow_interp");
-    NC_CHECK(flow != nullptr);
-    if (flow != nullptr) {
-        NC_CHECK_EQ(flow->sizeBytes, std::int64_t(85) * 1024 * 1024);
+}
+
+NC_TEST(ModelManager, CatalogHasNoEstimatedProductionSizes) {
+    for (const auto& info : builtinModelCatalog()) {
+        NC_CHECK_EQ(info.sizeBytes, std::int64_t(0));
+        NC_CHECK(!info.sizeExact);
     }
 }
 
 NC_TEST(ModelManager, CapabilityNameRoundTrip) {
     const ModelCapability all[] = {
-        ModelCapability::None,
-        ModelCapability::MattingBasic,
-        ModelCapability::MattingHighPrecision,
-        ModelCapability::SpeechToText,
-        ModelCapability::FrameInterpolation,
-        ModelCapability::SuperResolution,
-        ModelCapability::Tts,
-        ModelCapability::StemSeparation,
-        ModelCapability::Translation};
+        ModelCapability::None, ModelCapability::MattingBasic,
+        ModelCapability::MattingHighPrecision, ModelCapability::SpeechToText,
+        ModelCapability::FrameInterpolation, ModelCapability::SuperResolution,
+        ModelCapability::Tts, ModelCapability::StemSeparation,
+        ModelCapability::Translation, ModelCapability::Depth,
+        ModelCapability::AudioDenoise, ModelCapability::Ocr,
+        ModelCapability::VideoSuperResolution, ModelCapability::ObjectSegmentation,
+        ModelCapability::PointTracking, ModelCapability::ObjectDetection,
+        ModelCapability::CameraTracking3D, ModelCapability::ColorGrading,
+        ModelCapability::OpticalFlow, ModelCapability::ImageVideoDenoise,
+        ModelCapability::ImageVideoSuperResolution};
     for (ModelCapability capability : all) {
         ModelCapability parsed = ModelCapability::None;
         NC_CHECK(modelCapabilityFromString(modelCapabilityName(capability), parsed));
@@ -109,37 +141,38 @@ NC_TEST(ModelManager, CapabilityNameRoundTrip) {
 // =============================================================================
 
 NC_TEST(ModelManager, ProModelRequiresEntitlement) {
-    /* matting_hq 移除后，Pro 能力的代表改用 translate_zh_en_m2m
-       （1.9GB，必须 Pro —— 理由不是功能收费，而是「下载 1.9GB
-       要用户主动同意」，不能静默消耗流量）。
-       原用例叫 HighPrecisionMattingRequiresPro，改名的原因：
-       它测的是「Pro 模型的门控语义」，不该绑定某个具体模型。 */
-    const ModelInfo* info = findBuiltinModel("translate_zh_en_m2m");
-    NC_CHECK(info != nullptr);
-    if (info == nullptr) return;
-    const std::int64_t now = 1000;
-    NC_CHECK(!modelAccessAllowed(*info, Entitlement{}, now));            // 免费版不可用
-    NC_CHECK(modelAccessAllowed(*info, proEntitlement(), now));          // Pro 可用
-    NC_CHECK(!modelAccessAllowed(*info, proEntitlement(500), now));      // 已过期不可用
-}
-
-NC_TEST(ModelManager, FrameInterpolationRequiresPro) {
-    const ModelInfo* info = findBuiltinModel("flow_interp");
+    const ModelInfo* info = findBuiltinModel("david_base_relative_depth_fp16");
     NC_CHECK(info != nullptr);
     if (info == nullptr) return;
     const std::int64_t now = 1000;
     NC_CHECK(!modelAccessAllowed(*info, Entitlement{}, now));
     NC_CHECK(modelAccessAllowed(*info, proEntitlement(), now));
+    NC_CHECK(!modelAccessAllowed(*info, proEntitlement(500), now));
 }
 
-NC_TEST(ModelManager, FreeCapabilitiesAllowedLocally) {
-    // 免费能力本地放行（配额由服务端计数裁决）。
-    /* translate 是 Pro（1.9GB 需用户主动同意），故不在此列 */
-    const char* freeIds[] = {"matting_basic", "whisper_zh", "super_res_2x4x", "stem_sep"};
+NC_TEST(ModelManager, ProFeatureModelsRequirePro) {
+    const char* proIds[] = {"david_base_soft_foreground_fp16", "david_base_relative_depth_fp16"};
+    for (const char* id : proIds) {
+        const ModelInfo* info = findBuiltinModel(id);
+        NC_CHECK(info != nullptr);
+        if (info == nullptr) continue;
+        NC_CHECK(info->requiresPro);
+        NC_CHECK(!modelAccessAllowed(*info, Entitlement{}, 1000));
+        NC_CHECK(modelAccessAllowed(*info, proEntitlement(), 1000));
+        NC_CHECK(!modelAccessAllowed(*info, proEntitlement(500), 1000));
+    }
+}
+
+NC_TEST(ModelManager, FreeTierModelsDoNotRequirePro) {
+    const char* freeIds[] = {
+        "nerve_2x4x_fp16", "gaterv3_restore_fp16",
+        "bsrnn_urgent25_commercial_fp16", "pp_ocrv6_small_fp16",
+        "qwen3_asr_06b_q8_0"};
     for (const char* id : freeIds) {
         const ModelInfo* info = findBuiltinModel(id);
         NC_CHECK(info != nullptr);
         if (info != nullptr) {
+            NC_CHECK(!info->requiresPro);
             NC_CHECK(modelAccessAllowed(*info, Entitlement{}, 1000));
         }
     }
@@ -503,21 +536,19 @@ NC_TEST(ModelManager, StoreUpsertAndRemove) {
     NC_CHECK_EQ(store.installedCount(), 0);
 }
 
-NC_TEST(ModelManager, StoreStatusOfIncludesVersionUpdate) {
+NC_TEST(ModelManager, StoreStatusOfDoesNotTreatPendingAsUpdate) {
     ModelStore store;
     ModelRecord record;
-    record.modelId = "whisper_zh";
-    record.version = "1.0.0";  // 低于清单版本 2.0.0
+    record.modelId = "real_esrgan_x4plus_fp16";
+    record.version = "1.0.0";
     record.sizeBytes = 100;
     record.status = ModelStatus::Installed;
     store.upsert(record);
 
-    NC_CHECK(store.statusOf("whisper_zh") == ModelStatus::UpdateAvailable);
+    // pending-artifact-validation 不是可比较的发布版本：
+    // 未验收的新候选不能被误报为「可更新」，已安装记录仍保持 Installed。
+    NC_CHECK(store.statusOf("real_esrgan_x4plus_fp16") == ModelStatus::Installed);
     NC_CHECK(store.statusOf("ghost") == ModelStatus::NotDownloaded);
-
-    // 版本一致 → Installed
-    store.find("whisper_zh")->version = "2.0.0";
-    NC_CHECK(store.statusOf("whisper_zh") == ModelStatus::Installed);
 }
 
 NC_TEST(ModelManager, StoreCorruptNotCountedInBytes) {
@@ -744,26 +775,20 @@ NC_TEST(DeviceTier, ClassificationRules) {
 }
 
 NC_TEST(DeviceTier, QuantizationRecommendation) {
-    // 桌面：恒 FP32
+    // 用户锁定 FP16：所有平台、所有设备档位都不得自动切换 INT8/FP32。
     DeviceProfile desktop;
     desktop.platform = DevicePlatform::Desktop;
     NC_CHECK(recommendedQuantization(desktop, DeviceTier::High) ==
-             QuantizationLevel::Fp32);
-    // 移动 High/Mid：FP16
+             QuantizationLevel::Fp16);
     DeviceProfile mobile;
     NC_CHECK(recommendedQuantization(mobile, DeviceTier::High) ==
              QuantizationLevel::Fp16);
     NC_CHECK(recommendedQuantization(mobile, DeviceTier::Mid) ==
              QuantizationLevel::Fp16);
-    // 移动 Low：INT8
     NC_CHECK(recommendedQuantization(mobile, DeviceTier::Low) ==
-             QuantizationLevel::Int8);
-    // 体积比例（文档 3.2）
-    NC_CHECK(std::fabs(quantizationSizeRatio(QuantizationLevel::Fp32) - 1.0) < 1e-9);
+             QuantizationLevel::Fp16);
     NC_CHECK(std::fabs(quantizationSizeRatio(QuantizationLevel::Fp16) - 0.5) < 1e-9);
-    NC_CHECK(std::fabs(quantizationSizeRatio(QuantizationLevel::Int8) - 0.25) < 1e-9);
 }
-
 NC_TEST(DeviceTier, NamesAndParsing) {
     NC_CHECK_EQ(std::string(deviceTierName(DeviceTier::High)), std::string("high"));
     NC_CHECK_EQ(std::string(quantizationLevelName(QuantizationLevel::Int8)),
@@ -795,10 +820,10 @@ NC_TEST(DeviceTier, DownloadRequestAssembly) {
     NC_CHECK(params.quantization == QuantizationLevel::Fp16);
     NC_CHECK(params.summary().find("matting_basic") != std::string::npos);
     NC_CHECK(params.summary().find("fp16") != std::string::npos);
-    // 桌面：FP32
+    // 三端统一交付精度：桌面也使用 FP16
     DeviceProfile desktop;
     desktop.platform = DevicePlatform::Desktop;
     const auto desktopParams = buildModelDownloadRequest("esrgan", desktop);
-    NC_CHECK(desktopParams.quantization == QuantizationLevel::Fp32);
+    NC_CHECK(desktopParams.quantization == QuantizationLevel::Fp16);
     NC_CHECK_EQ(desktopParams.tier, DeviceTier::High);
 }

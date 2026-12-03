@@ -1,0 +1,506 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nairoclip.example/schemas/ai-model-manifest-v2.json",
+  "title": "NairoClip signed AI model manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "manifest_version",
+    "max_models_bytes",
+    "artifacts"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "manifest_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "max_models_bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1800000000
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "model_id",
+          "version",
+          "upstream_revision",
+          "upstream_repo_url",
+          "model_card_url",
+          "path",
+          "url",
+          "size_bytes",
+          "sha256",
+          "precision",
+          "license",
+          "license_url",
+          "attribution_text",
+          "runtime_version",
+          "platforms",
+          "delivery",
+          "commercial_use_approved",
+          "weight_redistribution_approved",
+          "training_data_rights"
+        ],
+        "properties": {
+          "model_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_.-]{1,63}$"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "upstream_revision": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{7,64}$"
+          },
+          "upstream_repo_url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://",
+            "description": "Canonical upstream source repository URL for the pinned revision."
+          },
+          "model_card_url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://",
+            "description": "Exact model card or release documentation supporting intended use and rights claims."
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?!.*\\.\\.).+$"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "precision": {
+            "enum": [
+              "fp16",
+              "q8_0"
+            ],
+            "description": "ONNX requires FP16 graph computation. GGUF requires the exact quantization declared by its runtime adapter."
+          },
+          "storage_precision": {
+            "enum": [
+              "fp16",
+              "fp32",
+              "q8_0"
+            ],
+            "description": "Numeric precision used to store initializer weights in the artifact."
+          },
+          "license": {
+            "type": "string",
+            "enum": [
+              "Apache-2.0",
+              "MIT",
+              "BSD-2-Clause",
+              "BSD-3-Clause",
+              "ISC",
+              "Zlib",
+              "CC-BY-4.0"
+            ],
+            "description": "Commercial-use model licenses accepted by policy. CC-BY-4.0 requires preserving attribution, indicating modifications, and not imposing additional restrictions; copyleft, NC, ND, research-only and unclear licenses are rejected."
+          },
+          "license_url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://"
+          },
+          "attribution_text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Exact upstream model copyright/attribution and license notice to preserve in the distributed app and model package."
+          },
+          "runtime_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "opset": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "input_signature": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "dtype",
+                "shape"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "dtype": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "shape": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "description": "Positive fixed dimensions or null for a dynamic dimension."
+                }
+              }
+            }
+          },
+          "output_signature": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "dtype",
+                "shape"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "dtype": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "shape": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "description": "Positive fixed dimensions or null for a dynamic dimension."
+                }
+              }
+            }
+          },
+          "platforms": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "android-arm64",
+                "ios-arm64",
+                "windows-x64",
+                "macos-arm64",
+                "macos-x64",
+                "linux-x64"
+              ]
+            },
+            "minItems": 2
+          },
+          "delivery": {
+            "enum": [
+              "apk",
+              "download"
+            ]
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "commercial_use_approved": {
+            "const": true,
+            "description": "Rights holder or counsel has explicitly cleared commercial use of this exact weight artifact."
+          },
+          "weight_redistribution_approved": {
+            "const": true,
+            "description": "Rights holder or counsel has explicitly cleared redistribution of this exact weight artifact."
+          },
+          "training_data_rights": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "commercial_training_approved",
+              "derived_weights_distribution_approved",
+              "datasets",
+              "evidence_urls",
+              "third_party_assets_reviewed"
+            ],
+            "properties": {
+              "status": {
+                "const": "approved"
+              },
+              "commercial_training_approved": {
+                "const": true
+              },
+              "derived_weights_distribution_approved": {
+                "const": true
+              },
+              "datasets": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "version",
+                    "license",
+                    "license_url",
+                    "commercial_use",
+                    "derived_weights_allowed",
+                    "source_url",
+                    "attribution_text",
+                    "content_manifest_sha256",
+                    "content_manifest_url"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "version": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "license": {
+                      "type": "string",
+                      "enum": [
+                        "CC0-1.0",
+                        "CC-BY-3.0",
+                        "CC-BY-4.0",
+                        "Apache-2.0",
+                        "MIT",
+                        "BSD-2-Clause",
+                        "BSD-3-Clause",
+                        "ISC",
+                        "Zlib"
+                      ],
+                      "description": "Training data must use a recognized commercial-use license; NC, ND, research-only, custom or unclear terms are not admitted."
+                    },
+                    "license_url": {
+                      "type": "string",
+                      "format": "uri",
+                      "pattern": "^https://"
+                    },
+                    "commercial_use": {
+                      "const": true
+                    },
+                    "derived_weights_allowed": {
+                      "const": true
+                    },
+                    "source_url": {
+                      "type": "string",
+                      "format": "uri",
+                      "pattern": "^https://"
+                    },
+                    "attribution_text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Exact attribution/copyright notice to retain in NairoClip distribution where required."
+                    },
+                    "content_manifest_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-fA-F0-9]{64}$",
+                      "description": "SHA-256 of the exact pinned dataset/subset file manifest used for training."
+                    },
+                    "content_manifest_url": {
+                      "type": "string",
+                      "format": "uri",
+                      "pattern": "^https://",
+                      "description": "Immutable or archived location of the exact dataset/subset file manifest whose SHA-256 is recorded."
+                    }
+                  }
+                }
+              },
+              "evidence_urls": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^https://"
+                }
+              },
+              "third_party_assets_reviewed": {
+                "const": true,
+                "description": "All third-party assets embedded in the listed training datasets have been rights-reviewed for the declared use."
+              }
+            }
+          },
+          "format": {
+            "enum": [
+              "onnx",
+              "gguf"
+            ],
+            "description": "Artifact container format. ONNX uses ONNX Runtime; GGUF uses the separately pinned llama.cpp runtime."
+          },
+          "artifact_role": {
+            "enum": [
+              "weights",
+              "audio_projector",
+              "auxiliary"
+            ],
+            "description": "Role within a multi-file model artifact set, e.g. Qwen ASR weights plus required audio projector."
+          },
+          "runtime_revision": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{7,64}$",
+            "description": "Immutable llama.cpp source revision used to build the GGUF runtime."
+          },
+          "source_model_revision": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{7,64}$",
+            "description": "Immutable revision of the original upstream model before format conversion."
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "format": {
+                  "const": "gguf"
+                }
+              },
+              "required": [
+                "format"
+              ]
+            },
+            "then": {
+              "properties": {
+                "precision": {
+                  "const": "q8_0"
+                },
+                "storage_precision": {
+                  "const": "q8_0"
+                }
+              },
+              "required": [
+                "artifact_role",
+                "runtime_revision",
+                "source_model_revision",
+                "storage_precision"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "opset"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "input_signature"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "output_signature"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "anyOf": [
+                {
+                  "not": {
+                    "required": [
+                      "format"
+                    ]
+                  }
+                },
+                {
+                  "properties": {
+                    "format": {
+                      "const": "onnx"
+                    }
+                  },
+                  "required": [
+                    "format"
+                  ]
+                }
+              ]
+            },
+            "then": {
+              "properties": {
+                "precision": {
+                  "const": "fp16"
+                },
+                "storage_precision": {
+                  "enum": [
+                    "fp16",
+                    "fp32"
+                  ]
+                }
+              },
+              "required": [
+                "opset",
+                "input_signature",
+                "output_signature"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "artifact_role"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "runtime_revision"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "source_model_revision"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

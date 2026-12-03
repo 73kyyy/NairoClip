@@ -139,6 +139,7 @@ class NativeEngineBridge(
         if (fn.isEmpty() || !fn.startsWith("nc_")) {
             return err("只接受 nc_ 开头的函数名")
         }
+        if (!appAccessAllowedLocked()) return err("NairoClip 必须联网并完成账号/会员验证后才能使用")
         return try {
             nativeCall(ensure(), fn, argsJson.ifBlank { "{}" })
         } catch (e: Throwable) {
@@ -160,6 +161,7 @@ class NativeEngineBridge(
     @JavascriptInterface
         fun applyCommand(requestJson: String): String = try {
         synchronized(stateLock) {
+        if (!appAccessAllowedLocked()) return@synchronized err("NairoClip 必须联网并完成账号/会员验证后才能使用")
         nativeApplyCommand(ensure(), requestJson.ifBlank { "{}" })
             ?: err("引擎返回空结果")
     
@@ -183,6 +185,7 @@ class NativeEngineBridge(
         totalTimeoutMs: Long
     ): String = try {
         synchronized(stateLock) {
+        if (!appAccessAllowedLocked()) return@synchronized err("NairoClip 必须联网并完成账号/会员验证后才能使用")
         nativeTaskBegin(
             ensure(), type, targetId, heartbeatTimeoutMs, totalTimeoutMs,
             System.currentTimeMillis()
@@ -279,6 +282,7 @@ class NativeEngineBridge(
     @JavascriptInterface
         fun state(): String = try {
         synchronized(stateLock) {
+        if (!appAccessAllowedLocked()) return@synchronized err("NairoClip 必须联网并完成账号/会员验证后才能使用")
         // 顺带推进任务看门狗：UI 每次刷新都是一次时钟推进，
         // 卡死的任务（长时间无真实进度）会在这里被判超时，
         // 避免用户看到永远 0% 的进度条。
@@ -303,6 +307,7 @@ class NativeEngineBridge(
     @JavascriptInterface
         fun waveform(assetId: Long): String = try {
         synchronized(stateLock) {
+        if (!appAccessAllowedLocked()) return@synchronized err("NairoClip 必须联网并完成账号/会员验证后才能使用")
         nativeWaveform(ensure(), assetId)
     
         }} catch (e: Throwable) {
@@ -314,16 +319,19 @@ class NativeEngineBridge(
      * 不改变工程状态。返回 data:URL；失败返回空串。
      */
     @JavascriptInterface
-        fun presetFrame(kind: String, style: Int, timeUs: Long, width: Int): String {
+    fun presetFrame(kind: String, style: Int, timeUs: Long, width: Int): String =
         synchronized(stateLock) {
-        val raw: ByteArray = try {
-            nativePresetFrame(ensure(), kind, style, timeUs, width.coerceIn(16, 1024))
-        } catch (e: Throwable) {
-            ByteArray(0)
+            if (!appAccessAllowedLocked()) {
+                ""
+            } else {
+                val raw = try {
+                    nativePresetFrame(ensure(), kind, style, timeUs, width.coerceIn(16, 1024))
+                } catch (_: Throwable) {
+                    ByteArray(0)
+                }
+                rgbaToDataUrl(raw)
+            }
         }
-        return rgbaToDataUrl(raw)
-    
-        }}
 
     /**
      * 草稿列表。C ABI 没有工程目录接口，草稿扫描是平台层职责：
@@ -331,6 +339,7 @@ class NativeEngineBridge(
      */
     @JavascriptInterface
     fun listProjects(): String {
+        if (!synchronized(stateLock) { appAccessAllowedLocked() }) return err("NairoClip 必须联网并完成账号/会员验证后才能使用")
         val out = org.json.JSONArray()
         try {
             val dir = appContext?.filesDir ?: return """{"projects":[]}"""
@@ -356,8 +365,23 @@ class NativeEngineBridge(
     @JavascriptInterface
         fun installModel(modelId: String, filePath: String): String {
         synchronized(stateLock) {
-        val f = java.io.File(filePath)
-        if (!f.isFile) return err("文件不存在：$filePath")
+        if (!appAccessAllowedLocked()) return err("NairoClip 必须联网并完成账号/会员验证后才能使用")
+        if (!modelId.matches(Regex("^[a-z0-9][a-z0-9_.-]{1,63}$"))) return err("非法模型 ID")
+        val root = modelRoot() ?: return err("模型目录不可用")
+        val rootCanonical = try { root.canonicalFile } catch (e: Throwable) {
+            return err("解析模型根目录失败：${e.message}")
+        }
+        val modelDir = try { java.io.File(rootCanonical, modelId).canonicalFile } catch (e: Throwable) {
+            return err("解析模型目录失败：${e.message}")
+        }
+        if (modelDir.parentFile != rootCanonical) return err("模型目录路径越界")
+        val f = try { java.io.File(filePath).canonicalFile } catch (e: Throwable) {
+            return err("解析模型文件路径失败：${e.message}")
+        }
+        if (!f.path.startsWith(modelDir.path + java.io.File.separator)) {
+            return err("模型文件必须位于对应 model_id 的私有目录中")
+        }
+        if (!f.isFile) return err("模型文件不存在：$filePath")
 
         val bytes: ByteArray = try {
             f.readBytes()
@@ -382,9 +406,42 @@ class NativeEngineBridge(
     
         }}
 
+    /** 删除模型记录及其专属目录；路径约束防止 model_id 逃逸模型根目录。 */
+    @JavascriptInterface
+    fun removeModel(modelId: String): String {
+        synchronized(stateLock) {
+            if (!appAccessAllowedLocked()) return err("NairoClip 必须联网并完成账号/会员验证后才能使用")
+            if (!modelId.matches(Regex("^[a-z0-9][a-z0-9_.-]{1,63}$"))) {
+                return err("非法模型 ID")
+            }
+            val root = modelRoot() ?: return err("模型目录不可用")
+            val rootCanonical = try { root.canonicalFile } catch (e: Throwable) {
+                return err("解析模型根目录失败：${e.message}")
+            }
+            val target = java.io.File(rootCanonical, modelId)
+            val targetCanonical = try { target.canonicalFile } catch (e: Throwable) {
+                return err("解析模型目录失败：${e.message}")
+            }
+            if (targetCanonical.parentFile != rootCanonical) return err("模型路径越界")
+
+            val coreResult = try {
+                JSONObject(nativeCall(ensure(), "nc_model_remove",
+                    JSONObject().put("model_id", modelId).toString()))
+            } catch (e: Throwable) {
+                return err("删除模型记录失败：${e.message}")
+            }
+            if (!coreResult.optBoolean("ok")) return coreResult.toString()
+
+            val removed = !targetCanonical.exists() || targetCanonical.deleteRecursively()
+            if (!removed) return err("模型记录已删除，但模型文件清理失败")
+            return JSONObject().put("ok", true).put("code", 0)
+                .put("message", "").put("result", JSONObject().put("files_removed", true)).toString()
+        }
+    }
+
     /** 模型文件应放的目录（应用私有）。 */
     @JavascriptInterface
-    fun modelsDir(): String = modelRoot()?.absolutePath ?: ""
+    fun modelsDir(): String = if (synchronized(stateLock) { appAccessAllowedLocked() }) modelRoot()?.absolutePath ?: "" else ""
 
     private fun modelRoot(): java.io.File? {
         val base = appContext?.filesDir ?: return null
@@ -395,6 +452,7 @@ class NativeEngineBridge(
     @JavascriptInterface
         fun models(): String = try {
         synchronized(stateLock) {
+        if (!appAccessAllowedLocked()) return@synchronized """{"models":[]}"""
         nativeModels(ensure())
     
         }} catch (e: Throwable) {
@@ -404,6 +462,7 @@ class NativeEngineBridge(
     private fun renderDataUrl(
         a: Long, width: Int, isThumb: Boolean, thumbIndex: Int
     ): String {
+        if (!synchronized(stateLock) { appAccessAllowedLocked() }) return ""
         val raw: ByteArray = try {
             if (isThumb) nativeThumb(ensure(), a, thumbIndex, width.coerceIn(16, 1024))
             else nativeFrame(ensure(), a, width.coerceIn(16, 2048))
@@ -466,11 +525,52 @@ class NativeEngineBridge(
         ((b[off + 2].toInt() and 0xFF) shl 16) or
         ((b[off + 3].toInt() and 0xFF) shl 24)
 
+    /** Must be called while holding stateLock. No cached/offline authorization is accepted. */
+    private fun appAccessAllowedLocked(): Boolean {
+        if (editor == 0L) return false
+        return try {
+            val root = JSONObject(nativeAppAccessStatus(
+                editor, System.currentTimeMillis() / 1000, 1800L
+            ))
+            root.optBoolean("ok", false) &&
+                root.optJSONObject("result")?.optBoolean("allowed", false) == true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     private fun err(msg: String): String =
         JSONObject().apply {
             put("ok", false); put("code", -1); put("message", msg)
             put("result", JSONObject())
         }.toString()
+
+    /** 原生网络监听器调用；不是 WebView JavaScript 接口。 */
+    fun appAccessSetNetworkState(connected: Boolean): Int = synchronized(stateLock) {
+        val h = ensure()
+        if (h == 0L) -1 else nativeAppAccessSetNetworkState(h, connected)
+    }
+
+    /** 读取 Core 的全局在线授权门禁状态；服务端心跳未通过时 fail-closed。 */
+    fun appAccessStatus(
+        nowUnix: Long = System.currentTimeMillis() / 1000,
+        maxHeartbeatAgeSeconds: Long = 1800
+    ): String = synchronized(stateLock) {
+        val h = ensure()
+        if (h == 0L) err("引擎不可用")
+        else nativeAppAccessStatus(h, nowUnix, maxHeartbeatAgeSeconds)
+    }
+
+    /** 仅供原生服务端验证器回填已验签的会员心跳；不暴露给 WebView。 */
+    fun applyVerifiedHeartbeat(responseJson: String): String = synchronized(stateLock) {
+        val h = ensure()
+        if (h == 0L) err("引擎不可用") else nativeHeartbeatHandle(h, responseJson)
+    }
+
+    fun markHeartbeatNetworkError(): Int = synchronized(stateLock) {
+        val h = ensure()
+        if (h == 0L) -1 else nativeHeartbeatNetworkError(h)
+    }
 
     private external fun nativeCreate(): Long
     private external fun nativeDestroy(handle: Long)
@@ -490,6 +590,10 @@ class NativeEngineBridge(
     private external fun nativeThumb(handle: Long, assetId: Long, index: Int, width: Int): ByteArray
     private external fun nativeWaveform(handle: Long, assetId: Long): String
     private external fun nativeModels(handle: Long): String
+    private external fun nativeAppAccessSetNetworkState(handle: Long, connected: Boolean): Int
+    private external fun nativeAppAccessStatus(handle: Long, nowUnix: Long, maxHeartbeatAgeSeconds: Long): String
+    private external fun nativeHeartbeatHandle(handle: Long, responseJson: String): String
+    private external fun nativeHeartbeatNetworkError(handle: Long): Int
     /** 注册/注销文本栅格化器（§4.6）。传 null 注销。 */
     private external fun nativeRegisterTextRasterizer(rasterizer: Any?)
 

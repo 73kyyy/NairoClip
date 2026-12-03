@@ -44,6 +44,7 @@ android {
         buildConfigField("String", "WECHAT_APP_ID", "\"${secret("wx.appId", "WX_APP_ID")}\"")
         buildConfigField("String", "QQ_APP_ID", "\"${secret("qq.appId", "QQ_APP_ID")}\"")
         buildConfigField("String", "AUTH_BACKEND", "\"${secret("auth.backend", "AUTH_BACKEND")}\"")
+        buildConfigField("String", "MEMBERSHIP_JWS_PUBLIC_KEY", "\"${secret("membership.jws.public.key", "MEMBERSHIP_JWS_PUBLIC_KEY")}\"")
 
         ndk {
             /* 只出 arm64-v8a。

@@ -14,7 +14,7 @@ name: Android Cross-Compile
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, work/ai-model-runtime-lock ]
     paths:
       - 'core/**'
       - 'CMakeLists.txt'
@@ -48,6 +48,29 @@ jobs:
           echo "NDK root: ${{ steps.ndk.outputs.ndk-path }}"
           ls "${{ steps.ndk.outputs.ndk-path }}" | head -5
 
+      - name: Download and prepare ONNX Runtime Android AAR
+        env:
+          ORT_VERSION: 1.22.0
+        run: |
+          set -euo pipefail
+          ABI="${{ matrix.abi }}"
+          AAR="$RUNNER_TEMP/onnxruntime-android-${ORT_VERSION}.aar"
+          ROOT="$RUNNER_TEMP/ort-android"
+          EXPECTED_AAR_SHA256="04a4617a9c797cf49225595e45b5546081cb34c86ac817581141577d3b7dbfe2"
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/${ORT_VERSION}/onnxruntime-android-${ORT_VERSION}.aar" \
+            -o "$AAR"
+          echo "$EXPECTED_AAR_SHA256  $AAR" | sha256sum -c -
+          mkdir -p "$ROOT/include" "$ROOT/lib"
+          unzip -q "$AAR" -d "$RUNNER_TEMP/ort-aar"
+          test -f "$RUNNER_TEMP/ort-aar/headers/onnxruntime_cxx_api.h"
+          test -f "$RUNNER_TEMP/ort-aar/jni/$ABI/libonnxruntime.so"
+          cp "$RUNNER_TEMP/ort-aar/headers/"* "$ROOT/include/"
+          cp "$RUNNER_TEMP/ort-aar/jni/$ABI/libonnxruntime.so" "$ROOT/lib/"
+          echo "ORT_ROOT=$ROOT" >> "$GITHUB_ENV"
+          echo "ORT AAR version=${ORT_VERSION} ABI=$ABI"
+          sha256sum "$AAR" "$ROOT/lib/libonnxruntime.so"
+
       - name: Configure (CMake + Android toolchain)
         run: |
           set -euo pipefail
@@ -63,7 +86,7 @@ jobs:
             -DANDROID_ABI="${{ matrix.abi }}" \
             -DANDROID_PLATFORM="android-${API}" \
             -DCMAKE_BUILD_TYPE=Release \
-            -DNAIROCLIP_ORT_ROOT=OFF \
+            -DNAIROCLIP_ORT_ROOT="$ORT_ROOT" \
             -DNAIROCLIP_DEVELOPMENT_GPL_OK=OFF \
             -DCMAKE_DISABLE_FIND_PACKAGE_PkgConfig=ON
 

@@ -21,29 +21,13 @@ using namespace nairoclip::core;
 namespace {
 
 bool whisperModelsAvailable() {
-    if (!aiEngineAvailable()) {
-        return false;
-    }
-    FILE* enc = std::fopen("/workspace/deps/whisper_tiny_encoder.onnx", "rb");
-    if (enc == nullptr) {
-        return false;
-    }
-    std::fclose(enc);
-    FILE* dec = std::fopen("/workspace/deps/whisper_tiny_decoder.onnx", "rb");
-    if (dec == nullptr) {
-        return false;
-    }
-    std::fclose(dec);
-    return true;
+    // Whisper-tiny assets are retired; Whisper Small multilingual FP16 adapter is pending.
+    return false;
 }
 
 bool tokenizerAvailable() {
-    FILE* f = std::fopen("/workspace/deps/whisper_tiny_tokenizer.json", "rb");
-    if (f == nullptr) {
-        return false;
-    }
-    std::fclose(f);
-    return true;
+    // Never load the retired Whisper-tiny tokenizer during migration.
+    return false;
 }
 
 /// 合成音频（语音类：440Hz 调制 + 静音间隙）。

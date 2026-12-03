@@ -39,7 +39,8 @@ enum class SuperResScale {
 };
 
 /// 模型名称（models/super_res_2x4x 下的权重文件名）。
-constexpr const char* kSuperResModelFile = "model.onnx";
+constexpr const char* kSuperRes2xModelFile = "2x_NERVE_1x3xHxW_fp16_op20.onnx";
+constexpr const char* kSuperRes4xModelFile = "4x_NERVE_1x3xHxW_fp16_op20.onnx";
 
 /// 分块参数（重叠 halo；0 = 自动按模型输入尺寸推导）。
 struct SuperResTiling {
@@ -70,6 +71,9 @@ public:
     /// 加载模型（.onnx 路径）。
     /// 返回 false：引擎不可用 / 文件不存在 / 解析失败（fail-closed）。
     bool load(const std::string& modelPath, std::string* outputFailure = nullptr);
+    /// 加载 NERVE 2x 与 4x 两个独立权重；按 upscale() 的倍数选择对应会话。
+    bool load(const std::string& model2xPath, const std::string& model4xPath,
+              std::string* outputFailure = nullptr);
     bool loaded() const { return loaded_; }
     void unload();
 
