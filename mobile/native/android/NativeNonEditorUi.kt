@@ -597,8 +597,11 @@ fun NativeNonEditorUi(
                     selectedDraftFiles = emptyList()
                 }) { Text(if (manageDrafts) "完成" else "管理", color = NcText) }
             }
-            if (manageDrafts && drafts.isNotEmpty()) {
-                val visibleDraftFiles = drafts.map { it.fileName }
+            val filteredDrafts = drafts.filter { draft ->
+                searchText.isBlank() || draft.name.contains(searchText.trim(), ignoreCase = true)
+            }
+            if (manageDrafts && filteredDrafts.isNotEmpty()) {
+                val visibleDraftFiles = filteredDrafts.map { it.fileName }
                 val allVisibleSelected = visibleDraftFiles.isNotEmpty() &&
                     visibleDraftFiles.all { it in selectedDraftFiles }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
@@ -625,13 +628,15 @@ fun NativeNonEditorUi(
                 NcMutedText(it)
                 NcAction("重试读取草稿", onRetryLibrary)
             }
-            if (drafts.isEmpty()) {
+            if (filteredDrafts.isEmpty()) {
                 if (draftLoadError == null) {
-                    NcMutedText(if (searchText.isBlank()) "暂无草稿。创建项目后会显示在这里。"
-                        else "没有匹配的草稿，请更换关键词。")
+                    NcMutedText(
+                        if (drafts.isEmpty()) "暂无草稿。创建项目后会显示在这里。"
+                        else "没有匹配的草稿，请更换关键词。"
+                    )
                 }
             } else {
-                drafts.forEach { draft ->
+                filteredDrafts.forEach { draft ->
                     val selected = draft.fileName in selectedDraftFiles
                     Row(
                         Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp)
