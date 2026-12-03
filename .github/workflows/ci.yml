@@ -206,6 +206,7 @@ jobs:
           assert set(artifact["properties"]["precision"]["enum"]) == {"fp16", "q8_0"}
           assert "runtime_revision" in artifact["allOf"][0]["then"]["required"]
           assert "source_model_revision" in artifact["allOf"][0]["then"]["required"]
+          assert artifact["allOf"][0]["then"]["properties"]["storage_precision"]["const"] == "q8_0"
           assert artifact["properties"]["platforms"]["minItems"] >= 2
           tensor = artifact["properties"]["input_signature"]["items"]
           assert set(tensor["required"]) == {"name", "dtype", "shape"}
