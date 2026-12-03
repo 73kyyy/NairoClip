@@ -79,6 +79,19 @@ class NativeAuthBridge(
         var qqListener: IUiListener? = null
 
         private val pendingAuthLock = Any()
+
+        /** Consume only the callback whose request state matches this SDK response. */
+        fun takePendingWeChatAuth(responseState: String?): Pair<((Result) -> Unit), String>? =
+            synchronized(pendingAuthLock) {
+                if (responseState.isNullOrBlank() || pendingWeChatState != responseState) {
+                    return@synchronized null
+                }
+                val callback = pendingWeChatAuth ?: return@synchronized null
+                val state = pendingWeChatState ?: return@synchronized null
+                pendingWeChatAuth = null
+                pendingWeChatState = null
+                callback to state
+            }
     }
 
     data class Result(
@@ -123,13 +136,12 @@ class NativeAuthBridge(
             return
         }
         val callback: (Result) -> Unit = { r -> finish("wechat", r) }
+        val requestState = java.util.UUID.randomUUID().toString()
         ownedWeChatCallback = callback
         synchronized(pendingAuthLock) {
             pendingWeChatAuth = callback
+            pendingWeChatState = requestState
         }
-
-        val requestState = java.util.UUID.randomUUID().toString()
-        synchronized(pendingAuthLock) { pendingWeChatState = requestState }
         val req = SendAuth.Req().apply {
             scope = "snsapi_userinfo"
             state = requestState
