@@ -130,6 +130,9 @@ fun NativeNonEditorUi(
             }
         }
     }
+    DisposableEffect(authBridge) {
+        onDispose { authBridge?.dispose() }
+    }
     BackHandler(enabled = route != NcRoute.HOME) {
         route = when (route) {
             NcRoute.PHONE -> NcRoute.AUTH
