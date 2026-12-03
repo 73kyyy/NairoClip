@@ -66,7 +66,7 @@ class FinalModelLockTests(unittest.TestCase):
         self.assertTrue(platform["androidIosArtifactBytesIdentical"])
         self.assertTrue(platform["fp16MeansGraphCompute"])
         self.assertEqual(platform["format"], "ONNX")
-        self.assertEqual(platform["maxCombinedInstalledBytes"], 1932735283)
+        self.assertEqual(platform["maxCombinedInstalledBytes"], 1_800_000_000)
 
 
 if __name__ == "__main__":
