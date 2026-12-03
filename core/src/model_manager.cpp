@@ -122,7 +122,7 @@ std::vector<ModelInfo> makeCatalog() {
 
     // The selected third-party model set is registered as pending metadata only.
     // sizeBytes=0 and pending-artifact-validation keep downloads/install/inference fail-closed.
-    addPending("nerve_4x_fp16", "NERVE 4x", "BLOCKED: FP32 ONNX source is pinned but must be converted/validated as FP16; pin the full CC0 training-data shard manifest and source provenance; video use requires temporal flicker tests",
+    addPending("nerve_2x4x_fp16", "NERVE 2x/4x", "BLOCKED: both FP32 ONNX scale sources are pinned but must be converted/validated as FP16; pin the full CC0 training-data shard manifest and source provenance; video use requires temporal flicker tests",
                ModelCapability::ImageVideoSuperResolution, false);
     addPending("gaterv3_restore_fp16", "GaterV3 Restore", "BLOCKED: CC-BY-4.0 weights are pinned, but exact CC0 training datasets/content manifest are not published; verify ONNX graph FP16 compute and video temporal consistency",
                ModelCapability::ImageVideoDenoise, false);
