@@ -35,20 +35,20 @@ namespace core {
 /// 模型能力分类（决定权益门控与 UI 分组）。
 enum class ModelCapability {
     None = 0,
-    MattingBasic = 1,          ///< 智能抠像（基础版）——免费
+    MattingBasic = 1,          ///< DAViD Base 人像软前景抠像（Pro）。
     /// 智能抠像（高精度版）——**当前无模型文件，目录里也不列该条目**。
     /// 保留枚举：序列化(.nclip)与 C ABI 用整数值，删掉会让老工程解析失败。
     MattingHighPrecision = 2,
     SpeechToText = 3,          ///< 语音转字幕（当前选定方向：Qwen3-ASR 中英文；权重仍待准入）
     FrameInterpolation = 4,    ///< 光流补帧——Pro（文档 7.6）
-    SuperResolution = 5,       ///< 图片超分（当前选定方向：NERVE；权重仍待准入）
+    SuperResolution = 5,       ///< Legacy 单独图片超分能力 ID；当前 NERVE 使用合并能力 ID 20。
     Tts = 6,                   ///< 智能配音（TTS；合规标识见 ai_label）
     StemSeparation = 7,        ///< 人声/伴奏分离——当前模型为 Pro
     Translation = 8,           ///< 字幕翻译
     Depth = 9,                 ///< 深度估计（当前选定方向：DAViD Base Relative Depth；权重仍待准入）
-    AudioDenoise = 10,         ///< 音频降噪（当前选定方向：BSRNN；权重仍待准入）
-    Ocr = 11,                  ///< OCR 文字识别
-    VideoSuperResolution = 12, ///< 视频时序超分
+    AudioDenoise = 10,         ///< BSRNN 16 kHz 单声道语音降噪。
+    Ocr = 11,                  ///< PP-OCRv6 Small 检测 + 识别。
+    VideoSuperResolution = 12, ///< Legacy 单独视频超分能力 ID；当前 NERVE 使用合并能力 ID 20。
     ObjectSegmentation = 13,  ///< 视频对象分割/遮罩
     PointTracking = 14,        ///< 多点目标跟踪（当前选定方向：OpenCV KLT 传统算法）
     ObjectDetection = 15,      ///< 人体/通用目标检测
