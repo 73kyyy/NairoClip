@@ -340,8 +340,8 @@ NC_TEST(AiTask, CapiLoginGate) {
     authorizeForTest(editor);
     // 应用级联网会员校验已通过；再测试单项 AI 功能的登录分类。
     NC_CHECK_EQ(nc_ai_feature_access(editor, 1, 0, &requiresNetwork, &requiresPro, &reason), 0);
-    NC_CHECK_EQ(requiresNetwork, 1);
-    NC_CHECK_EQ(requiresPro, 1);  // 抠像为 Pro
+    NC_CHECK_EQ(requiresNetwork, 0);  // DAViD 本地推理，不调用云端
+    NC_CHECK_EQ(requiresPro, 1);  // 抠像仍为 Pro
     NC_CHECK(!takeString(reason).empty());
     // 登录不等于 Pro：Free 用户仍不能使用 Pro 抠像。
     NC_CHECK_EQ(nc_ai_feature_access(editor, 1, 1, &requiresNetwork, &requiresPro, &reason), 0);
