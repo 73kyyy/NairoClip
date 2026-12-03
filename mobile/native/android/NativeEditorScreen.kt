@@ -219,6 +219,7 @@ fun NativeEditorScreen(
     var activeTool by remember { mutableStateOf("剪辑") }
     var expandedTool by remember { mutableStateOf<String?>(null) }
     var activeSubTool by remember { mutableStateOf<String?>(null) }
+    var activeFeaturePanel by remember { mutableStateOf<NativeEditorFeaturePanelSpec?>(null) }
     var selectedClip by remember(projectName) { mutableStateOf<Pair<Int, Long>?>(null) }
     var showMarkerList by remember(projectName) { mutableStateOf(false) }
     var showImageBackgroundPanel by remember(projectName) { mutableStateOf(false) }
@@ -242,6 +243,7 @@ fun NativeEditorScreen(
         activeTool = "剪辑"
         expandedTool = null
         activeSubTool = null
+        activeFeaturePanel = null
         showKeyframePanel = false
         showImageBackgroundPanel = false
     }
@@ -453,6 +455,12 @@ fun NativeEditorScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                activeFeaturePanel?.let { featurePanel ->
+                    NativeEditorFeaturePanel(
+                        spec = featurePanel,
+                        onDismiss = { activeFeaturePanel = null }
+                    )
+                }
                 if (prewarmRunning || prewarmStatus != null || prewarmStats != null) {
                     NativePreviewPrewarmPanel(
                         running = prewarmRunning,
@@ -867,10 +875,12 @@ fun NativeEditorScreen(
                         // parameter context; do not leave a hidden tool's
                         // controls occupying the native editor layout.
                         activeSubTool = null
+                        activeFeaturePanel = null
                         showKeyframePanel = false
                     } else {
                         activeTool = tool
                         activeSubTool = null
+                        activeFeaturePanel = null
                         showKeyframePanel = false
                     }
                 },
@@ -880,6 +890,7 @@ fun NativeEditorScreen(
                     // unrelated parameter panel visible underneath the toolbar.
                     activeTool = tool
                     activeSubTool = null
+                    activeFeaturePanel = null
                     showKeyframePanel = false
                     when {
                         tool == "文字" && subTool == "识别字幕" -> {
@@ -947,7 +958,7 @@ fun NativeEditorScreen(
                             if (size != null && onSetCanvasSize != null) {
                                 onSetCanvasSize.invoke(size.width, size.height)
                             } else {
-                                onOpenLegacy()
+                                activeFeaturePanel = NativeEditorFeaturePanelCatalog.resolve(tool, subTool)
                             }
                         }
                         tool == "比例" && subTool == "自定义" && onSetCanvasSize != null -> {
@@ -1086,7 +1097,7 @@ fun NativeEditorScreen(
                             activeTool = tool
                             activeSubTool = subTool
                         }
-                        else -> onOpenLegacy()
+                        else -> activeFeaturePanel = NativeEditorFeaturePanelCatalog.resolve(tool, subTool)
                     }
                 }
             )
