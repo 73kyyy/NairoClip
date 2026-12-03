@@ -84,6 +84,29 @@ object NativeProjectRepository {
         return saveDraft(context, fileName, projectText)
     }
 
+    /**
+     * Delete selected project documents by basename only. Imported media files are
+     * intentionally retained: they may be shared by other drafts or user workflows.
+     */
+    @Synchronized
+    fun deleteDrafts(context: Context, fileNames: List<String>): List<String> {
+        val root = runCatching { context.filesDir.canonicalFile }.getOrNull() ?: return emptyList()
+        return fileNames.distinct().mapNotNull { fileName ->
+            if (fileName != java.io.File(fileName).name ||
+                !fileName.endsWith(".nclip", ignoreCase = true)
+            ) return@mapNotNull null
+            val target = runCatching { java.io.File(root, fileName).canonicalFile }.getOrNull()
+                ?: return@mapNotNull null
+            if (target.parentFile != root || !target.isFile) return@mapNotNull null
+            runCatching {
+                android.util.AtomicFile(target).delete()
+                if (!target.exists() && !java.io.File(target.path + ".bak").exists() &&
+                    !java.io.File(target.path + ".new").exists()
+                ) fileName else null
+            }.getOrNull()
+        }
+    }
+
     /** Read only a draft resolved by the same basename/canonical-root policy as listDrafts. */
     fun readDraftText(context: Context, fileName: String): String? = runCatching {
         val file = resolveDraft(context, fileName) ?: return@runCatching null
