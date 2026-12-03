@@ -71,6 +71,8 @@ while IFS= read -r item; do
   url="$(jq -r '.url // empty' <<<"$item")"
   expected_size="$(jq -r '.size_bytes // 0' <<<"$item")"
   expected_sha="$(jq -r '.sha256 // empty' <<<"$item")"
+  artifact_format="$(jq -r '.format // "onnx"' <<<"$item")"
+  artifact_role="$(jq -r '.artifact_role // empty' <<<"$item")"
   precision="$(jq -r '.precision // empty' <<<"$item")"
   license="$(jq -r '.license // empty' <<<"$item")"
   license_url="$(jq -r '.license_url // empty' <<<"$item")"
@@ -103,7 +105,22 @@ while IFS= read -r item; do
   [[ "$url" == https://* ]] || die "模型 URL 必须使用 HTTPS：$model_id"
   [[ "$expected_size" =~ ^[0-9]+$ ]] && (( expected_size > 0 )) || die "无效 size_bytes：$model_id"
   [[ "$expected_sha" =~ ^[a-fA-F0-9]{64}$ ]] || die "无效 SHA-256：$model_id/$rel"
-  [[ "$precision" == "fp16" ]] || die "生产模型只允许 FP16：$model_id/$rel"
+  case "$artifact_format" in
+    onnx)
+      [[ "$precision" == "fp16" ]] || die "ONNX 模型必须声明 FP16 图计算：$model_id/$rel"
+      [[ "$opset" =~ ^[0-9]+$ ]] && (( opset > 0 )) || die "ONNX opset 无效：$model_id/$rel"
+      [[ "$input_count" =~ ^[0-9]+$ ]] && (( input_count > 0 )) || die "ONNX 模型输入签名缺失：$model_id/$rel"
+      [[ "$output_count" =~ ^[0-9]+$ ]] && (( output_count > 0 )) || die "ONNX 模型输出签名缺失：$model_id/$rel"
+      [[ -z "$artifact_role" ]] || die "ONNX artifact 不允许声明 GGUF artifact_role：$model_id/$rel"
+      ;;
+    gguf)
+      [[ "$precision" == "q8_0" ]] || die "GGUF 模型必须声明 Q8_0 量化：$model_id/$rel"
+      [[ "$artifact_role" =~ ^(weights|audio_projector|auxiliary)$ ]] || die "GGUF artifact_role 无效：$model_id/$rel"
+      [[ "$runtime_version" == llama.cpp-* ]] || die "GGUF 必须固定 llama.cpp 运行时版本：$model_id/$rel"
+      [[ "$opset" == "0" && "$input_count" == "0" && "$output_count" == "0" ]] || die "GGUF 不允许声明 ONNX opset/tensor signatures：$model_id/$rel"
+      ;;
+    *) die "不支持的模型 artifact 格式：$artifact_format ($model_id/$rel)" ;;
+  esac
   [[ "$license" =~ ^(Apache-2\.0|MIT|BSD-2-Clause|BSD-3-Clause|ISC|Zlib|CC-BY-4\.0)$ ]] || die "模型许可证不在商业使用白名单中：$model_id/$rel"
   [[ "$license_url" == https://* ]] || die "模型许可证链接缺失：$model_id/$rel"
   [[ -n "$attribution_text" ]] || die "模型权重署名/版权声明缺失：$model_id/$rel"
@@ -111,9 +128,6 @@ while IFS= read -r item; do
   model_card_url="$(jq -r '.model_card_url // empty' <<<"$item")"
   [[ "$upstream_repo_url" == https://* && "$model_card_url" == https://* ]] || die "模型上游仓库/模型卡证据 URL 缺失：$model_id/$rel"
   [[ -n "$version" && "$revision" =~ ^[a-fA-F0-9]{7,64}$ && -n "$runtime_version" ]] || die "模型版本/不可变上游 commit revision/运行时版本缺失或无效：$model_id/$rel"
-  [[ "$opset" =~ ^[0-9]+$ ]] && (( opset > 0 )) || die "ONNX opset 无效：$model_id/$rel"
-  [[ "$input_count" =~ ^[0-9]+$ ]] && (( input_count > 0 )) || die "模型输入签名缺失：$model_id/$rel"
-  [[ "$output_count" =~ ^[0-9]+$ ]] && (( output_count > 0 )) || die "模型输出签名缺失：$model_id/$rel"
   [[ "$mobile_platforms_ok" == "true" ]] || die "同一模型必须同时声明 Android arm64 和 iOS arm64：$model_id"
   [[ "$delivery" == "apk" || "$delivery" == "download" ]] || die "模型 delivery 字段无效：$model_id/$rel"
 
