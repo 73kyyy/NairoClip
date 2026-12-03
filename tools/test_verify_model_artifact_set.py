@@ -99,6 +99,13 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     verify(self.manifest, self.root)
 
+    def test_rejects_manifest_budget_above_decimal_1_8_gb(self):
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        data["max_models_bytes"] = 1_800_000_001
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "1800000000"):
+            verify(self.manifest, self.root)
+
     def test_apk_payload_over_500_mib_is_not_rejected_by_old_cap(self):
         payload = b"apk-model"
         data = {
