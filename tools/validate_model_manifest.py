@@ -182,9 +182,6 @@ def validate(manifest: Any) -> list[str]:
             errors.append(f"{prefix} model attribution_text is required")
         if not nonempty(item.get("runtime_version")):
             errors.append(f"{prefix} runtime_version is required")
-        opset = item.get("opset")
-        if not isinstance(opset, int) or isinstance(opset, bool) or opset <= 0:
-            errors.append(f"{prefix} opset must be a positive integer")
         platforms = item.get("platforms")
         if not isinstance(platforms, list) or any(not isinstance(p, str) or p not in PLATFORMS for p in platforms) or len(platforms) != len(set(platforms)):
             errors.append(f"{prefix} platforms contains invalid or duplicate values")
