@@ -98,11 +98,16 @@ class NativeAuthBridge(
         if (disposed) return
         activity.runOnUiThread {
             if (disposed) return@runOnUiThread
-            when (provider.lowercase()) {
-                "wechat" -> startWeChat()
-                "qq" -> startQQ()
-                "apple" -> finish("apple", Result(ok = false, error = "Apple 登录仅在 iOS 设备可用"))
-                else -> finish(provider, Result(ok = false, error = "未知登录方式"))
+            try {
+                when (provider.lowercase()) {
+                    "wechat" -> startWeChat()
+                    "qq" -> startQQ()
+                    "apple" -> finish("apple", Result(ok = false, error = "Apple 登录仅在 iOS 设备可用"))
+                    else -> finish(provider, Result(ok = false, error = "未知登录方式"))
+                }
+            } catch (error: Exception) {
+                Log.e(tag, "Unable to start $provider authorization", error)
+                finish(provider, Result(ok = false, error = "调起授权失败：${error.message ?: "请稍后重试"}"))
             }
         }
     }
@@ -255,7 +260,7 @@ class NativeAuthBridge(
             r.error?.let { put("error", it) }
         }
         val js = "window.NC_AUTH_DONE && window.NC_AUTH_DONE(" +
-                "'${provider.replace("'", "")}', $payload);"
+                "${JSONObject.quote(provider)}, $payload);"
         Log.i(tag, "auth result: $provider ok=${r.ok} ${r.error ?: ""}")
         activity.runOnUiThread {
             if (disposed) return@runOnUiThread
