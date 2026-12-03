@@ -49,9 +49,9 @@ enum class AiFeatureType {
     CameraTracking = 7,   ///< 镜头追踪（Part 4-A 3.3）
     DepthMap = 8,         ///< 深度图（Part 4-C 13.2）
     ReferenceEdit = 9,    ///< 参考仿剪（Part 4-C 13.1；**唯一不计入撤销栈**）
-    SpeechToSubtitle = 10,///< 识别字幕/歌词（Part 4-A 3.2；whisper）
+    SpeechToSubtitle = 10,///< 识别字幕（当前选定方向：Qwen3-ASR，中文+英文）
     // Additive IDs: preserve 0..10 for existing C ABI / serialized projects.
-    AudioDenoise = 11,    ///< 音频降噪（本地 GTCRN 候选）。
+    AudioDenoise = 11,    ///< 音频降噪（当前选定方向：BSRNN；待真实权重接入）。
     Ocr = 12,             ///< OCR 文字识别（detector + recognizer 原子模型组）。
     ObjectSegmentation = 13, ///< 视频对象分割/遮罩传播（不等同 Alpha matting）。
     PointTracking = 14,   ///< 多点目标跟踪。
