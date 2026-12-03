@@ -27,6 +27,13 @@ class SelectedPretrainedModelsLockTests(unittest.TestCase):
             "SELECTED_PENDING_ARTIFACT_AND_RIGHTS_CLEARANCE",
         )
 
+    def test_nerve_locks_both_2x_and_4x_artifacts(self):
+        model = next(m for m in self.lock["models"] if m["family"] == "NERVE")
+        self.assertEqual(model["id"], "nerve_2x4x_fp16")
+        artifacts = model["source"]["artifacts"]
+        self.assertEqual({a["role"] for a in artifacts}, {"2x", "4x"})
+        self.assertTrue(all(len(a["sha256"]) == 64 for a in artifacts))
+
     def test_qwen_gguf_has_two_hash_locked_artifacts_and_runtime_revision(self):
         model = next(m for m in self.lock["models"] if m["family"] == "Qwen3-ASR-0.6B")
         artifacts = model["source"]["artifacts"]
