@@ -97,34 +97,26 @@ bool aiFeatureCandidateModelIds(AiFeatureType feature,
                                 std::vector<std::string>& outputModelIds) {
     outputModelIds.clear();
     switch (feature) {
-        case AiFeatureType::SuperResolution:
-            // Pending candidate only. The signed-manifest gate remains mandatory.
-            outputModelIds.emplace_back("real_esrgan_x4plus_fp16");
-            return true;
-        case AiFeatureType::DepthMap:
-            outputModelIds.emplace_back("depth_anything_3_small_fp16");
-            return true;
-        case AiFeatureType::SpeechToSubtitle:
-            outputModelIds.emplace_back("x_asr_zh_en_zipformer2");
-            return true;
-        case AiFeatureType::AudioDenoise:
-            outputModelIds.emplace_back("gtcrn_fp16");
-            return true;
         case AiFeatureType::Ocr:
+            // PP-OCRv6 Small is selected but remains blocked until its full
+            // detector/recognizer/dictionary rights and artifact set are pinned.
             outputModelIds.emplace_back("pp_ocrv6_small_fp16");
             return true;
-        case AiFeatureType::PointTracking:
-            outputModelIds.emplace_back("tapnextpp_512_fp16");
-            return true;
-        case AiFeatureType::VideoSuperResolution:
-            outputModelIds.emplace_back("nanovsr_644k_fp16");
-            return true;
-        // No current catalog candidate. Keep legacy feature enums/API values,
-        // but do not advertise a removed or unapproved model ID.
+        // The selected NERVE, GaterV3, BSRNN, DAViD and Qwen artifacts do not
+        // yet have final catalog IDs/runtime adapters. KLT and ORB-SfM-PnP are
+        // classical algorithms and must not be represented as model downloads.
+        // Old candidate IDs (Real-ESRGAN, NanoVSR, GTCRN, DA3, TAPNext, X-ASR)
+        // are not the selected model families and are deliberately not exposed.
         case AiFeatureType::FrameInterpolation:
+        case AiFeatureType::SuperResolution:
         case AiFeatureType::StemSeparation:
+        case AiFeatureType::DepthMap:
+        case AiFeatureType::SpeechToSubtitle:
+        case AiFeatureType::AudioDenoise:
         case AiFeatureType::ObjectSegmentation:
+        case AiFeatureType::PointTracking:
         case AiFeatureType::ObjectDetection:
+        case AiFeatureType::VideoSuperResolution:
         case AiFeatureType::AiColorGrading:
         case AiFeatureType::MotionCompensation:
         case AiFeatureType::None:
