@@ -56,9 +56,18 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         artifact = {
             **self.license_metadata(),
             "model_id": "whisper",
+            "version": "1.0",
+            "upstream_revision": "0123456789abcdef0123456789abcdef01234567",
             "path": "model.onnx",
+            "url": "https://example.com/model.onnx",
             "size_bytes": len(self.payload),
             "sha256": hashlib.sha256(self.payload).hexdigest(),
+            "precision": "fp16",
+            "runtime_version": "onnxruntime-1.22.0",
+            "opset": 17,
+            "input_signature": [{"name": "input", "dtype": "float32", "shape": [1, 3, 64, 64]}],
+            "output_signature": [{"name": "output", "dtype": "float32", "shape": [1, 3, 64, 64]}],
+            "platforms": ["android-arm64", "ios-arm64"],
             "delivery": "download",
         }
         data = {
