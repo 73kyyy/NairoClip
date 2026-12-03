@@ -103,7 +103,7 @@ bool aiFeatureCandidateModelIds(AiFeatureType feature,
     switch (feature) {
         case AiFeatureType::SuperResolution:
         case AiFeatureType::VideoSuperResolution:
-            outputModelIds.emplace_back("nerve_4x_fp16");
+            outputModelIds.emplace_back("nerve_2x4x_fp16");
             return true;
         case AiFeatureType::ImageDenoise:
         case AiFeatureType::VideoDenoise:
