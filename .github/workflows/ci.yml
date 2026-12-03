@@ -219,8 +219,8 @@ jobs:
           assert rights["properties"]["third_party_assets_reviewed"]["const"] is True
           assert {"source_url", "attribution_text", "content_manifest_sha256", "content_manifest_url"} <= set(rights["properties"]["datasets"]["items"]["required"])
           data_licenses = rights["properties"]["datasets"]["items"]["properties"]["license"]["enum"]
-          assert "CC-BY-4.0" in data_licenses and "CC-BY-2.0" not in data_licenses and "CC-BY-3.0" not in data_licenses
-          print("AI model manifest v2, commercial-rights gate and FP16 delivery contract: OK")
+          assert "CC-BY-4.0" in data_licenses and "CC-BY-3.0" in data_licenses and "CC-BY-2.0" not in data_licenses
+          print("AI model manifest v2, commercial-rights gate, ONNX FP16 and GGUF Q8_0 delivery contracts: OK")
           PY
 
       - name: 前端静态检查
