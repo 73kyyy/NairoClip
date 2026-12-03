@@ -366,6 +366,7 @@ fun NativeEditorScreen(
                             }
                         }
                         NativeQuickAction.IMAGES -> {
+                            activeFeaturePanel = null
                             if (onPickImages != null && onRemoveImage != null &&
                                 onSetBackgroundColor != null
                             ) {
@@ -378,6 +379,7 @@ fun NativeEditorScreen(
                             }
                         }
                         NativeQuickAction.KEYFRAMES -> {
+                            activeFeaturePanel = null
                             showKeyframePanel = true
                         }
                         else -> onQuickAction?.invoke(action) ?: onOpenLegacy()
@@ -903,11 +905,13 @@ fun NativeEditorScreen(
                         }
                         tool == "画中画" && subTool == "画面" -> {
                             activeTool = tool
-                            activeSubTool = "位置"
+                            if (selectedTarget != null) activeSubTool = "位置"
+                            else activeFeaturePanel = NativeEditorFeaturePanelCatalog.resolve(tool, subTool)
                         }
                         tool == "调节" && subTool == "参数调节" -> {
                             activeTool = tool
-                            activeSubTool = "基础"
+                            if (selectedTarget != null) activeSubTool = "基础"
+                            else activeFeaturePanel = NativeEditorFeaturePanelCatalog.resolve(tool, subTool)
                         }
                         tool == "特效" && subTool == "画面特效" &&
                             selectedTarget != null && onAddClipEffect != null &&
