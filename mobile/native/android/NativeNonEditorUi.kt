@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
@@ -82,22 +83,22 @@ fun NativeNonEditorUi(
     refreshKey: Int = 0,
     onOpenEditor: (NativeEditorLaunchRequest) -> Unit
 ) {
-    var route by remember { mutableStateOf(NcRoute.HOME) }
-    var expandedSettingGroup by remember { mutableStateOf<String?>(null) }
-    var selectedPlan by remember { mutableStateOf("monthly") }
-    var selectedCategory by remember { mutableStateOf("全部") }
-    var projectName by remember { mutableStateOf("我的项目") }
-    var projectAspectRatio by remember { mutableStateOf("9:16") }
-    var projectResolution by remember { mutableStateOf("1080P") }
-    var projectFrameRate by remember { mutableStateOf("30") }
-    var feedback by remember { mutableStateOf("") }
-    var feedbackKind by remember { mutableStateOf("功能异常") }
-    var faqExpanded by remember { mutableStateOf(-1) }
+    var route by rememberSaveable { mutableStateOf(NcRoute.HOME) }
+    var expandedSettingGroup by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedPlan by rememberSaveable { mutableStateOf("monthly") }
+    var selectedCategory by rememberSaveable { mutableStateOf("全部") }
+    var projectName by rememberSaveable { mutableStateOf("我的项目") }
+    var projectAspectRatio by rememberSaveable { mutableStateOf("9:16") }
+    var projectResolution by rememberSaveable { mutableStateOf("1080P") }
+    var projectFrameRate by rememberSaveable { mutableStateOf("30") }
+    var feedback by rememberSaveable { mutableStateOf("") }
+    var feedbackKind by rememberSaveable { mutableStateOf("功能异常") }
+    var faqExpanded by rememberSaveable { mutableStateOf(-1) }
     var drafts by remember { mutableStateOf(emptyList<NativeDraft>()) }
     var mediaAssets by remember { mutableStateOf(emptyList<NativeMediaAsset>()) }
     var selectedMediaFiles by remember { mutableStateOf(setOf<String>()) }
     var mediaImportStatus by remember { mutableStateOf("") }
-    var draftSearch by remember { mutableStateOf("") }
+    var draftSearch by rememberSaveable { mutableStateOf("") }
     var diagnosticLog by remember { mutableStateOf<NativeSupportActions.CrashLogReadResult?>(null) }
     var authStatus by remember { mutableStateOf("尚未登录") }
     val context = LocalContext.current
