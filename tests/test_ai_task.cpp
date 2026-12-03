@@ -132,8 +132,8 @@ NC_TEST(AiTask, FeatureParse) {
 NC_TEST(AiTask, CandidateModelMappingIsExplicitAndFailClosed) {
     std::vector<std::string> modelIds;
     const struct Candidate { AiFeatureType feature; const char* id; } selected[] = {
-        {AiFeatureType::SuperResolution, "nerve_4x_fp16"},
-        {AiFeatureType::VideoSuperResolution, "nerve_4x_fp16"},
+        {AiFeatureType::SuperResolution, "nerve_2x4x_fp16"},
+        {AiFeatureType::VideoSuperResolution, "nerve_2x4x_fp16"},
         {AiFeatureType::ImageDenoise, "gaterv3_restore_fp16"},
         {AiFeatureType::VideoDenoise, "gaterv3_restore_fp16"},
         {AiFeatureType::AudioDenoise, "bsrnn_urgent25_commercial_fp16"},
