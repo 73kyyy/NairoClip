@@ -963,7 +963,7 @@ NC_TEST(Capi, ModelCatalogAndInfo) {
     NC_CHECK(ids != nullptr);
     NC_CHECK_EQ(got, count);
     const char* expected[] = {
-        "nerve_4x_fp16", "gaterv3_restore_fp16", "bsrnn_urgent25_commercial_fp16",
+        "nerve_2x4x_fp16", "gaterv3_restore_fp16", "bsrnn_urgent25_commercial_fp16",
         "pp_ocrv6_small_fp16", "david_base_soft_foreground_fp16",
         "david_base_relative_depth_fp16", "qwen3_asr_06b_q8_0"};
     for (const char* wanted : expected) {
@@ -981,7 +981,7 @@ NC_TEST(Capi, ModelCatalogAndInfo) {
         int32_t capability;
         int32_t requiresPro;
     } catalogExpected[] = {
-        {"nerve_4x_fp16", 20, 0}, {"gaterv3_restore_fp16", 19, 0},
+        {"nerve_2x4x_fp16", 20, 0}, {"gaterv3_restore_fp16", 19, 0},
         {"bsrnn_urgent25_commercial_fp16", 10, 0}, {"pp_ocrv6_small_fp16", 11, 0},
         {"david_base_soft_foreground_fp16", 1, 1},
         {"david_base_relative_depth_fp16", 9, 1}, {"qwen3_asr_06b_q8_0", 3, 0},
@@ -1040,7 +1040,7 @@ NC_TEST(Capi, ModelDownloadRejectsUnverifiedArtifacts) {
     const std::int64_t now = 1700000000;
     const char* modelId = "qwen3_asr_06b_q8_0";
     const char* pendingIds[] = {
-        "nerve_4x_fp16", "gaterv3_restore_fp16", "bsrnn_urgent25_commercial_fp16",
+        "nerve_2x4x_fp16", "gaterv3_restore_fp16", "bsrnn_urgent25_commercial_fp16",
         "pp_ocrv6_small_fp16", "david_base_soft_foreground_fp16",
         "david_base_relative_depth_fp16", "qwen3_asr_06b_q8_0"};
 
@@ -1096,7 +1096,7 @@ NC_TEST(Capi, ModelAccessGating) {
     authorizeForTest(editor);
     const char* proModelIds[] = {"david_base_soft_foreground_fp16", "david_base_relative_depth_fp16"};
     const char* freeModelIds[] = {
-        "nerve_4x_fp16", "gaterv3_restore_fp16",
+        "nerve_2x4x_fp16", "gaterv3_restore_fp16",
         "bsrnn_urgent25_commercial_fp16", "pp_ocrv6_small_fp16",
         "qwen3_asr_06b_q8_0"};
     // Free heartbeat: Pro model access is denied, free-tier models remain eligible.
