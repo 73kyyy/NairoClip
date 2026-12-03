@@ -697,11 +697,23 @@ fun NativeNonEditorUi(
                     Row(
                         Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp)
                             .background(if (manageDrafts && selected) NcSurface2 else NcSurface, RoundedCornerShape(10.dp))
-                            .clickable(role = if (manageDrafts) Role.Checkbox else Role.Button) {
-                                if (manageDrafts) selectedDraftFiles =
-                                    if (selected) selectedDraftFiles - draft.fileName else selectedDraftFiles + draft.fileName
-                                else onDraft(draft.fileName)
-                            }
+                            .then(
+                                if (manageDrafts) {
+                                    Modifier.toggleable(
+                                        value = selected,
+                                        role = Role.Checkbox,
+                                        onValueChange = { checked ->
+                                            selectedDraftFiles = if (checked) {
+                                                (selectedDraftFiles + draft.fileName).distinct()
+                                            } else {
+                                                selectedDraftFiles - draft.fileName
+                                            }
+                                        }
+                                    )
+                                } else {
+                                    Modifier.clickable(role = Role.Button) { onDraft(draft.fileName) }
+                                }
+                            )
                             .semantics {
                                 contentDescription = "草稿：${draft.name}"
                                 stateDescription = if (manageDrafts) {
