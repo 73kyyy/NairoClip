@@ -87,6 +87,63 @@ class ManifestPreflightTests(unittest.TestCase):
     def test_accepts_fully_cleared_cc_by_artifact(self):
         self.assertEqual(validate(fixture()), [])
 
+    def test_accepts_qwen_gguf_q8_pair_with_pinned_llama_runtime(self):
+        data = fixture()
+        weights = data["artifacts"][0]
+        weights.update({
+            "model_id": "qwen3_asr_06b_q8_0",
+            "format": "gguf",
+            "artifact_role": "weights",
+            "precision": "q8_0",
+            "runtime_version": "llama.cpp-b1234",
+            "path": "qwen/Qwen3-ASR-0.6B-Q8_0.gguf",
+            "url": "https://example.test/qwen/Qwen3-ASR-0.6B-Q8_0.gguf",
+        })
+        for field in ("opset", "input_signature", "output_signature"):
+            weights.pop(field)
+        projector = copy.deepcopy(weights)
+        projector.update({
+            "artifact_role": "audio_projector",
+            "path": "qwen/mmproj-Qwen3-ASR-0.6B-Q8_0.gguf",
+            "url": "https://example.test/qwen/mmproj-Qwen3-ASR-0.6B-Q8_0.gguf",
+            "sha256": "c" * 64,
+        })
+        data["artifacts"].append(projector)
+        self.assertEqual(validate(data), [])
+
+    def test_rejects_qwen_gguf_without_audio_projector(self):
+        data = fixture()
+        weights = data["artifacts"][0]
+        weights.update({
+            "model_id": "qwen3_asr_06b_q8_0",
+            "format": "gguf",
+            "artifact_role": "weights",
+            "precision": "q8_0",
+            "runtime_version": "llama.cpp-b1234",
+        })
+        for field in ("opset", "input_signature", "output_signature"):
+            weights.pop(field)
+        self.assertTrue(any("must contain exactly one weights artifact and one audio_projector" in error
+                            for error in validate(data)))
+
+    def test_rejects_gguf_with_onnx_tensor_contract(self):
+        data = fixture()
+        item = data["artifacts"][0]
+        item.update({"format": "gguf", "artifact_role": "weights", "precision": "q8_0",
+                     "runtime_version": "llama.cpp-b1234"})
+        self.assertTrue(any("GGUF artifacts must not declare ONNX opset/tensor signatures" in error
+                            for error in validate(data)))
+
+    def test_rejects_gguf_without_pinned_llama_cpp_runtime(self):
+        data = fixture()
+        item = data["artifacts"][0]
+        item.update({"format": "gguf", "artifact_role": "weights", "precision": "q8_0",
+                     "runtime_version": "onnxruntime-1.22.0"})
+        for field in ("opset", "input_signature", "output_signature"):
+            item.pop(field)
+        self.assertTrue(any("GGUF runtime_version must pin llama.cpp" in error
+                            for error in validate(data)))
+
     def test_accepts_attribution_bound_cc_by_3_training_data(self):
         data = fixture()
         dataset = data["artifacts"][0]["training_data_rights"]["datasets"][0]
