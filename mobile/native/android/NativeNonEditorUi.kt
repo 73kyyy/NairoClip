@@ -772,10 +772,9 @@ private data class NativeStorageSummary(
     Column(
         Modifier.fillMaxWidth()
             .padding(vertical = 6.dp)
-            .defaultMinSize(minHeight = 112.dp)
-            .padding(16.dp)
             .background(if (selected) NcSurface2 else NcSurface, RoundedCornerShape(14.dp))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .defaultMinSize(minHeight = 112.dp)
             .padding(16.dp)
     ) {
         Row(
