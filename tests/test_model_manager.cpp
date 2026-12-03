@@ -40,7 +40,7 @@ NC_TEST(ModelManager, CatalogHasExpandedTargetCapabilities) {
     const auto& catalog = builtinModelCatalog();
     NC_CHECK_EQ(catalog.size(), std::size_t(7));
     const char* expected[] = {
-        "nerve_4x_fp16", "gaterv3_restore_fp16", "bsrnn_urgent25_commercial_fp16",
+        "nerve_2x4x_fp16", "gaterv3_restore_fp16", "bsrnn_urgent25_commercial_fp16",
         "pp_ocrv6_small_fp16", "david_base_soft_foreground_fp16",
         "david_base_relative_depth_fp16", "qwen3_asr_06b_q8_0"};
     for (const char* id : expected) NC_CHECK(findBuiltinModel(id) != nullptr);
@@ -93,7 +93,7 @@ NC_TEST(ModelManager, UnapprovedAiCapabilitiesAreNotExposedInCatalog) {
 
 NC_TEST(ModelManager, ConditionalModelCheckpointsAreExplicitlyBlocked) {
     const char* conditionalIds[] = {
-        "nerve_4x_fp16", "gaterv3_restore_fp16",
+        "nerve_2x4x_fp16", "gaterv3_restore_fp16",
         "bsrnn_urgent25_commercial_fp16", "pp_ocrv6_small_fp16",
         "david_base_soft_foreground_fp16", "david_base_relative_depth_fp16",
         "qwen3_asr_06b_q8_0"};
@@ -165,7 +165,7 @@ NC_TEST(ModelManager, ProFeatureModelsRequirePro) {
 
 NC_TEST(ModelManager, FreeTierModelsDoNotRequirePro) {
     const char* freeIds[] = {
-        "nerve_4x_fp16", "gaterv3_restore_fp16",
+        "nerve_2x4x_fp16", "gaterv3_restore_fp16",
         "bsrnn_urgent25_commercial_fp16", "pp_ocrv6_small_fp16",
         "qwen3_asr_06b_q8_0"};
     for (const char* id : freeIds) {
