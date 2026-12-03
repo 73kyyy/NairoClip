@@ -41,6 +41,7 @@ import kotlin.math.sin
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 
 /**
  * Native non-editor UI route scaffold.
@@ -91,6 +92,7 @@ fun NativeNonEditorUi(
     var projectName by rememberSaveable { mutableStateOf("我的项目") }
     var selectedTemplateId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTemplateName by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedTemplateSlotCount by rememberSaveable { mutableIntStateOf(0) }
     var projectAspectRatio by rememberSaveable { mutableStateOf("9:16") }
     var projectResolution by rememberSaveable { mutableStateOf("1080P") }
     var projectFrameRate by rememberSaveable { mutableStateOf("30") }
@@ -307,16 +309,19 @@ fun NativeNonEditorUi(
                     onFill = {
                         selectedTemplateId = null
                         selectedTemplateName = null
+                        selectedTemplateSlotCount = 0
                         route = NcRoute.FILL
                     },
                     onSelectTemplate = { template ->
                         selectedTemplateId = template.id
                         selectedTemplateName = template.name
+                        selectedTemplateSlotCount = template.slotCount
                         route = NcRoute.FILL
                     }
                 )
                 NcRoute.FILL -> FillScreen(
                     templateName = selectedTemplateName,
+                    slotCount = selectedTemplateSlotCount,
                     assets = mediaAssets,
                     mediaLoadError = mediaLoadError,
                     onRetryLibrary = { libraryRefreshKey++ },
@@ -340,6 +345,7 @@ fun NativeNonEditorUi(
                         route = NcRoute.HOME
                         selectedTemplateId = null
                         selectedTemplateName = null
+                        selectedTemplateSlotCount = 0
                         onOpenEditor(NativeEditorLaunchRequest(
                             mode = NativeEditorEntryMode.NEW_PROJECT,
                             projectName = projectName.trim().ifBlank { "我的项目" },
@@ -797,6 +803,7 @@ fun NativeNonEditorUi(
 
 @Composable private fun FillScreen(
     templateName: String?,
+    slotCount: Int,
     assets: List<NativeMediaAsset>,
     mediaLoadError: String?,
     onRetryLibrary: () -> Unit,
@@ -808,12 +815,40 @@ fun NativeNonEditorUi(
     onContinue: () -> Unit,
     onCreateEmpty: () -> Unit,
     onBack: () -> Unit
-) = SimplePage("填充素材", onBack) {
+) = SimplePage("素材库 / 填充素材", onBack) {
     var searchText by rememberSaveable { mutableStateOf("") }
     var mediaType by rememberSaveable { mutableStateOf("全部") }
     if (templateName != null) {
         Text("当前模板：$templateName", color = NcText, fontWeight = FontWeight.SemiBold)
-        NcMutedText("所选视频和图片将交给本机引擎自动匹配模板镜头槽位；音频会保留在工程中，但不会填入视频镜头槽位。")
+        NcMutedText("模板包含 $slotCount 个镜头槽位。选择的视频和图片将作为项目素材交给编辑器宿主。")
+        if (slotCount > 0) {
+            Text("模板镜头槽位", color = NcText, fontWeight = FontWeight.SemiBold)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                (0 until slotCount).forEach { index ->
+                    Column(
+                        Modifier.widthIn(min = 112.dp).weight(1f, fill = false)
+                            .background(NcSurface, RoundedCornerShape(12.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("参考镜头 ${(index + 1).toString().padStart(2, '0')}",
+                            color = NcText, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+                        Box(
+                            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                                .background(NcSurface2, RoundedCornerShape(8.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            NcMutedText("待填充")
+                        }
+                    }
+                }
+            }
+            NcMutedText("槽位逐项分配、替换与自动填充将在下一阶段接入；当前不会伪造已完成的槽位映射。")
+        }
     }
     NcMutedText("没有预置或样例素材。导入的文件仅保存在本机应用私有目录。")
     NcAction("从设备导入视频、图片或音频", onImport)
@@ -893,12 +928,10 @@ fun NativeNonEditorUi(
         }
     }
     NcMutedText("已选择 ${selectedFiles.size} 个素材。筛选不会清除已选项；选择的文件会随新建项目请求交给编辑器宿主。")
-    if (selectedFiles.isNotEmpty()) {
-        NcAction(
-            if (templateName != null) "套用模板并进入编辑器（${selectedFiles.size}）"
-            else "使用所选素材继续创作（${selectedFiles.size}）",
-            onContinue
-        )
+    if ((selectedFiles.isNotEmpty() && templateName == null) || (selectedFiles.isNotEmpty() && slotCount == 0)) {
+        NcAction("使用所选素材继续创作（${selectedFiles.size}）", onContinue)
+    } else if (selectedFiles.isNotEmpty()) {
+        NcMutedText("素材已选择。槽位映射能力接入前，可先创建普通项目继续编辑。")
     } else {
         NcMutedText("选择至少一个素材后，可将素材交给编辑器宿主继续创作。")
     }
@@ -916,33 +949,61 @@ fun NativeNonEditorUi(
     onFrameRate: (String) -> Unit,
     onBack: () -> Unit,
     onCreate: (NativeEditorLaunchRequest) -> Unit
-) =
-    SimplePage("新建项目", onBack) {
-        OutlinedTextField(
-            value = name,
-            onValueChange = { value ->
-                onName(value.filter { it.isLetterOrDigit() || it == ' ' || it == '_' || it == '-' }.take(80))
-            },
-            label = { Text("项目名称") },
-            supportingText = {
-                Text("最多 80 个字符；支持中英文、数字、空格、下划线和连字符。")
-            },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-        )
-        NcOptionRow("画面比例", listOf("9:16","16:9","1:1","4:3"), ratio, onRatio)
-        NcOptionRow("分辨率", listOf("1080P","2K","4K"), resolution, onResolution)
-        NcOptionRow("帧率", listOf("24","30","60"), frameRate, onFrameRate)
-        NcAction("创建项目") {
-            onCreate(NativeEditorLaunchRequest(
-                mode = NativeEditorEntryMode.NEW_PROJECT,
-                projectName = name.trim().ifBlank { "我的项目" },
-                aspectRatio = ratio,
-                resolution = resolution,
-                frameRate = frameRate
-            ))
+) {
+    Dialog(onDismissRequest = onBack) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = NcSurface,
+            tonalElevation = 6.dp
+        ) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text("新建项目", color = NcText, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { value ->
+                        onName(value.filter { it.isLetterOrDigit() || it == ' ' || it == '_' || it == '-' }.take(80))
+                    },
+                    label = { Text("项目名称") },
+                    supportingText = {
+                        Text("最多 80 个字符；支持中英文、数字、空格、下划线和连字符。")
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                NcOptionRow("画面比例", listOf("9:16","16:9","1:1","4:3"), ratio, onRatio)
+                NcOptionRow("分辨率", listOf("1080P","2K","4K"), resolution, onResolution)
+                NcOptionRow("帧率", listOf("24","30","60"), frameRate, onFrameRate)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("取消", color = NcMuted)
+                    }
+                    Button(
+                        onClick = {
+                            onCreate(NativeEditorLaunchRequest(
+                                mode = NativeEditorEntryMode.NEW_PROJECT,
+                                projectName = name.trim().ifBlank { "我的项目" },
+                                aspectRatio = ratio,
+                                resolution = resolution,
+                                frameRate = frameRate
+                            ))
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("创建项目")
+                    }
+                }
+            }
         }
     }
+}
 
 private data class NativeStorageSummary(
     val draftCount: Int,
@@ -1143,12 +1204,14 @@ private data class NativeTemplateSummary(
     var loadError by remember { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("全部") }
+    var selectedTemplateId by rememberSaveable { mutableStateOf<String?>(null) }
     var retryKey by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(engineBridge, refreshKey, retryKey) {
         loading = true
         loadError = null
         templates = emptyList()
+        selectedTemplateId = null
         if (engineBridge == null) {
             loadError = "原生引擎不可用，无法读取模板目录。"
             loading = false
@@ -1201,10 +1264,31 @@ private data class NativeTemplateSummary(
             (query.isBlank() || listOf(item.name, item.category, item.musicHint)
                 .any { it.contains(query.trim(), ignoreCase = true) })
     }
+    val selectedTemplate = filtered.firstOrNull { it.id == selectedTemplateId }
 
     SimplePage("AI 模板剪辑", onBack) {
         NcMutedText("模板信息来自本机引擎目录；不会展示虚构封面或样例模板。")
         NcAction("使用本机素材创作", onFill)
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it.take(80) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("搜索模板") },
+            placeholder = { Text("名称、分类或音乐提示") }
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            categories.forEach { item ->
+                NcChoice(category == item, item) {
+                    category = item
+                    selectedTemplateId = null
+                }
+            }
+        }
         when {
             loading -> NcMutedText("正在读取本机模板目录…")
             loadError != null -> {
@@ -1212,48 +1296,51 @@ private data class NativeTemplateSummary(
                 NcAction("重试读取模板目录") { retryKey++ }
             }
             templates.isEmpty() -> NcMutedText("本机模板目录为空，当前没有可用模板。")
+            filtered.isEmpty() -> NcMutedText("没有匹配的模板，请调整搜索词或分类。")
             else -> {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it.take(80) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("搜索模板") },
-                    placeholder = { Text("名称、分类或音乐提示") }
-                )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    categories.forEach { item ->
-                        NcChoice(category == item, item) { category = item }
-                    }
-                }
                 Text("显示 ${filtered.size} / ${templates.size} 个模板", color = NcMuted, fontSize = 12.sp)
-                if (filtered.isEmpty()) {
-                    NcMutedText("没有匹配的模板，请调整搜索词或分类。")
-                } else {
-                    filtered.forEach { item ->
-                        Column(
-                            Modifier.fillMaxWidth()
-                                .background(NcSurface, RoundedCornerShape(12.dp))
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(item.name, color = NcText, fontWeight = FontWeight.SemiBold)
-                            Text(item.category, color = NcMuted, fontSize = 12.sp)
-                            Text(
-                                "${item.slotCount} 个镜头 · ${if (item.totalDurationUs > 0) "%.1f 秒".format(item.totalDurationUs / 1_000_000.0) else "时长未知"}",
-                                color = NcMuted,
-                                fontSize = 12.sp
+                filtered.forEach { item ->
+                    val selected = selectedTemplateId == item.id
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .background(if (selected) NcSurface2 else NcSurface, RoundedCornerShape(14.dp))
+                            .selectable(
+                                selected = selected,
+                                role = Role.RadioButton,
+                                onClick = { selectedTemplateId = item.id }
                             )
-                            if (item.musicHint.isNotBlank()) NcMutedText("音乐提示：${item.musicHint}")
-                            NcAction("选择此模板并填充素材") { onSelectTemplate(item) }
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth().aspectRatio(16f / 7f)
+                                .background(NcSurface2, RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            NcMutedText("暂无封面")
                         }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(item.category, color = NcMuted, fontSize = 12.sp)
+                            if (selected) Text("已选择", color = NcText, fontSize = 12.sp)
+                        }
+                        Text(item.name, color = NcText, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "${item.slotCount} 个镜头 · 需 ${item.slotCount} 段素材 · ${if (item.totalDurationUs > 0) "%.1f 秒".format(item.totalDurationUs / 1_000_000.0) else "时长未知"}",
+                            color = NcMuted, fontSize = 12.sp
+                        )
+                        if (item.musicHint.isNotBlank()) NcMutedText("音乐提示：${item.musicHint}")
                     }
                 }
             }
+        }
+        if (selectedTemplate != null) {
+            NcAction("用「${selectedTemplate.name}」开始", onClick = { onSelectTemplate(selectedTemplate) })
+        } else if (templates.isNotEmpty()) {
+            NcMutedText("选择一个模板后继续。")
         }
     }
 }
