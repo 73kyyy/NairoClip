@@ -1057,21 +1057,21 @@ private data class NativeStorageSummary(
 @Composable private fun MembershipScreen(selected: String, onSelect: (String) -> Unit, onBack: () -> Unit) =
     SimplePage("NairoClip Pro", onBack) {
         PlanCard(
-            "月卡", "¥29 / 月",
-            "符合条件的新用户首月 ¥9；优惠资格由服务端核验，后续按 ¥29 / 月续费",
+            "月卡", "新用户首月 ¥9（规划）",
+            "首月优惠资格与后续续费价格待服务端及应用商店商品配置确认",
             selected == "monthly", { onSelect("monthly") }
         )
         PlanCard(
-            "年卡", "¥128 / 年",
-            "按月订阅一年合计 ¥348，年付约节省 63%",
+            "年卡", "价格待配置",
+            "正式价格、订阅周期与优惠信息将在商品目录接入后显示",
             selected == "annual", { onSelect("annual") }
         )
         PlanCard(
-            "永久会员", "¥498 一次性",
-            "一次性购买；按月订阅两年合计 ¥696，约节省 28%",
+            "永久会员", "价格待配置",
+            "是否提供一次性购买及其权益范围，需以正式商品配置为准",
             selected == "lifetime", { onSelect("lifetime") }
         )
-        NcMutedText("以上为已确定的方案价格展示。当前尚未接入应用内商品目录、支付与订单验证，因此暂不可购买；新用户优惠资格、实际扣款和 AI 配额必须以服务端及应用商店校验结果为准。")
+        NcMutedText("当前价格仅展示新用户首月 ¥9 的规划概念，不代表已上架商品或可购买报价。应用内商品目录、支付与订单验证尚未接入；本页不会创建订单或发起扣款。正式价格、优惠资格、续费周期、税费及 AI 配额均以服务端和应用商店校验结果为准。")
         NcAction("开通所选方案") { NcNotice("应用内购买与订单验证尚未接入，未发起扣款") }
     }
 
