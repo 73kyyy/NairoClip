@@ -128,7 +128,7 @@ internal object NativeEditorFeaturePanelCatalog {
 
         ("音频" to "音乐") to grid("音乐", listOf("夜幕铺底音乐"), assets = listOf("static/audio_sm/au_music.jpg"), note = "音频素材库"),
         ("音频" to "音效") to grid("音效", listOf("转场风声"), assets = listOf("static/audio_sm/au_sfx.jpg"), note = "音效素材库"),
-        ("音频" to "提取音乐") to panel("提取音乐", action("从所选视频提取音频"), note = "提取结果将作为独立音频素材"),
+        ("音频" to "提取音乐") to panel("人声分离", segment("输出", "人声", "伴奏", "两者"), action("开始分离"), note = "与人声分离共用本地音频分离面板"),
         ("音频" to "录音") to panel("录音", slider("输入增益", -12f, 6f, 0f, "dB"), action("开始录音"), note = "麦克风权限由系统控制"),
         ("音频" to "淡化") to panel("淡化", slider("淡入", 0f, 3f, 0f, "s"), slider("淡出", 0f, 3f, 0f, "s"), pages = listOf("常规", "区间"), curve = true),
         ("音频" to "人声分离") to panel("人声分离", segment("输出", "人声", "伴奏", "两者"), action("开始分离"), note = "本地推理任务"),
@@ -173,7 +173,7 @@ internal object NativeEditorFeaturePanelCatalog {
         ("背景" to "颜色") to panel("背景颜色", colors("背景色", listOf("#000000", "#FFFFFF", "#232323", "#1B3A46", "#3A2A18", "#2A1B3A")), segment("填充方式", "适应", "拉伸", "填充组合区域"), colors("画布色", listOf("#000000", "#FFFFFF", "#111413", "#202224")), slider("不透明度", 0f, 100f, 100f, "%")),
         ("背景" to "模糊") to panel("背景模糊", slider("模糊", 0f, 100f, 40f)),
         ("背景" to "画布样式") to grid("画布样式", listOf("无", "纸纹", "布纹", "磨砂", "网格", "渐变")),
-        ("背景" to "填充") to panel("填充", colors("背景色", listOf("#000000", "#FFFFFF", "#232323", "#1B3A46", "#3A2A18", "#2A1B3A")), note = "进入面板时使用随机填充方案"),
+        ("背景" to "填充") to panel("背景颜色", colors("背景色", listOf("#000000", "#FFFFFF", "#232323", "#1B3A46", "#3A2A18", "#2A1B3A")), segment("填充方式", "适应", "拉伸", "填充组合区域"), colors("画布色", listOf("#000000", "#FFFFFF", "#111413", "#202224")), slider("不透明度", 0f, 100f, 100f, "%")),
 
         ("蒙版" to "形状") to grid("蒙版形状", listOf("线性", "镜面", "圆形", "矩形", "星形", "爱心"), maskGlyphs = true),
         ("蒙版" to "羽化") to panel("蒙版羽化", slider("羽化", 0f, 100f, 2f, "%"), toggle("反转蒙版")),
