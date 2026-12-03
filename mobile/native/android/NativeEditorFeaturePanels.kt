@@ -180,7 +180,31 @@ internal object NativeEditorFeaturePanelCatalog {
         ("蒙版" to "色度键") to panel("色度键", colors("抠像色", listOf("#00FF00", "#00A8FF", "#0000FF", "#FFFFFF")), slider("内阈值", 0f, 1f, .35f), slider("外阈值", 0f, 1f, .55f), slider("溢色抑制", 0f, 1f, .3f), segment("精度", "快速", "标准", "精细"), toggle("启用抠像")),
 
         ("更多" to "参考仿剪") to panel("参考仿剪", slider("原创度", 0f, 100f, 60f, "%"), action("选择参考视频"), action("开始分析"), note = "分析节奏、转场、字幕样式、调色和构图，不复刻画面内容"),
-        ("更多" to "深度图") to panel("深度图", segment("模式", "景深", "人像描边", "背景虚化"), slider("强度", 0f, 100f, 50f), action("生成深度图"), note = "单目深度估计为本地推理")
+        ("更多" to "深度图") to panel("深度图", segment("模式", "景深", "人像描边", "背景虚化"), slider("强度", 0f, 100f, 50f), action("生成深度图"), note = "单目深度估计为本地推理"),
+
+        // Native-only L2 entries retained alongside the source-defined legacy inventory.
+        ("剪辑" to "变速曲线") to panel("变速曲线", slider("速度", .25f, 4f, 1f, "x"), pages = listOf("预设", "曲线"), curve = true),
+        ("剪辑" to "动画") to panel("动画", segment("动画类型", "入场", "出场", "组合"), slider("时长", .1f, 5f, .5f, "s"), action("应用动画")),
+        ("剪辑" to "关键帧") to panel("关键帧", action("在当前播放头添加关键帧"), note = "位置、缩放、锚点、旋转和不透明度通道"),
+        ("音频" to "降噪") to panel("音频降噪", segment("降噪模式", "自动", "轻度", "中度", "强力"), slider("强度", 0f, 100f, 50f)),
+        ("文字" to "自动字幕") to panel("自动字幕", slider("时间偏移", -2f, 2f, 0f, "s"), toggle("覆盖原字幕"), action("开始识别")),
+        ("文字" to "字幕") to panel("字幕", textField("字幕内容", "输入字幕…"), slider("字号", 12f, 120f, 48f, "px"), action("添加字幕")),
+        ("文字" to "样式") to panel("文字样式", segment("样式", "默认", "粗体", "描边", "阴影"), colors("文字颜色", listOf("#FFFFFF", "#F0A63E", "#E5484D", "#2D8CFF", "#7ED957", "#16171C")), slider("描边", 0f, 10f, 0f, "px")),
+        ("文字" to "添加文本") to panel("添加文本", textField("文本内容", "输入文字…"), slider("字号", 12f, 120f, 48f, "px"), action("创建文本")),
+        ("画中画" to "位置") to panel("位置", slider("X 位置", -10f, 10f, 0f), slider("Y 位置", -10f, 10f, 0f)),
+        ("画中画" to "缩放") to panel("缩放", slider("缩放", .05f, 10f, 1f, "x")),
+        ("画中画" to "旋转") to panel("旋转", slider("旋转", -360f, 360f, 0f, "°")),
+        ("画中画" to "锚点") to panel("锚点", anchor("锚点")),
+        ("特效" to "基础") to panel("基础特效参数", slider("强度", 0f, 100f, 50f, "%"), slider("速度", .1f, 4f, 1f, "x")),
+        ("特效" to "曲线") to panel("特效曲线", pages = listOf("曲线", "控制点"), curve = true),
+        ("特效" to "LUT") to panel("特效 LUT", slider("强度", 0f, 100f, 100f, "%")),
+        ("特效" to "滤镜") to grid("特效滤镜", listOf("电影", "复古", "清新", "黑白", "赛博", "日系", "胶片", "暖阳", "冷调", "港风", "高级灰", "奶油", "负片"), assets = gridAssets("filter", (1..13).toList())),
+        ("特效" to "转场") to grid("特效转场", listOf("交叉溶解", "淡入黑场", "从黑场淡入", "闪白", "左向擦除", "右向擦除", "上滑", "缩放", "硬切", "色彩叠化", "模糊叠化", "拉远", "旋转", "甩镜", "缩放冲击", "波纹", "液化", "鱼眼", "故障扭曲", "RGB 分离", "信号干扰", "数字噪点", "光晕扫过", "镜头光斑", "曝光闪烁", "圆形擦除", "百叶窗", "马赛克分割", "像素化", "粒子消散", "烟雾过渡", "光点聚散", "胶片闪烁", "老电影划痕转场"), assets = gridAssets("transition", (0..33).toList())),
+        ("特效" to "蒙版") to grid("特效蒙版", listOf("线性", "镜面", "圆形", "矩形", "星形", "爱心"), maskGlyphs = true),
+        ("特效" to "视频特效") to grid("视频特效", listOf("故障", "分屏", "镜像", "旋转模糊", "扫描线", "RGB 分离", "闪光", "马赛克"), assets = gridAssets("effect", listOf(13, 14, 15, 16, 17, 18, 29, 30))),
+        ("调节" to "基础") to panel("基础调节", slider("曝光", -4f, 4f, 0f), slider("对比度", 0f, 2f, 1f), slider("高光", -1f, 1f, 0f), slider("阴影", -1f, 1f, 0f), slider("饱和度", 0f, 2f, 1f), slider("色温", -1f, 1f, 0f), slider("色调", -1f, 1f, 0f)),
+        ("调节" to "曲线") to panel("颜色曲线", segment("通道", "RGB", "红", "绿", "蓝"), pages = listOf("曲线", "控制点"), curve = true),
+        ("调节" to "LUT") to panel("调色 LUT", slider("强度", 0f, 100f, 100f, "%"))
     )
 
     private val panels = entries.toMap()
@@ -189,7 +213,7 @@ internal object NativeEditorFeaturePanelCatalog {
 
     fun hasCompleteToolbarCoverage(): Boolean =
         NativeEditorToolbarSpec.categories.all { category ->
-            category.subTools.all { subTool -> resolve(category.name, subTool) != null }
+            category.allSubTools.all { subTool -> resolve(category.name, subTool) != null }
         }
 }
 
