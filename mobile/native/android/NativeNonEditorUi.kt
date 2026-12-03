@@ -815,7 +815,6 @@ private data class NativeStorageSummary(
                 NcMutedText("不会展示预置或样例素材")
             }
         }
-        NcAction("导入自己的素材") { onFill() }
     }
 
 @Composable private fun LegalDocumentScreen(docId: String, title: String, onBack: () -> Unit) {
