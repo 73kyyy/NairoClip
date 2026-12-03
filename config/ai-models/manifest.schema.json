@@ -463,9 +463,17 @@
                 "output_signature"
               ],
               "not": {
-                "required": [
-                  "artifact_role",
-                  "runtime_revision"
+                "anyOf": [
+                  {
+                    "required": [
+                      "artifact_role"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "runtime_revision"
+                    ]
+                  }
                 ]
               }
             }
