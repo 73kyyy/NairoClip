@@ -394,6 +394,7 @@ class NativeEditorSessionAdapter(
         }
 
         val imported = mutableListOf<String>()
+        val importedVisualAssetIds = mutableListOf<Long>()
         val failed = mutableListOf<String>()
         val library = NativeMediaRepository.listAssets(context).associateBy { it.fileName }
         request.materialFiles.distinct().forEach { fileName ->
@@ -424,11 +425,43 @@ class NativeEditorSessionAdapter(
                 .put("duration_us", durationUs)
             val result = runCatching { JSONObject(engine.call("nc_import_asset", args.toString())) }.getOrNull()
             val assetId = result?.optJSONObject("result")?.optLong("value", 0L) ?: 0L
-            if (result?.optBoolean("ok", false) == true && assetId > 0L) imported += fileName
-            else failed += fileName
+            if (result?.optBoolean("ok", false) == true && assetId > 0L) {
+                imported += fileName
+                // Template slots are video-track clips. Audio assets remain imported
+                // in the project, but are not offered to the visual-slot matcher.
+                if (mediaType != 1) importedVisualAssetIds += assetId
+            } else failed += fileName
         }
-        // Persist immediately so a newly-created empty project or a partially
-        // imported project is not lost before the editor host's first autosave.
+
+        var templateSummary: String? = null
+        val templateId = request.templateId?.trim().orEmpty()
+        if (templateId.isNotEmpty()) {
+            if (importedVisualAssetIds.isEmpty()) {
+                return failure(
+                    request.mode,
+                    "模板“${templateId}”需要至少一个成功导入的视频或图片素材；音频素材不会填入视频镜头槽位"
+                ).copy(importedCount = imported.size, failedMaterials = failed)
+            }
+            val applyArgs = JSONObject()
+                .put("template_id", templateId)
+                .put("material_ids", org.json.JSONArray().apply {
+                    importedVisualAssetIds.forEach { put(it) }
+                })
+            val applyResult = runCatching {
+                JSONObject(engine.call("nc_template_apply", applyArgs.toString()))
+            }.getOrNull()
+            if (applyResult?.optBoolean("ok", false) != true) {
+                val reason = applyResult?.optString("message")
+                    ?.takeIf { it.isNotBlank() } ?: "引擎未能套用所选模板"
+                return failure(request.mode, "模板套用失败：$reason")
+                    .copy(importedCount = imported.size, failedMaterials = failed)
+            }
+            templateSummary = applyResult.optJSONObject("result")?.optString("summary")
+                ?.takeIf { !it.isNullOrBlank() }
+        }
+
+        // Persist immediately so a newly-created project or a partially imported
+        // template-filled project is not lost before the editor host's first autosave.
         val draft = saveNewDraftBlocking(request.projectName ?: "我的项目")
             ?: return NativeEditorSessionResult(
                 success = false,
@@ -444,7 +477,10 @@ class NativeEditorSessionAdapter(
                 // the user can continue with successful imports and retry failed ones.
                 success = true,
                 mode = request.mode,
-                message = "工程已创建并保存；${imported.size} 个素材登记成功，${failed.size} 个失败",
+                message = buildString {
+                    append("工程已创建并保存；${imported.size} 个素材登记成功，${failed.size} 个失败")
+                    templateSummary?.let { append("；模板结果：").append(it) }
+                },
                 importedCount = imported.size,
                 failedMaterials = failed,
                 savedDraftFile = draft.fileName
@@ -453,7 +489,10 @@ class NativeEditorSessionAdapter(
         return NativeEditorSessionResult(
             success = true,
             mode = request.mode,
-            message = if (imported.isEmpty()) "空白工程已创建并保存" else "工程已创建、保存，${imported.size} 个素材已登记",
+            message = buildString {
+                append(if (imported.isEmpty()) "空白工程已创建并保存" else "工程已创建、保存，${imported.size} 个素材已登记")
+                templateSummary?.let { append("；模板结果：").append(it) }
+            },
             importedCount = imported.size,
             savedDraftFile = draft.fileName
         )
