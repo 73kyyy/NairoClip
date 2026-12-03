@@ -146,6 +146,42 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         self.assertEqual(report["declared_total_bytes"], len(self.payload))
         self.assertEqual(report["verified_total_bytes"], len(self.payload))
 
+    def test_exact_qwen_gguf_pair_passes_manifest_preflight_and_file_audit(self):
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        weights = data["artifacts"][0]
+        weights.update({
+            "model_id": "qwen3_asr_06b_q8_0",
+            "format": "gguf",
+            "artifact_role": "weights",
+            "precision": "q8_0",
+            "runtime_version": "llama.cpp-2026-12-03",
+            "runtime_revision": "0123456789abcdef0123456789abcdef01234567",
+            "path": "Qwen3-ASR-0.6B-Q8_0.gguf",
+            "url": "https://example.com/Qwen3-ASR-0.6B-Q8_0.gguf",
+        })
+        for field in ("opset", "input_signature", "output_signature"):
+            weights.pop(field)
+        projector = dict(weights)
+        projector.update({
+            "artifact_role": "audio_projector",
+            "path": "mmproj-Qwen3-ASR-0.6B-Q8_0.gguf",
+            "url": "https://example.com/mmproj-Qwen3-ASR-0.6B-Q8_0.gguf",
+            "sha256": hashlib.sha256(b"audio-projector").hexdigest(),
+            "size_bytes": len(b"audio-projector"),
+        })
+        weights["sha256"] = hashlib.sha256(b"qwen-weights").hexdigest()
+        weights["size_bytes"] = len(b"qwen-weights")
+        data["artifacts"].append(projector)
+        (self.root / "whisper" / "model.onnx").unlink()
+        (self.root / "whisper").rmdir()
+        (self.root / "qwen").mkdir()
+        (self.root / "qwen" / weights["path"]).write_bytes(b"qwen-weights")
+        (self.root / "qwen" / projector["path"]).write_bytes(b"audio-projector")
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        report = verify(self.manifest, self.root)
+        self.assertTrue(report["complete"], report["blockers"])
+        self.assertEqual(report["manifest_artifact_count"], 2)
+
     def test_missing_artifact_fails(self):
         (self.root / "whisper" / "model.onnx").unlink()
         report = verify(self.manifest, self.root)
