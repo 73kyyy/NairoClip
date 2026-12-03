@@ -30,7 +30,7 @@ The auditor measures actual file bytes and SHA-256 values. It counts every physi
 
 This is a disk-footprint measurement tool, not a model exporter: it cannot turn source checkpoints into FP16 ONNX artifacts.
 
-No production manifest is committed yet. The 14 Core catalog entries identify concrete model families, including NanoVSR-644k, DeepLPF and NeuFlow v2. They remain marked pending and cannot be downloaded or installed until exact converted artifacts, signed manifest metadata, commercial-use approval, weight redistribution approval, and training-data/derived-weight rights are reviewed.
+No production manifest is committed yet. The Core catalog contains only the eight currently scoped candidate entries. They remain marked pending and cannot be downloaded or installed until exact converted artifacts, signed manifest metadata, commercial-use approval, weight redistribution approval, and training-data/derived-weight rights are reviewed. Frame interpolation, music stem separation, object detection, AI color grading, and standalone optical-flow model entries are excluded from the current product scope; their legacy enum values remain for compatibility.
 
 ## Manifest-to-disk completeness verification
 
