@@ -96,7 +96,7 @@ NC_TEST(ModelManager, ConditionalModelCheckpointsAreExplicitlyBlocked) {
     const char* conditionalIds[] = {
         "x_asr_zh_en_zipformer2",
         "pp_ocrv6_small_fp16",
-        "rf_detr_nano_fp16"};
+        "depth_anything_3_small_fp16"};
     for (const char* id : conditionalIds) {
         const ModelInfo* info = findBuiltinModel(id);
         NC_CHECK(info != nullptr);
