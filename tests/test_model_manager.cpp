@@ -38,11 +38,11 @@ std::uint8_t testKey[kAes256KeySize] = {
 
 NC_TEST(ModelManager, CatalogHasExpandedTargetCapabilities) {
     const auto& catalog = builtinModelCatalog();
-    NC_CHECK_EQ(catalog.size(), std::size_t(8));
+    NC_CHECK_EQ(catalog.size(), std::size_t(7));
     const char* expected[] = {
-        "real_esrgan_x4plus_fp16", "hat_s_x4_fp16", "nanovsr_644k_fp16",
-        "x_asr_zh_en_zipformer2", "gtcrn_fp16", "pp_ocrv6_small_fp16",
-        "depth_anything_3_small_fp16", "tapnextpp_512_fp16"};
+        "nerve_4x_fp16", "gaterv3_restore_fp16", "bsrnn_urgent25_commercial_fp16",
+        "pp_ocrv6_small_fp16", "david_base_soft_foreground_fp16",
+        "david_base_relative_depth_fp16", "qwen3_asr_06b_q8_0"};
     for (const char* id : expected) NC_CHECK(findBuiltinModel(id) != nullptr);
     NC_CHECK(findBuiltinModel("whisper_zh") == nullptr);
     NC_CHECK(findBuiltinModel("flow_interp") == nullptr);
@@ -74,12 +74,11 @@ NC_TEST(ModelManager, CatalogEntriesAreGatedUntilVerifiedManifest) {
 
 NC_TEST(ModelManager, UnapprovedAiCapabilitiesAreNotExposedInCatalog) {
     const char* excludedIds[] = {
-        "practical_rife_426_fp16",
-        "mini_bs_roformer_v2_5_fp16",
-        "edgetam_fp16",
-        "rf_detr_nano_fp16",
-        "deeplpf_fp16",
-        "neuflow_v2_fp16"};
+        "real_esrgan_x4plus_fp16", "hat_s_x4_fp16", "nanovsr_644k_fp16",
+        "x_asr_zh_en_zipformer2", "gtcrn_fp16", "depth_anything_3_small_fp16",
+        "tapnextpp_512_fp16", "practical_rife_426_fp16",
+        "mini_bs_roformer_v2_5_fp16", "edgetam_fp16", "rf_detr_nano_fp16",
+        "deeplpf_fp16", "neuflow_v2_fp16"};
     for (const char* id : excludedIds) {
         NC_CHECK(findBuiltinModel(id) == nullptr);
     }
@@ -94,9 +93,10 @@ NC_TEST(ModelManager, UnapprovedAiCapabilitiesAreNotExposedInCatalog) {
 
 NC_TEST(ModelManager, ConditionalModelCheckpointsAreExplicitlyBlocked) {
     const char* conditionalIds[] = {
-        "x_asr_zh_en_zipformer2",
-        "pp_ocrv6_small_fp16",
-        "depth_anything_3_small_fp16"};
+        "nerve_4x_fp16", "gaterv3_restore_fp16",
+        "bsrnn_urgent25_commercial_fp16", "pp_ocrv6_small_fp16",
+        "david_base_soft_foreground_fp16", "david_base_relative_depth_fp16",
+        "qwen3_asr_06b_q8_0"};
     for (const char* id : conditionalIds) {
         const ModelInfo* info = findBuiltinModel(id);
         NC_CHECK(info != nullptr);
@@ -125,7 +125,8 @@ NC_TEST(ModelManager, CapabilityNameRoundTrip) {
         ModelCapability::VideoSuperResolution, ModelCapability::ObjectSegmentation,
         ModelCapability::PointTracking, ModelCapability::ObjectDetection,
         ModelCapability::CameraTracking3D, ModelCapability::ColorGrading,
-        ModelCapability::OpticalFlow};
+        ModelCapability::OpticalFlow, ModelCapability::ImageVideoDenoise,
+        ModelCapability::ImageVideoSuperResolution};
     for (ModelCapability capability : all) {
         ModelCapability parsed = ModelCapability::None;
         NC_CHECK(modelCapabilityFromString(modelCapabilityName(capability), parsed));
@@ -140,7 +141,7 @@ NC_TEST(ModelManager, CapabilityNameRoundTrip) {
 // =============================================================================
 
 NC_TEST(ModelManager, ProModelRequiresEntitlement) {
-    const ModelInfo* info = findBuiltinModel("real_esrgan_x4plus_fp16");
+    const ModelInfo* info = findBuiltinModel("david_base_relative_depth_fp16");
     NC_CHECK(info != nullptr);
     if (info == nullptr) return;
     const std::int64_t now = 1000;
@@ -150,9 +151,7 @@ NC_TEST(ModelManager, ProModelRequiresEntitlement) {
 }
 
 NC_TEST(ModelManager, ProFeatureModelsRequirePro) {
-    const char* proIds[] = {
-        "real_esrgan_x4plus_fp16", "hat_s_x4_fp16",
-        "depth_anything_3_small_fp16", "tapnextpp_512_fp16"};
+    const char* proIds[] = {"david_base_relative_depth_fp16"};
     for (const char* id : proIds) {
         const ModelInfo* info = findBuiltinModel(id);
         NC_CHECK(info != nullptr);
@@ -166,8 +165,9 @@ NC_TEST(ModelManager, ProFeatureModelsRequirePro) {
 
 NC_TEST(ModelManager, FreeTierModelsDoNotRequirePro) {
     const char* freeIds[] = {
-        "nanovsr_644k_fp16", "x_asr_zh_en_zipformer2",
-        "gtcrn_fp16", "pp_ocrv6_small_fp16"};
+        "nerve_4x_fp16", "gaterv3_restore_fp16",
+        "bsrnn_urgent25_commercial_fp16", "pp_ocrv6_small_fp16",
+        "david_base_soft_foreground_fp16", "qwen3_asr_06b_q8_0"};
     for (const char* id : freeIds) {
         const ModelInfo* info = findBuiltinModel(id);
         NC_CHECK(info != nullptr);
