@@ -36,9 +36,18 @@ object NativeMediaRepository {
     private fun isSupportedMime(value: String): Boolean =
         supportedMimePattern.matches(value)
 
-    fun listAssets(context: Context): List<NativeMediaAsset> = runCatching {
-        directory(context).listFiles().orEmpty()
-            .asSequence()
+    fun listAssets(context: Context): List<NativeMediaAsset> =
+        runCatching { listAssetsStrict(context) }.getOrDefault(emptyList())
+
+    /**
+     * Strict listing for native UI: a missing/unreadable media directory must not
+     * be presented as a genuinely empty library.
+     */
+    fun listAssetsStrict(context: Context): List<NativeMediaAsset> {
+        val dir = directory(context)
+        check(dir.isDirectory && dir.canRead()) { "无法读取本机素材库目录" }
+        val files = requireNotNull(dir.listFiles()) { "无法枚举本机素材库目录" }
+        return files.asSequence()
             .filter { it.isFile && !it.name.startsWith(".") && !it.name.endsWith(".part") }
             .map { file ->
                 val parts = file.name.split("__", limit = 3)
@@ -55,7 +64,7 @@ object NativeMediaRepository {
             }
             .sortedByDescending { it.modifiedAt }
             .toList()
-    }.getOrDefault(emptyList())
+    }
 
     private fun encodeMimeToken(mimeType: String): String =
         android.util.Base64.encodeToString(
