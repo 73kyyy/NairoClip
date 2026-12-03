@@ -276,7 +276,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
                 self.assertTrue(any("not on the commercial-use allowlist" in item for item in report["blockers"]))
 
     def test_restricted_training_data_licenses_are_rejected(self):
-        for license_id in ("CC-BY-2.0", "CC-BY-3.0", "CC-BY-NC-4.0", "CC-BY-ND-4.0", "CC-BY-NC-ND-4.0", "CC-BY-SA-4.0", "LicenseRef-Research-Only", "LicenseRef-Custom"):
+        for license_id in ("CC-BY-2.0", "CC-BY-NC-4.0", "CC-BY-ND-4.0", "CC-BY-NC-ND-4.0", "CC-BY-SA-4.0", "LicenseRef-Research-Only", "LicenseRef-Custom"):
             with self.subTest(license=license_id):
                 self.write_manifest()
                 data = json.loads(self.manifest.read_text(encoding="utf-8"))
@@ -291,6 +291,16 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         dataset = data["artifacts"][0]["training_data_rights"]["datasets"][0]
         dataset["license"] = "CC0-1.0"
         dataset["license_url"] = "https://creativecommons.org/publicdomain/zero/1.0/"
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        report = verify(self.manifest, self.root)
+        self.assertTrue(report["complete"])
+
+    def test_cc_by_3_training_data_license_is_accepted_with_attribution(self):
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        dataset = data["artifacts"][0]["training_data_rights"]["datasets"][0]
+        dataset["license"] = "CC-BY-3.0"
+        dataset["license_url"] = "https://creativecommons.org/licenses/by/3.0/"
+        dataset["attribution_text"] = "Author, title and source URL are retained per source file."
         self.manifest.write_text(json.dumps(data), encoding="utf-8")
         report = verify(self.manifest, self.root)
         self.assertTrue(report["complete"])
