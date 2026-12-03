@@ -168,7 +168,7 @@ def validate(manifest: Any) -> list[str]:
                 gguf_roles.setdefault(model_id, []).append(role)
             if any(field in item for field in ("opset", "input_signature", "output_signature")):
                 errors.append(f"{prefix} GGUF artifacts must not declare ONNX opset/tensor signatures")
-            if not item.get("runtime_version", "").startswith("llama.cpp-"):
+            if not isinstance(item.get("runtime_version"), str) or not item["runtime_version"].startswith("llama.cpp-"):
                 errors.append(f"{prefix} GGUF runtime_version must pin llama.cpp")
         if item.get("storage_precision", "fp16") not in ("fp16", "fp32", "q8_0"):
             errors.append(f"{prefix} storage_precision must be fp16, fp32 or q8_0")
