@@ -109,6 +109,7 @@ class ManifestPreflightTests(unittest.TestCase):
             "format": "gguf",
             "artifact_role": "weights",
             "precision": "q8_0",
+            "storage_precision": "q8_0",
             "runtime_version": "llama.cpp-b12760",
             "runtime_revision": "d9dae03",
             "source_model_revision": "5eb144179a02acc5e5ba31e748d22b0cf3e303b0",
@@ -135,6 +136,7 @@ class ManifestPreflightTests(unittest.TestCase):
             "format": "gguf",
             "artifact_role": "weights",
             "precision": "q8_0",
+            "storage_precision": "q8_0",
             "runtime_version": "llama.cpp-b12760",
         })
         for field in ("opset", "input_signature", "output_signature"):
@@ -146,6 +148,7 @@ class ManifestPreflightTests(unittest.TestCase):
         data = fixture()
         item = data["artifacts"][0]
         item.update({"format": "gguf", "artifact_role": "weights", "precision": "q8_0",
+            "storage_precision": "q8_0",
                      "runtime_version": "llama.cpp-b12760"})
         self.assertTrue(any("GGUF artifacts must not declare ONNX opset/tensor signatures" in error
                             for error in validate(data)))
@@ -154,6 +157,7 @@ class ManifestPreflightTests(unittest.TestCase):
         data = fixture()
         item = data["artifacts"][0]
         item.update({"format": "gguf", "artifact_role": "weights", "precision": "q8_0",
+            "storage_precision": "q8_0",
                      "runtime_version": "onnxruntime-1.22.0"})
         for field in ("opset", "input_signature", "output_signature"):
             item.pop(field)
