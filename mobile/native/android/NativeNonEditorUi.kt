@@ -553,12 +553,18 @@ fun NativeNonEditorUi(
                 }) { Text(if (manageDrafts) "完成" else "管理", color = NcText) }
             }
             if (manageDrafts && drafts.isNotEmpty()) {
+                val visibleDraftFiles = drafts.map { it.fileName }
+                val allVisibleSelected = visibleDraftFiles.isNotEmpty() &&
+                    visibleDraftFiles.all { it in selectedDraftFiles }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = {
-                        selectedDraftFiles = if (selectedDraftFiles.size == drafts.size) emptyList()
-                        else drafts.map { it.fileName }
-                    }) { Text(if (selectedDraftFiles.size == drafts.size) "取消全选" else "全选", color = NcMuted) }
+                        selectedDraftFiles = if (allVisibleSelected) {
+                            selectedDraftFiles - visibleDraftFiles.toSet()
+                        } else {
+                            (selectedDraftFiles + visibleDraftFiles).distinct()
+                        }
+                    }) { Text(if (allVisibleSelected) "取消全选" else "全选当前结果", color = NcMuted) }
                     TextButton(enabled = selectedDraftFiles.isNotEmpty() && !deletingDrafts,
                         onClick = { confirmDeleteDrafts = true }) {
                         Text("删除所选（${selectedDraftFiles.size}）", color = NcText)
