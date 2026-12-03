@@ -42,8 +42,8 @@
     "format": "ONNX",
     "runtime": "ONNX Runtime C/C++",
     "cpuReferenceRequired": true,
-    "maxCombinedInstalledBytes": 1932735283,
-    "maxCombinedInstalledBytesNote": "1.8 GiB decimal value in bytes (1.8 * 1024^3); acceptance must measure actual installed application plus every model file."
+    "maxCombinedInstalledBytes": 1800000000,
+    "maxCombinedInstalledBytesNote": "1.8 GB decimal value in bytes (1,800,000,000); acceptance must measure actual installed application plus every model file."
   },
   "models": [
     {
