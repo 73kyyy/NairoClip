@@ -191,7 +191,7 @@ assert_blocked_before_download false true true
 assert_blocked_before_download true false true
 assert_blocked_before_download true true false
 
-# A 1.5 GB model manifest budget is now valid under the unified 1.8 GiB cap.
+# A 1.5 GB model payload remains below the unified 1.8 GB decimal budget.
 # Reaching the fake curl proves the old 1.3 GiB download-partition cap is gone.
 make_manifest true true true download 1 1500000000
 rm -f "$TMP/curl-called"
@@ -208,7 +208,7 @@ set -e
 [[ "$download_rc" -ne 0 ]] || { echo "Expected fake curl to stop the download budget test." >&2; exit 1; }
 [[ -e "$TMP/curl-called" ]] || { cat "$TMP/download-run.log" >&2; echo "1.5 GB manifest budget was rejected before download." >&2; exit 1; }
 
-# APK-resident model payloads may exceed the former 500 MiB staging cap.
+# This is only a pre-download per-artifact staging test; the final packaged APK still has an independent 500 MB cap.
 # The fake curl deliberately fails after marking invocation; reaching it proves
 # the manifest preflight did not reject the artifact on the obsolete cap.
 make_manifest true true true apk 524288001 1800000000
@@ -224,11 +224,11 @@ PATH="$TMP/bin:$PATH" CURL_MARKER="$TMP/curl-called" \
 apk_rc=$?
 set -e
 [[ "$apk_rc" -ne 0 ]] || { echo "Expected fake curl to stop the APK staging test." >&2; exit 1; }
-[[ -e "$TMP/curl-called" ]] || { cat "$TMP/apk-run.log" >&2; echo "APK model was rejected before download; 500 MiB cap may remain." >&2; exit 1; }
+[[ -e "$TMP/curl-called" ]] || { cat "$TMP/apk-run.log" >&2; echo "APK model payload was rejected by a per-artifact staging cap." >&2; exit 1; }
 if grep -q "超过当前 delivery 分区预算" "$TMP/apk-run.log"; then
   cat "$TMP/apk-run.log" >&2
   echo "APK model exceeded an unexpected staging budget." >&2
   exit 1
 fi
 
-echo "Signed-manifest rights, CC-BY-4.0 attribution, GGUF Q8_0 pair and APK >500 MiB preflight: OK"
+echo "Signed-manifest rights, CC-BY-4.0 attribution, GGUF Q8_0 pair and APK artifact preflight: OK"
