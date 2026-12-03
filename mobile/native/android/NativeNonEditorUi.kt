@@ -600,19 +600,22 @@ fun NativeNonEditorUi(
             val filteredDrafts = drafts.filter { draft ->
                 searchText.isBlank() || draft.name.contains(searchText.trim(), ignoreCase = true)
             }
-            if (manageDrafts && filteredDrafts.isNotEmpty()) {
+            if (manageDrafts) {
                 val visibleDraftFiles = filteredDrafts.map { it.fileName }
                 val allVisibleSelected = visibleDraftFiles.isNotEmpty() &&
                     visibleDraftFiles.all { it in selectedDraftFiles }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = {
-                        selectedDraftFiles = if (allVisibleSelected) {
-                            selectedDraftFiles - visibleDraftFiles.toSet()
-                        } else {
-                            (selectedDraftFiles + visibleDraftFiles).distinct()
+                    TextButton(
+                        enabled = visibleDraftFiles.isNotEmpty() && !deletingDrafts,
+                        onClick = {
+                            selectedDraftFiles = if (allVisibleSelected) {
+                                selectedDraftFiles - visibleDraftFiles.toSet()
+                            } else {
+                                (selectedDraftFiles + visibleDraftFiles).distinct()
+                            }
                         }
-                    }) { Text(if (allVisibleSelected) "取消全选" else "全选当前结果", color = NcMuted) }
+                    ) { Text(if (allVisibleSelected) "取消全选" else "全选当前结果", color = NcMuted) }
                     TextButton(enabled = selectedDraftFiles.isNotEmpty() && !deletingDrafts,
                         onClick = { confirmDeleteDrafts = true }) {
                         Text("删除所选（${selectedDraftFiles.size}）", color = NcText)
