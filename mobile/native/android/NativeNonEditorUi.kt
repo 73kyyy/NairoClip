@@ -94,6 +94,7 @@ fun NativeNonEditorUi(
     var feedback by rememberSaveable { mutableStateOf("") }
     var feedbackKind by rememberSaveable { mutableStateOf("功能异常") }
     var faqExpanded by rememberSaveable { mutableStateOf(-1) }
+    var faqSearch by rememberSaveable { mutableStateOf("") }
     var drafts by remember { mutableStateOf(emptyList<NativeDraft>()) }
     var mediaAssets by remember { mutableStateOf(emptyList<NativeMediaAsset>()) }
     var selectedMediaFiles by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -297,9 +298,30 @@ fun NativeNonEditorUi(
                         "导出中断 / 切到后台导出失败" to "后台持续导出能力取决于当前版本的任务调度实现和 Android 系统限制；当前不承诺切到后台后仍会持续导出。为避免中断，请暂时保持应用在前台。",
                         "素材在相册里有，但应用里找不到" to "素材被移动、重命名或原文件不可访问时，工程可能显示素材离线。请先确认原文件仍存在；重新链接能力以当前编辑器实际提供的入口为准，不保证所有场景均可自动恢复。"
                     )
-                    questions.forEachIndexed { i, item ->
-                        NcAccordion(item.first, faqExpanded == i, { faqExpanded = if (faqExpanded == i) -1 else i }) {
-                            NcMutedText(item.second)
+                    OutlinedTextField(
+                        value = faqSearch,
+                        onValueChange = { faqSearch = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("搜索常见问题") }
+                    )
+                    val filteredQuestions = questions.filter { (question, answer) ->
+                        val query = faqSearch.trim()
+                        query.isEmpty() || question.contains(query, ignoreCase = true) ||
+                            answer.contains(query, ignoreCase = true)
+                    }
+                    if (filteredQuestions.isEmpty()) {
+                        NcMutedText("没有找到匹配的问题，请尝试其他关键词。")
+                    } else {
+                        filteredQuestions.forEach { item ->
+                            val index = questions.indexOf(item)
+                            NcAccordion(
+                                item.first,
+                                faqExpanded == index,
+                                { faqExpanded = if (faqExpanded == index) -1 else index }
+                            ) {
+                                NcMutedText(item.second)
+                            }
                         }
                     }
                 }
