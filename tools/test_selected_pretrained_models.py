@@ -36,6 +36,7 @@ class SelectedPretrainedModelsLockTests(unittest.TestCase):
         target_paths = {a["path"] for a in model["targetArtifacts"]}
         self.assertEqual(target_paths, {"onnx/2x_NERVE_1x3xHxW_fp16_op20.onnx", "onnx/4x_NERVE_1x3xHxW_fp16_op20.onnx"})
         self.assertTrue(all(a["sha256"] is None for a in model["targetArtifacts"]))
+        self.assertTrue(all(a["ioPrecision"] == "fp32" for a in model["targetArtifacts"]))
 
     def test_qwen_gguf_has_two_hash_locked_artifacts_and_runtime_revision(self):
         model = next(m for m in self.lock["models"] if m["family"] == "Qwen3-ASR-0.6B")
