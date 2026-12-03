@@ -128,28 +128,16 @@ std::vector<ModelInfo> makeCatalog() {
                ModelCapability::SuperResolution, true);
     addPending("nanovsr_644k_fp16", "NanoVSR 644k", "BLOCKED: NanoVSR-644k checkpoint Vimeo-90K training subset rights not cleared; retain 4x temporal video-SR capability and replace checkpoint after clean-data training/clearance",
                ModelCapability::VideoSuperResolution, false);
-    addPending("practical_rife_426_fp16", "Practical-RIFE 4.26", "BLOCKED: Practical-RIFE 4.26 training-data/third-party asset provenance not cleared; retain frame interpolation and replace checkpoint after rights clearance",
-               ModelCapability::FrameInterpolation, true);
     addPending("x_asr_zh_en_zipformer2", "X-ASR-zh-en Zipformer2", "BLOCKED: upstream issue #11 confirms approximately 1M hours of in-house speech data without a source/rightsholder commercial-rights ledger; GitHub/HF benchmark values also conflict and the technical report is unpublished; require written commercial training and derived-weight redistribution clearance, otherwise retrain on pinned cleared data; Chinese/English ASR only, no translation or forced alignment",
                ModelCapability::SpeechToText, false);
-    addPending("mini_bs_roformer_v2_5_fp16", "Mini-BS-RoFormer V2.5", "BLOCKED: Mini-BS-RoFormer V2.5 MUSDB18-HQ training rights do not establish commercial derived-weight redistribution; replace with clean licensed-stem training",
-               ModelCapability::StemSeparation, true);
     addPending("gtcrn_fp16", "GTCRN", "BLOCKED: GTCRN DNS3/VCTK-DEMAND training-data and derived-weight rights not cleared; preserve streaming denoise and retrain on commercially cleared speech/noise pairs",
                ModelCapability::AudioDenoise, false);
     addPending("pp_ocrv6_small_fp16", "PP-OCRv6 Small (Det+Rec)", "BLOCKED: PP-OCRv6 Small code/weight Apache declarations do not complete training-data, dictionary and sidecar rights review; keep Chinese/English OCR unavailable until the complete artifact chain is cleared",
                ModelCapability::Ocr, false);
     addPending("depth_anything_3_small_fp16", "Depth Anything 3 Small", "BLOCKED: Depth Anything 3 Small full training-data rights inventory missing; replace with a commercially cleared mobile depth checkpoint or clean retrain",
                ModelCapability::Depth, true);
-    addPending("edgetam_fp16", "EdgeTAM", "BLOCKED: EdgeTAM SA-1B/MOSE training provenance is not cleared for commercial redistribution; do not treat object masks as alpha matting; replace with a clean-data model",
-               ModelCapability::ObjectSegmentation, false);
     addPending("tapnextpp_512_fp16", "TAPNext++ 512", "BLOCKED: TAPNext++ PointOdyssey/Kubric-1024 training-data rights not cleared; Pro point-tracking capability must use a clean-data retrain or cleared checkpoint",
                ModelCapability::PointTracking, true);
-    addPending("rf_detr_nano_fp16", "RF-DETR Nano", "BLOCKED: RF-DETR Nano is only a conditional Apache-variant candidate; exact checkpoint redistribution, COCO attribution/data provenance and mobile FP16 validation are not complete",
-               ModelCapability::ObjectDetection, false);
-    addPending("deeplpf_fp16", "DeepLPF", "BLOCKED upstream checkpoint: DeepLPF Pro smart grading may use only NairoClip-owned weights trained on commercially cleared image/edit data; FP16 ONNX and mobile validation pending",
-               ModelCapability::ColorGrading, true);
-    addPending("neuflow_v2_fp16", "NeuFlow v2", "BLOCKED upstream checkpoint: NeuFlow v2 Pro motion compensation may use only NairoClip-owned weights trained on commercially cleared optical-flow data; FP16 ONNX and mobile validation pending",
-               ModelCapability::OpticalFlow, true);
 
     return catalog;
 }
