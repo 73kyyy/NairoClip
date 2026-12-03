@@ -785,12 +785,26 @@ private data class NativeStorageSummary(
     val crashLogBytes: Long
 ) {
     companion object {
+        private fun listReadableFiles(directory: java.io.File, optional: Boolean = false): List<java.io.File> {
+            if (!directory.exists() && optional) return emptyList()
+            check(directory.isDirectory && directory.canRead()) {
+                "无法读取目录：${directory.name}"
+            }
+            return requireNotNull(directory.listFiles()) {
+                "无法枚举目录：${directory.name}"
+            }.filter { it.isFile }
+        }
+
         fun read(context: Context): NativeStorageSummary {
-            val draftFiles = context.filesDir.listFiles().orEmpty()
-                .filter { it.isFile && it.extension.equals("nclip", ignoreCase = true) }
-            val mediaFiles = java.io.File(context.filesDir, "media_assets").listFiles().orEmpty()
-                .filter { it.isFile && !it.name.startsWith(".") && !it.name.endsWith(".part") }
+            val draftFiles = listReadableFiles(context.filesDir)
+                .filter { it.extension.equals("nclip", ignoreCase = true) }
+            val mediaDirectory = java.io.File(context.filesDir, "media_assets")
+            val mediaFiles = listReadableFiles(mediaDirectory, optional = true)
+                .filter { !it.name.startsWith(".") && !it.name.endsWith(".part") }
             val crashLog = java.io.File(context.filesDir, "crash.log")
+            check(!crashLog.exists() || (crashLog.isFile && crashLog.canRead())) {
+                "无法读取崩溃日志文件"
+            }
             return NativeStorageSummary(
                 draftCount = draftFiles.size,
                 draftBytes = draftFiles.sumOf { it.length() },
@@ -814,9 +828,19 @@ private data class NativeStorageSummary(
         .collectAsState(initial = NativeAppPreferences())
     val scope = rememberCoroutineScope()
     var storageSummary by remember { mutableStateOf<NativeStorageSummary?>(null) }
+    var storageError by remember { mutableStateOf<String?>(null) }
     var storageRefreshKey by remember { mutableIntStateOf(0) }
     LaunchedEffect(context, refreshKey, storageRefreshKey) {
-        storageSummary = withContext(Dispatchers.IO) { NativeStorageSummary.read(context) }
+        storageSummary = null
+        storageError = null
+        try {
+            storageSummary = withContext(Dispatchers.IO) { NativeStorageSummary.read(context) }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            android.util.Log.w("NcSettings", "Unable to read local storage usage", error)
+            storageError = "本机占用统计失败：${error.message ?: "无法读取本地文件"}"
+        }
     }
 
     SimplePage("设置", onBack) {
@@ -852,7 +876,7 @@ private data class NativeStorageSummary(
         NcAccordion("存储与支持", expandedGroup == "storage", { onToggleGroup("storage") }) {
             val usage = storageSummary
             if (usage == null) {
-                NcMutedText("正在统计本机草稿、素材与崩溃日志…")
+                NcMutedText(storageError ?: "正在统计本机草稿、素材与崩溃日志…")
             } else {
                 NcMutedText("草稿：${usage.draftCount} 个 · ${NativeProjectRepository.formatBytes(usage.draftBytes)}")
                 NcMutedText("素材：${usage.mediaCount} 个 · ${NativeProjectRepository.formatBytes(usage.mediaBytes)}")
