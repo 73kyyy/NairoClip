@@ -384,6 +384,11 @@
             "type": "string",
             "pattern": "^[a-fA-F0-9]{7,64}$",
             "description": "Immutable llama.cpp source revision used to build the GGUF runtime."
+          },
+          "source_model_revision": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{7,64}$",
+            "description": "Immutable revision of the original upstream model before format conversion."
           }
         },
         "allOf": [
@@ -406,7 +411,8 @@
               },
               "required": [
                 "artifact_role",
-                "runtime_revision"
+                "runtime_revision",
+                "source_model_revision"
               ],
               "not": {
                 "anyOf": [
@@ -472,6 +478,11 @@
                   {
                     "required": [
                       "runtime_revision"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "source_model_revision"
                     ]
                   }
                 ]
