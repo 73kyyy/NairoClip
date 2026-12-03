@@ -32,6 +32,7 @@ object NativeProjectRepository {
      * Persist an engine-produced .nclip document atomically in the app-private draft root.
      * fileName must be a basename; callers cannot select an arbitrary path.
      */
+    @Synchronized
     fun saveDraft(context: Context, fileName: String, projectText: String): NativeDraft? = runCatching {
         if (fileName != java.io.File(fileName).name ||
             !fileName.endsWith(".nclip", ignoreCase = true) ||
