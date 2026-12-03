@@ -1023,6 +1023,10 @@ fun NativeEditorScreen(
                             activeTool = tool
                             activeSubTool = subTool
                         }
+                        tool == "剪辑" && subTool == "关键帧" -> {
+                            activeTool = tool
+                            showKeyframePanel = true
+                        }
                         tool == "剪辑" && subTool == "变速曲线" && selectedTarget != null &&
                             (onSpeedCurvePreset != null || onSpeedCurveChanged != null) -> {
                             activeTool = tool
@@ -1055,7 +1059,8 @@ fun NativeEditorScreen(
                         }
                         tool == "画中画" && subTool in setOf("位置", "缩放", "旋转", "锚点") -> {
                             activeTool = tool
-                            activeSubTool = subTool
+                            if (selectedTarget != null) activeSubTool = subTool
+                            else activeFeaturePanel = NativeEditorFeaturePanelCatalog.resolve(tool, subTool)
                         }
                         tool == "剪辑" && subTool == "动画" && selectedTarget != null -> {
                             activeTool = tool
