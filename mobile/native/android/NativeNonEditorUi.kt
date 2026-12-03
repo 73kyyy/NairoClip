@@ -224,7 +224,8 @@ fun NativeNonEditorUi(
                     drafts = drafts.filter { it.name.contains(draftSearch.trim(), ignoreCase = true) },
                     searchText = draftSearch,
                     onSearch = { draftSearch = it },
-                    onDraft = { id -> onOpenEditor(NativeEditorLaunchRequest(NativeEditorEntryMode.OPEN_DRAFT, projectFile = id)) }
+                    onDraft = { id -> onOpenEditor(NativeEditorLaunchRequest(NativeEditorEntryMode.OPEN_DRAFT, projectFile = id)) },
+                    onDraftsDeleted = { deleted -> drafts = drafts.filterNot { it.fileName in deleted } }
                 )
                 NcRoute.CREATE -> CreateProjectScreen(
                     name = projectName,
@@ -473,8 +474,15 @@ fun NativeNonEditorUi(
     onSettings: () -> Unit, onAccount: () -> Unit, onCreate: () -> Unit,
     onTemplates: () -> Unit, onReference: () -> Unit, onBeat: () -> Unit,
     onCutout: () -> Unit, drafts: List<NativeDraft>, searchText: String,
-    onSearch: (String) -> Unit, onDraft: (String) -> Unit
+    onSearch: (String) -> Unit, onDraft: (String) -> Unit,
+    onDraftsDeleted: (List<String>) -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var manageDrafts by rememberSaveable { mutableStateOf(false) }
+    var selectedDraftFiles by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var confirmDeleteDrafts by rememberSaveable { mutableStateOf(false) }
+    var deletingDrafts by remember { mutableStateOf(false) }
     BoxWithConstraints(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
         contentAlignment = Alignment.TopCenter
@@ -536,7 +544,27 @@ fun NativeNonEditorUi(
                 NcTile("智能抠像", Modifier.fillMaxWidth(tileWidthFraction), onCutout)
             }
             Spacer(Modifier.height(8.dp))
-            Text("我的草稿", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("我的草稿", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                TextButton(onClick = {
+                    manageDrafts = !manageDrafts
+                    selectedDraftFiles = emptyList()
+                }) { Text(if (manageDrafts) "完成" else "管理", color = NcText) }
+            }
+            if (manageDrafts && drafts.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = {
+                        selectedDraftFiles = if (selectedDraftFiles.size == drafts.size) emptyList()
+                        else drafts.map { it.fileName }
+                    }) { Text(if (selectedDraftFiles.size == drafts.size) "取消全选" else "全选", color = NcMuted) }
+                    TextButton(enabled = selectedDraftFiles.isNotEmpty() && !deletingDrafts,
+                        onClick = { confirmDeleteDrafts = true }) {
+                        Text("删除所选（${selectedDraftFiles.size}）", color = NcText)
+                    }
+                }
+            }
             OutlinedTextField(
                 value = searchText, onValueChange = onSearch,
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
@@ -546,20 +574,63 @@ fun NativeNonEditorUi(
                 NcMutedText(if (searchText.isBlank()) "暂无草稿。创建项目后会显示在这里。" else "没有匹配的草稿，请更换关键词。")
             } else {
                 drafts.forEach { draft ->
-                    Column(
-                        Modifier.fillMaxWidth()
-                            .defaultMinSize(minHeight = 56.dp)
-                            .background(NcSurface, RoundedCornerShape(10.dp))
-                            .clickable(role = Role.Button) { onDraft(draft.fileName) }
-                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                    val selected = draft.fileName in selectedDraftFiles
+                    Row(
+                        Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp)
+                            .background(if (manageDrafts && selected) NcSurface2 else NcSurface, RoundedCornerShape(10.dp))
+                            .clickable(role = Role.Button) {
+                                if (manageDrafts) selectedDraftFiles =
+                                    if (selected) selectedDraftFiles - draft.fileName else selectedDraftFiles + draft.fileName
+                                else onDraft(draft.fileName)
+                            }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(draft.name, color = NcText, fontWeight = FontWeight.Medium)
-                        Text(
-                            "${NativeProjectRepository.formatModified(draft.modifiedAt)} · ${NativeProjectRepository.formatBytes(draft.bytes)}",
-                            color = NcMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
-                        )
+                        if (manageDrafts) {
+                            Checkbox(checked = selected, onCheckedChange = {
+                                selectedDraftFiles = if (it) selectedDraftFiles + draft.fileName
+                                else selectedDraftFiles - draft.fileName
+                            })
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(draft.name, color = NcText, fontWeight = FontWeight.Medium)
+                            Text(
+                                "${NativeProjectRepository.formatModified(draft.modifiedAt)} · ${NativeProjectRepository.formatBytes(draft.bytes)}",
+                                color = NcMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
                     }
                 }
+            }
+            if (confirmDeleteDrafts) {
+                AlertDialog(
+                    onDismissRequest = { if (!deletingDrafts) confirmDeleteDrafts = false },
+                    title = { Text("删除所选草稿？") },
+                    text = { Text("将删除选中的工程草稿文件。素材库中的原始导入文件会保留，不会因删除草稿而被误删。此操作无法撤销。") },
+                    confirmButton = {
+                        TextButton(enabled = !deletingDrafts, onClick = {
+                            deletingDrafts = true
+                            scope.launch {
+                                val deleted = withContext(Dispatchers.IO) {
+                                    NativeProjectRepository.deleteDrafts(context, selectedDraftFiles)
+                                }
+                                deletingDrafts = false
+                                confirmDeleteDrafts = false
+                                selectedDraftFiles = emptyList()
+                                onDraftsDeleted(deleted)
+                                NcNotice(if (deleted.isNotEmpty()) "已删除 ${deleted.size} 个草稿"
+                                    else "草稿删除失败，文件未发生变化")
+                                if (deleted.isNotEmpty()) manageDrafts = false
+                            }
+                        }) { Text(if (deletingDrafts) "正在删除…" else "确认删除") }
+                    },
+                    dismissButton = {
+                        TextButton(enabled = !deletingDrafts, onClick = { confirmDeleteDrafts = false }) {
+                            Text("取消")
+                        }
+                    }
+                )
             }
         }
     }
