@@ -1108,7 +1108,7 @@ private data class NativeStorageSummary(
 @Composable private fun NcMutedText(text: String) { Text(text, color = NcMuted, fontSize = 13.sp) }
 @Composable private fun NcChoice(selected: Boolean, label: String, onClick: () -> Unit) {
     Box(
-        Modifier.defaultMinSize(minHeight = 48.dp)
+        Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .background(if (selected) NcSurface2 else NcSurface, RoundedCornerShape(18.dp))
             .selectable(
                 selected = selected,
