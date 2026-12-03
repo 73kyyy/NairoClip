@@ -151,7 +151,7 @@ NC_TEST(ModelManager, ProModelRequiresEntitlement) {
 }
 
 NC_TEST(ModelManager, ProFeatureModelsRequirePro) {
-    const char* proIds[] = {"david_base_relative_depth_fp16"};
+    const char* proIds[] = {"david_base_soft_foreground_fp16", "david_base_relative_depth_fp16"};
     for (const char* id : proIds) {
         const ModelInfo* info = findBuiltinModel(id);
         NC_CHECK(info != nullptr);
@@ -167,7 +167,7 @@ NC_TEST(ModelManager, FreeTierModelsDoNotRequirePro) {
     const char* freeIds[] = {
         "nerve_4x_fp16", "gaterv3_restore_fp16",
         "bsrnn_urgent25_commercial_fp16", "pp_ocrv6_small_fp16",
-        "david_base_soft_foreground_fp16", "qwen3_asr_06b_q8_0"};
+        "qwen3_asr_06b_q8_0"};
     for (const char* id : freeIds) {
         const ModelInfo* info = findBuiltinModel(id);
         NC_CHECK(info != nullptr);
