@@ -220,7 +220,8 @@
         "Identify and pin the pretrained backbone checkpoint",
         "Verify backbone weights, training data and redistribution license",
         "Convert to FP16 and measure actual installed bytes and mobile latency"
-      ]
+      ],
+      "requiresPro": true
     },
     {
       "id": "david_base_relative_depth_fp16",
