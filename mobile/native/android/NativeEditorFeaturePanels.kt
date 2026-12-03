@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal enum class NativeFeatureControlKind { SLIDER, SWITCH, SEGMENT, COLOR, NUMBER, TEXT, ACTION }
+internal enum class NativeFeatureControlKind { SLIDER, SWITCH, SEGMENT, COLOR, NUMBER, TEXT, ACTION, ANCHOR }
 
 internal data class NativeFeatureControlSpec(
     val label: String,
@@ -78,6 +78,7 @@ private fun slider(label: String, min: Float, max: Float, value: Float, unit: St
 private fun segment(label: String, vararg options: String) =
     NativeFeatureControlSpec(label, NativeFeatureControlKind.SEGMENT, options = options.toList())
 private fun toggle(label: String) = NativeFeatureControlSpec(label, NativeFeatureControlKind.SWITCH)
+private fun anchor(label: String) = NativeFeatureControlSpec(label, NativeFeatureControlKind.ANCHOR)
 private fun action(label: String) = NativeFeatureControlSpec(label, NativeFeatureControlKind.ACTION)
 private fun number(label: String, value: String, unit: String = "") =
     NativeFeatureControlSpec(label, NativeFeatureControlKind.NUMBER, hint = value, unit = unit)
@@ -140,7 +141,7 @@ internal object NativeEditorFeaturePanelCatalog {
         ("文字" to "文本转语音") to panel("文本转语音", slider("语速", .5f, 2f, 1f, "x"), slider("音调", -12f, 12f, 0f), action("生成语音")),
 
         ("画中画" to "新增画中画") to panel("新增画中画", action("添加画中画轨道"), note = "从媒体素材中选择要叠加的视频或图片"),
-        ("画中画" to "画面") to panel("画面", slider("缩放", .1f, 4f, 1f, "x"), slider("X 位移", -1f, 1f, 0f), slider("Y 位移", -1f, 1f, 0f), slider("旋转", -180f, 180f, 0f, "°"), segment("锚点", "左上", "上中", "右上", "左中", "中心", "右中", "左下", "下中", "右下")),
+        ("画中画" to "画面") to panel("画面", slider("缩放", .1f, 4f, 1f, "x"), slider("X 位移", -1f, 1f, 0f), slider("Y 位移", -1f, 1f, 0f), slider("旋转", -180f, 180f, 0f, "°"), anchor("锚点")),
         ("画中画" to "混合模式") to NativeEditorFeaturePanelSpec(title = "混合模式", controls = listOf(slider("不透明度", 0f, 100f, 100f, "%")), gridItems = listOf("正常", "滤色", "叠加", "变暗", "强光", "正片叠底", "变亮", "颜色减淡", "颜色加深", "线性加深", "线性减淡", "柔光", "线性光", "点光", "差值", "排除")),
         ("画中画" to "蒙版") to grid("画中画蒙版", listOf("线性", "镜面", "圆形", "矩形", "星形", "爱心"), maskGlyphs = true),
 
@@ -362,6 +363,29 @@ private fun NativeFeatureControl(control: NativeFeatureControlSpec) {
         NativeFeatureControlKind.ACTION -> TextButton(onClick = {}, enabled = false,
             modifier = Modifier.fillMaxWidth().height(34.dp).border(1.dp, Color(0xFF3A4044), RoundedCornerShape(8.dp))) {
             Text(control.label, color = Color(0xFF8C959A), fontSize = 11.sp)
+        }
+        NativeFeatureControlKind.ANCHOR -> Row(
+            Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(control.label, color = Color(0xFFADB5BA), fontSize = 10.sp, modifier = Modifier.width(48.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                listOf(listOf("↖", "↑", "↗"), listOf("←", "●", "→"), listOf("↙", "↓", "↘")).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        row.forEach { glyph ->
+                            Box(
+                                Modifier.size(25.dp).background(
+                                    if (glyph == "●") Color(0xFF444B50) else Color(0xFF292D31),
+                                    RoundedCornerShape(5.dp)
+                                ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(glyph, color = Color(0xFFCAD1D5), fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
