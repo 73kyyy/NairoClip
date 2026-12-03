@@ -4,7 +4,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from audit_release_footprint import DEFAULT_LIMIT, inspect
+from audit_release_footprint import DEFAULT_APK_LIMIT, DEFAULT_LIMIT, inspect
 
 
 class ReleaseFootprintTests(unittest.TestCase):
@@ -30,14 +30,22 @@ class ReleaseFootprintTests(unittest.TestCase):
                 report["apk_compressed_bytes"] + report["apk_uncompressed_bytes"] + len(b"downloaded"),
             )
 
-    def test_no_standalone_500_mib_apk_cap(self):
+    def test_standalone_apk_ceiling_is_enforced(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             apk = root / "app.apk"
             self.make_apk(apk, b"small")
-            report = inspect(apk, root / "models", max_bytes=DEFAULT_LIMIT)
-            self.assertTrue(report["complete"])
-            self.assertNotIn("apk_size_budget", report)
+            report = inspect(
+                apk,
+                root / "models",
+                max_bytes=DEFAULT_LIMIT,
+                max_apk_bytes=1,
+            )
+            self.assertFalse(report["complete"])
+            self.assertFalse(report["apk_size_budget_passed"])
+            self.assertEqual(report["max_apk_bytes"], 1)
+            self.assertTrue(any("standalone APK exceeds 500 MB ceiling" in x for x in report["blockers"]))
+            self.assertEqual(DEFAULT_APK_LIMIT, 500_000_000)
 
     def test_combined_footprint_overflow_fails(self):
         with tempfile.TemporaryDirectory() as temporary:
