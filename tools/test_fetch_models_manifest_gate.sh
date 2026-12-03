@@ -156,7 +156,8 @@ jq '
     .format = "gguf" |
     .artifact_role = "weights" |
     .precision = "q8_0" |
-    .runtime_version = "llama.cpp-b1234" |
+    .runtime_version = "llama.cpp-2026-12-03" |
+    .runtime_revision = "0123456789abcdef0123456789abcdef01234567" |
     .path = "qwen/Qwen3-ASR-0.6B-Q8_0.gguf" |
     .url = "https://example.invalid/qwen/Qwen3-ASR-0.6B-Q8_0.gguf" |
     del(.opset, .input_signature, .output_signature)
