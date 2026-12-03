@@ -186,6 +186,10 @@ jobs:
         run: bash tools/test_fetch_models_manifest_gate.sh
       - name: AI 模型签名清单结构预检单元测试
         run: python3 tools/test_validate_model_manifest.py
+      - name: AI 模型选定清单锁定回归测试
+        run: |
+          python3 tools/test_selected_pretrained_models.py
+          python3 tools/test_final_model_lock.py
 
       - name: AI 模型清单与下载器静态检查
         run: |
@@ -198,7 +202,10 @@ jobs:
           assert schema["properties"]["schema_version"]["const"] == 2
           assert schema["properties"]["max_models_bytes"]["maximum"] == 1800000000
           artifact = schema["properties"]["artifacts"]["items"]
-          assert artifact["properties"]["precision"]["const"] == "fp16"
+          assert set(artifact["properties"]["format"]["enum"]) == {"onnx", "gguf"}
+          assert set(artifact["properties"]["precision"]["enum"]) == {"fp16", "q8_0"}
+          assert "runtime_revision" in artifact["allOf"][0]["then"]["required"]
+          assert "source_model_revision" in artifact["allOf"][0]["then"]["required"]
           assert artifact["properties"]["platforms"]["minItems"] >= 2
           tensor = artifact["properties"]["input_signature"]["items"]
           assert set(tensor["required"]) == {"name", "dtype", "shape"}
