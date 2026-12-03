@@ -92,6 +92,7 @@ class ManifestPreflightTests(unittest.TestCase):
         self.assertEqual(set(artifact["properties"]["precision"]["enum"]), {"fp16", "q8_0"})
         self.assertIn("audio_projector", artifact["properties"]["artifact_role"]["enum"])
         self.assertIn("runtime_revision", artifact["allOf"][0]["then"]["required"])
+        self.assertIn("source_model_revision", artifact["allOf"][0]["then"]["required"])
         self.assertTrue(any(
             rule.get("if", {}).get("properties", {}).get("format", {}).get("const") == "gguf"
             for rule in artifact["allOf"]
@@ -110,6 +111,7 @@ class ManifestPreflightTests(unittest.TestCase):
             "precision": "q8_0",
             "runtime_version": "llama.cpp-2026-12-03",
             "runtime_revision": "0123456789abcdef0123456789abcdef01234567",
+            "source_model_revision": "5eb144179a02acc5e5ba31e748d22b0cf3e303b0",
             "path": "qwen/Qwen3-ASR-0.6B-Q8_0.gguf",
             "url": "https://example.test/qwen/Qwen3-ASR-0.6B-Q8_0.gguf",
         })
