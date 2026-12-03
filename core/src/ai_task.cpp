@@ -147,27 +147,28 @@ bool aiFeatureRequiresNetwork(AiFeatureType feature) {
     // This reports feature-specific cloud inference only. The app still requires
     // a live server-validated authorization session for all features, including local models.
     switch (feature) {
+        case AiFeatureType::SubtitleTranslate:
+        case AiFeatureType::Tts:
+        case AiFeatureType::ReferenceEdit:
+            return true;
         case AiFeatureType::Matting:
+        case AiFeatureType::FrameInterpolation:
         case AiFeatureType::SuperResolution:
+        case AiFeatureType::StemSeparation:
+        case AiFeatureType::CameraTracking:
         case AiFeatureType::DepthMap:
         case AiFeatureType::SpeechToSubtitle:
         case AiFeatureType::AudioDenoise:
         case AiFeatureType::Ocr:
-        case AiFeatureType::PointTracking:
-        case AiFeatureType::VideoSuperResolution:
-        case AiFeatureType::ImageDenoise:
-        case AiFeatureType::VideoDenoise:
-        case AiFeatureType::CameraTracking:
-        case AiFeatureType::None:
-        case AiFeatureType::FrameInterpolation:
-        case AiFeatureType::StemSeparation:
-        case AiFeatureType::SubtitleTranslate:
-        case AiFeatureType::Tts:
-        case AiFeatureType::ReferenceEdit:
         case AiFeatureType::ObjectSegmentation:
+        case AiFeatureType::PointTracking:
         case AiFeatureType::ObjectDetection:
+        case AiFeatureType::VideoSuperResolution:
         case AiFeatureType::AiColorGrading:
         case AiFeatureType::MotionCompensation:
+        case AiFeatureType::ImageDenoise:
+        case AiFeatureType::VideoDenoise:
+        case AiFeatureType::None:
             return false;
     }
     return false;
