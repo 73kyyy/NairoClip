@@ -161,6 +161,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
             "format": "gguf",
             "artifact_role": "weights",
             "precision": "q8_0",
+            "storage_precision": "q8_0",
             "runtime_version": "llama.cpp-b12760",
             "runtime_revision": "d9dae03",
             "source_model_revision": "5eb144179a02acc5e5ba31e748d22b0cf3e303b0",
