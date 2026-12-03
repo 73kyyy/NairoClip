@@ -176,8 +176,19 @@ fun NativeNonEditorUi(
         }
     }
     LaunchedEffect(context, refreshKey) {
-        drafts = withContext(Dispatchers.IO) { NativeProjectRepository.listDrafts(context) }
-        mediaAssets = withContext(Dispatchers.IO) { NativeMediaRepository.listAssets(context) }
+        val loadedDrafts = withContext(Dispatchers.IO) {
+            NativeProjectRepository.listDrafts(context)
+        }
+        val loadedMediaAssets = withContext(Dispatchers.IO) {
+            NativeMediaRepository.listAssets(context)
+        }
+        drafts = loadedDrafts
+        mediaAssets = loadedMediaAssets
+        // Activity recreation restores the selected filenames independently of
+        // the filesystem scan. Drop entries that no longer exist so the count
+        // and editor hand-off can never include stale media paths.
+        val availableMediaFiles = loadedMediaAssets.mapTo(hashSetOf()) { it.fileName }
+        selectedMediaFiles = selectedMediaFiles.filter { it in availableMediaFiles }
     }
 
     CompositionLocalProvider(LocalNcPalette provides palette) {
