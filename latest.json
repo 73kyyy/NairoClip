@@ -1,0 +1,184 @@
+{
+  "generated_at": "2026-12-03T12:05:06Z",
+  "repo": "73kyyy/NairoClip",
+  "latest": {
+    "Android Cross-Compile": {
+      "conclusion": "success",
+      "run_number": 162,
+      "run_id": 47095928997,
+      "head_sha": "730da21c2453faccab0dd9b519361186819fc3d1",
+      "event": "push",
+      "url": "https://github.com/73kyyy/NairoClip/actions/runs/47095928997",
+      "created_at": "2026-12-03T11:26:20Z"
+    },
+    "CI": {
+      "conclusion": "success",
+      "run_number": 2065,
+      "run_id": 47096112629,
+      "head_sha": "be362a02bef77463890f51e53af966dcfee12bf2",
+      "event": "pull_request",
+      "url": "https://github.com/73kyyy/NairoClip/actions/runs/47096112629",
+      "created_at": "2026-12-03T11:27:31Z"
+    },
+    "CI Status": {
+      "conclusion": null,
+      "run_number": 4758,
+      "run_id": 47102095884,
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "event": "workflow_run",
+      "url": "https://github.com/73kyyy/NairoClip/actions/runs/47102095884",
+      "created_at": "2026-12-03T12:04:57Z"
+    },
+    "Report": {
+      "conclusion": "success",
+      "run_number": 2257,
+      "run_id": 47098157308,
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "event": "workflow_run",
+      "url": "https://github.com/73kyyy/NairoClip/actions/runs/47098157308",
+      "created_at": "2026-12-03T11:40:17Z"
+    }
+  },
+  "recent": [
+    {
+      "name": "CI Status",
+      "conclusion": null,
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "run_number": 4758,
+      "created_at": "2026-12-03T12:04:57Z"
+    },
+    {
+      "name": "CI Status",
+      "conclusion": "success",
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "run_number": 4757,
+      "created_at": "2026-12-03T11:40:30Z"
+    },
+    {
+      "name": "CI Status",
+      "conclusion": "cancelled",
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "run_number": 4756,
+      "created_at": "2026-12-03T11:40:17Z"
+    },
+    {
+      "name": "Report",
+      "conclusion": "success",
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "run_number": 2257,
+      "created_at": "2026-12-03T11:40:17Z"
+    },
+    {
+      "name": "CI Status",
+      "conclusion": "success",
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "run_number": 4755,
+      "created_at": "2026-12-03T11:30:32Z"
+    },
+    {
+      "name": "Report",
+      "conclusion": "success",
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "run_number": 2256,
+      "created_at": "2026-12-03T11:30:19Z"
+    },
+    {
+      "name": "CI Status",
+      "conclusion": "cancelled",
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "run_number": 4754,
+      "created_at": "2026-12-03T11:30:19Z"
+    },
+    {
+      "name": "CI Status",
+      "conclusion": "success",
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "run_number": 4753,
+      "created_at": "2026-12-03T11:27:48Z"
+    },
+    {
+      "name": "Report",
+      "conclusion": "success",
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "run_number": 2255,
+      "created_at": "2026-12-03T11:27:36Z"
+    },
+    {
+      "name": "CI Status",
+      "conclusion": "cancelled",
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "run_number": 4752,
+      "created_at": "2026-12-03T11:27:35Z"
+    },
+    {
+      "name": "CI",
+      "conclusion": "success",
+      "head_sha": "be362a02bef77463890f51e53af966dcfee12bf2",
+      "run_number": 2065,
+      "created_at": "2026-12-03T11:27:31Z"
+    },
+    {
+      "name": "CI Status",
+      "conclusion": "cancelled",
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "run_number": 4751,
+      "created_at": "2026-12-03T11:27:20Z"
+    },
+    {
+      "name": "CI Status",
+      "conclusion": "cancelled",
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "run_number": 4750,
+      "created_at": "2026-12-03T11:27:05Z"
+    },
+    {
+      "name": "CI Status",
+      "conclusion": "cancelled",
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "run_number": 4749,
+      "created_at": "2026-12-03T11:27:04Z"
+    },
+    {
+      "name": "Report",
+      "conclusion": "success",
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "run_number": 2254,
+      "created_at": "2026-12-03T11:27:04Z"
+    },
+    {
+      "name": "CI Status",
+      "conclusion": "cancelled",
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "run_number": 4748,
+      "created_at": "2026-12-03T11:27:01Z"
+    },
+    {
+      "name": "CI",
+      "conclusion": "cancelled",
+      "head_sha": "1274d12e751a422982d283f8c07049ca9a1bfc5c",
+      "run_number": 2064,
+      "created_at": "2026-12-03T11:27:00Z"
+    },
+    {
+      "name": "Report",
+      "conclusion": "success",
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "run_number": 2253,
+      "created_at": "2026-12-03T11:26:54Z"
+    },
+    {
+      "name": "CI Status",
+      "conclusion": "cancelled",
+      "head_sha": "052c2b3d8cdab1b0d71562adf5d1f7fb0f9feef1",
+      "run_number": 4747,
+      "created_at": "2026-12-03T11:26:54Z"
+    },
+    {
+      "name": "CI",
+      "conclusion": "cancelled",
+      "head_sha": "069428461248b8b800baeab37fbc0eda3ec9af0c",
+      "run_number": 2063,
+      "created_at": "2026-12-03T11:26:50Z"
+    }
+  ]
+}
