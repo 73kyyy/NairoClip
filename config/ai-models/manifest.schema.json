@@ -407,12 +407,16 @@
               "properties": {
                 "precision": {
                   "const": "q8_0"
+                },
+                "storage_precision": {
+                  "const": "q8_0"
                 }
               },
               "required": [
                 "artifact_role",
                 "runtime_revision",
-                "source_model_revision"
+                "source_model_revision",
+                "storage_precision"
               ],
               "not": {
                 "anyOf": [
@@ -461,6 +465,12 @@
               "properties": {
                 "precision": {
                   "const": "fp16"
+                },
+                "storage_precision": {
+                  "enum": [
+                    "fp16",
+                    "fp32"
+                  ]
                 }
               },
               "required": [
