@@ -379,6 +379,11 @@
               "auxiliary"
             ],
             "description": "Role within a multi-file model artifact set, e.g. Qwen ASR weights plus required audio projector."
+          },
+          "runtime_revision": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{7,64}$",
+            "description": "Immutable llama.cpp source revision used to build the GGUF runtime."
           }
         },
         "allOf": [
@@ -400,7 +405,8 @@
                 }
               },
               "required": [
-                "artifact_role"
+                "artifact_role",
+                "runtime_revision"
               ],
               "not": {
                 "anyOf": [
@@ -455,7 +461,13 @@
                 "opset",
                 "input_signature",
                 "output_signature"
-              ]
+              ],
+              "not": {
+                "required": [
+                  "artifact_role",
+                  "runtime_revision"
+                ]
+              }
             }
           }
         ]
