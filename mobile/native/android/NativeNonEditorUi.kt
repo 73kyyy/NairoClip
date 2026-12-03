@@ -89,6 +89,8 @@ fun NativeNonEditorUi(
     var expandedSettingGroup by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedPlan by rememberSaveable { mutableStateOf("monthly") }
     var projectName by rememberSaveable { mutableStateOf("我的项目") }
+    var selectedTemplateId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedTemplateName by rememberSaveable { mutableStateOf<String?>(null) }
     var projectAspectRatio by rememberSaveable { mutableStateOf("9:16") }
     var projectResolution by rememberSaveable { mutableStateOf("1080P") }
     var projectFrameRate by rememberSaveable { mutableStateOf("30") }
@@ -301,9 +303,19 @@ fun NativeNonEditorUi(
                     engineBridge = engineBridge,
                     refreshKey = refreshKey,
                     onBack = { route = NcRoute.HOME },
-                    onFill = { route = NcRoute.FILL }
+                    onFill = {
+                        selectedTemplateId = null
+                        selectedTemplateName = null
+                        route = NcRoute.FILL
+                    },
+                    onSelectTemplate = { template ->
+                        selectedTemplateId = template.id
+                        selectedTemplateName = template.name
+                        route = NcRoute.FILL
+                    }
                 )
                 NcRoute.FILL -> FillScreen(
+                    templateName = selectedTemplateName,
                     assets = mediaAssets,
                     mediaLoadError = mediaLoadError,
                     onRetryLibrary = { libraryRefreshKey++ },
@@ -319,11 +331,14 @@ fun NativeNonEditorUi(
                         onOpenEditor(NativeEditorLaunchRequest(
                             mode = NativeEditorEntryMode.NEW_PROJECT,
                             projectName = projectName.trim().ifBlank { "我的项目" },
-                            materialFiles = selectedMediaFiles.toList()
+                            materialFiles = selectedMediaFiles.toList(),
+                            templateId = selectedTemplateId
                         ))
                     },
                     onCreateEmpty = {
                         route = NcRoute.HOME
+                        selectedTemplateId = null
+                        selectedTemplateName = null
                         onOpenEditor(NativeEditorLaunchRequest(
                             mode = NativeEditorEntryMode.NEW_PROJECT,
                             projectName = projectName.trim().ifBlank { "我的项目" },
@@ -700,6 +715,7 @@ fun NativeNonEditorUi(
 }
 
 @Composable private fun FillScreen(
+    templateName: String?,
     assets: List<NativeMediaAsset>,
     mediaLoadError: String?,
     onRetryLibrary: () -> Unit,
@@ -714,6 +730,10 @@ fun NativeNonEditorUi(
 ) = SimplePage("填充素材", onBack) {
     var searchText by rememberSaveable { mutableStateOf("") }
     var mediaType by rememberSaveable { mutableStateOf("全部") }
+    if (templateName != null) {
+        Text("当前模板：$templateName", color = NcText, fontWeight = FontWeight.SemiBold)
+        NcMutedText("所选视频和图片将交给本机引擎自动匹配模板镜头槽位；音频会保留在工程中，但不会填入视频镜头槽位。")
+    }
     NcMutedText("没有预置或样例素材。导入的文件仅保存在本机应用私有目录。")
     NcAction("从设备导入视频、图片或音频", onImport)
     if (importStatus.isNotBlank()) NcMutedText(importStatus)
@@ -793,7 +813,11 @@ fun NativeNonEditorUi(
     }
     NcMutedText("已选择 ${selectedFiles.size} 个素材。筛选不会清除已选项；选择的文件会随新建项目请求交给编辑器宿主。")
     if (selectedFiles.isNotEmpty()) {
-        NcAction("使用所选素材继续创作（${selectedFiles.size}）", onContinue)
+        NcAction(
+            if (templateName != null) "套用模板并进入编辑器（${selectedFiles.size}）"
+            else "使用所选素材继续创作（${selectedFiles.size}）",
+            onContinue
+        )
     } else {
         NcMutedText("选择至少一个素材后，可将素材交给编辑器宿主继续创作。")
     }
@@ -1030,7 +1054,8 @@ private data class NativeTemplateSummary(
     engineBridge: NativeEngineBridge?,
     refreshKey: Int,
     onBack: () -> Unit,
-    onFill: () -> Unit
+    onFill: () -> Unit,
+    onSelectTemplate: (NativeTemplateSummary) -> Unit
 ) {
     var templates by remember { mutableStateOf(emptyList<NativeTemplateSummary>()) }
     var loading by remember { mutableStateOf(true) }
@@ -1143,7 +1168,7 @@ private data class NativeTemplateSummary(
                                 fontSize = 12.sp
                             )
                             if (item.musicHint.isNotBlank()) NcMutedText("音乐提示：${item.musicHint}")
-                            NcMutedText("模板填充与生成工作流尚未接入原生页面，当前仅展示引擎真实目录。")
+                            NcAction("选择此模板并填充素材") { onSelectTemplate(item) }
                         }
                     }
                 }
