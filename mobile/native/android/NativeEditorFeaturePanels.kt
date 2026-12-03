@@ -125,8 +125,8 @@ internal object NativeEditorFeaturePanelCatalog {
         ("模板" to "一键套用") to panel("一键套用", note = "先从模板库选择模板；模板数据由引擎提供"),
         ("模板" to "AI 剪辑") to panel("AI 剪辑", action("选择参考视频"), action("开始分析"), note = "分析与生成流程将在后续阶段接入"),
 
-        ("音频" to "音乐") to grid("音乐", listOf("夜幕铺底音乐"), assets = listOf("assets/audio_sm/au_music.jpg"), note = "音频素材库"),
-        ("音频" to "音效") to grid("音效", listOf("转场风声"), assets = listOf("assets/audio_sm/au_sfx.jpg"), note = "音效素材库"),
+        ("音频" to "音乐") to grid("音乐", listOf("夜幕铺底音乐"), assets = listOf("static/audio_sm/au_music.jpg"), note = "音频素材库"),
+        ("音频" to "音效") to grid("音效", listOf("转场风声"), assets = listOf("static/audio_sm/au_sfx.jpg"), note = "音效素材库"),
         ("音频" to "提取音乐") to panel("提取音乐", action("从所选视频提取音频"), note = "提取结果将作为独立音频素材"),
         ("音频" to "录音") to panel("录音", slider("输入增益", -12f, 6f, 0f, "dB"), action("开始录音"), note = "麦克风权限由系统控制"),
         ("音频" to "淡化") to panel("淡化", slider("淡入", 0f, 3f, 0f, "s"), slider("淡出", 0f, 3f, 0f, "s"), pages = listOf("常规", "区间"), curve = true),
