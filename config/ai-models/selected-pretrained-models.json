@@ -129,7 +129,7 @@
       ]
     },
     {
-      "id": "pp_ocrv6_small_det_fp16",
+      "id": "pp_ocrv6_small_fp16",
       "family": "PP-OCRv6 Small",
       "capability": [
         "ocr_detection"
@@ -141,7 +141,8 @@
         "path": "PP-OCRv6_small_det_infer.tar",
         "url": "https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv6_small_det_infer.tar",
         "reportedSize": "9.6 MB",
-        "sha256": null
+        "sha256": null,
+        "artifactRole": "detector"
       },
       "sourceFormat": "paddle_inference_archive",
       "targetFormat": "onnx",
@@ -160,7 +161,7 @@
       ]
     },
     {
-      "id": "pp_ocrv6_small_rec_fp16",
+      "id": "pp_ocrv6_small_fp16",
       "family": "PP-OCRv6 Small",
       "capability": [
         "ocr_recognition"
@@ -172,7 +173,8 @@
         "path": "PP-OCRv6_small_rec_infer.tar",
         "url": "https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv6_small_rec_infer.tar",
         "reportedSize": "20.4 MB",
-        "sha256": null
+        "sha256": null,
+        "artifactRole": "recognizer"
       },
       "sourceFormat": "paddle_inference_archive",
       "targetFormat": "onnx",
