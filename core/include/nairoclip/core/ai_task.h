@@ -59,6 +59,8 @@ enum class AiFeatureType {
     VideoSuperResolution = 16, ///< 视频时序超分（独立于逐帧图片超分）。
     AiColorGrading = 17,  ///< AI 智能调色（DeepLPF 候选；权重许可待验收）。
     MotionCompensation = 18, ///< AI 运动补偿/光流校正（NeuFlow v2 候选；权重许可待验收）。
+    ImageDenoise = 19,    ///< 图片降噪（GaterV3；待权重/数据准入）。
+    VideoDenoise = 20,    ///< 视频逐帧降噪（GaterV3；待时序一致性验收）。
 };
 
 /// 功能名称（"matting"/...；序列化与 C ABI 使用）。
@@ -67,7 +69,7 @@ const char* aiFeatureName(AiFeatureType feature);
 const char* aiFeatureDisplayName(AiFeatureType feature);
 /// 从字符串解析（大小写不敏感；非法返回 false）。
 bool aiFeatureFromString(const char* text, AiFeatureType& out);
-/// 从整数解析（0..18；旧 ID 0..10 保持不变；非法返回 false）。
+/// 从整数解析（0..20；旧 ID 0..18 保持不变；非法返回 false）。
 bool aiFeatureFromInt(int value, AiFeatureType& out);
 
 /**
