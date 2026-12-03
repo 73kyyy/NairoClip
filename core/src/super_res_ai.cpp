@@ -110,8 +110,9 @@ bool SuperResEstimator::load(const std::string& modelPath, std::string* outputFa
     }
     const auto& ins = impl_->singleSession.inputs();
     const auto& outs = impl_->singleSession.outputs();
-    if (ins.empty() || outs.empty()) {
-        if (outputFailure != nullptr) *outputFailure = "超分模型缺少输入或输出张量";
+    if (ins.empty() || outs.empty() ||
+        ins[0].type != AiTensorType::Float32 || outs[0].type != AiTensorType::Float32) {
+        if (outputFailure != nullptr) *outputFailure = "超分模型必须提供 FP32 输入/输出张量（FP16 权重可用）";
         impl_->singleSession.unload();
         return false;
     }
@@ -147,7 +148,8 @@ bool SuperResEstimator::load(const std::string& model2xPath, const std::string& 
         const auto& ins = session.inputs();
         const auto& outs = session.outputs();
         if (ins.empty() || outs.empty() || ins[0].shape.size() != 4 ||
-            (ins[0].shape[1] > 0 && ins[0].shape[1] != 3)) {
+            (ins[0].shape[1] > 0 && ins[0].shape[1] != 3) ||
+            ins[0].type != AiTensorType::Float32 || outs[0].type != AiTensorType::Float32) {
             if (outputFailure != nullptr) {
                 *outputFailure = std::string("NERVE ") + scaleName +
                                  " 模型必须提供 NCHW RGB 输入和输出张量";
