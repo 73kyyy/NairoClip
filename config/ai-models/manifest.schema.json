@@ -103,7 +103,8 @@
           "storage_precision": {
             "enum": [
               "fp16",
-              "fp32"
+              "fp32",
+              "q8_0"
             ],
             "description": "Numeric precision used to store initializer weights in the artifact."
           },
