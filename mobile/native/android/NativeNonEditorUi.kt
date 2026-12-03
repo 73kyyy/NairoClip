@@ -687,7 +687,17 @@ private data class NativeStorageSummary(
         NcAccordion("通用设置", expandedGroup == "general", { onToggleGroup("general") }) {
             NcMutedText("界面语言目前仅支持简体中文；多语言界面尚未接入。")
             NcOptionRow("外观", listOf("跟随系统", "深色", "浅色"), preferences.appearance) {
-                scope.launch { NativePreferencesRepository.setAppearance(context, it) }
+                val requestedAppearance = it
+                scope.launch {
+                    try {
+                        NativePreferencesRepository.setAppearance(context, requestedAppearance)
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        android.util.Log.e("NcSettings", "Unable to persist appearance preference", error)
+                        NcNotice("外观设置保存失败，请重试")
+                    }
+                }
             }
         }
         NcAccordion("通知", expandedGroup == "notifications", { onToggleGroup("notifications") }) {
