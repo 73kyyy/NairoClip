@@ -55,6 +55,8 @@ enum class ModelCapability {
     CameraTracking3D = 16,     ///< 3D 摄像机跟踪（当前选定方向：ORB-SfM-PnP 传统算法）
     ColorGrading = 17,         ///< AI 智能调色（DeepLPF）。
     OpticalFlow = 18,          ///< AI 运动补偿/光流校正（NeuFlow v2）。
+    ImageVideoDenoise = 19,    ///< GaterV3 图片/视频逐帧降噪。
+    ImageVideoSuperResolution = 20, ///< NERVE 图片/视频超分。
 };
 
 /// 能力名称（"matting_basic" / ...；序列化与 UI 用）。
