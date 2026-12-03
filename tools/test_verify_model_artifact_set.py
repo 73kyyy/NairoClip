@@ -153,7 +153,7 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         self.assertEqual(report["declared_total_bytes"], len(self.payload))
         self.assertEqual(report["verified_total_bytes"], len(self.payload))
 
-    def test_exact_qwen_gguf_pair_passes_manifest_preflight_and_file_audit(self):
+    def test_exact_qwen_gguf_pair_file_audit(self):
         data = json.loads(self.manifest.read_text(encoding="utf-8"))
         weights = data["artifacts"][0]
         weights.update({
@@ -215,9 +215,9 @@ class VerifyModelArtifactSetTests(unittest.TestCase):
         self.assertTrue(report["complete"])
         self.assertEqual(report["max_models_bytes"], 1_500_000_000)
 
-    def test_budget_above_1_8_gib_is_rejected(self):
-        self.write_manifest(max_models_bytes=1_932_735_284)
-        with self.assertRaisesRegex(ValueError, "1932735283"):
+    def test_budget_above_decimal_1_8_gb_is_rejected(self):
+        self.write_manifest(max_models_bytes=1_800_000_001)
+        with self.assertRaisesRegex(ValueError, "1800000000"):
             verify(self.manifest, self.root)
 
     def test_apk_and_download_artifacts_share_one_manifest_budget(self):
