@@ -15,7 +15,8 @@ class FinalModelLockTests(unittest.TestCase):
         cls.lock = json.loads(LOCK_PATH.read_text(encoding="utf-8"))
 
     def test_lock_is_explicitly_not_release_ready(self):
-        self.assertEqual(self.lock["selectionStatus"], "SUPERSEDED_PRETRAINED_MODEL_RESELECTION_REQUIRED")
+        self.assertEqual(self.lock["selectionStatus"], "SUPERSEDED_BY_2026-12-03_THIRD_PARTY_PRETRAINED_SELECTION")
+        self.assertEqual(self.lock["supersededBy"], "config/ai-models/selected-pretrained-models.json")
         self.assertEqual(self.lock["commercialPolicy"]["trainingMode"], "THIRD_PARTY_PRETRAINED_ONLY_NO_FROM_SCRATCH_TRAINING")
         self.assertIn("CC-BY-4.0", self.lock["commercialPolicy"]["allowedModelWeightLicenses"])
         self.assertEqual(self.lock["acceptance"]["releaseGate"], "ONE_COORDINATED_FULL_MODEL_SUITE_BATCH")
