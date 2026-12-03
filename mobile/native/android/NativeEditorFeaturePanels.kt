@@ -231,12 +231,25 @@ internal fun NativeEditorFeaturePanel(
         }
         Column(Modifier.fillMaxWidth().heightIn(max = 184.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (spec.gridItems.isNotEmpty()) NativeFeatureGrid(spec.gridItems, spec.gridAssetPaths, spec.maskGlyphs)
-            spec.controls.forEach { NativeFeatureControl(it) }
-            if (spec.showCurve) NativeFeatureCurvePreview()
-            spec.note?.let {
-                Text(it, color = Color(0xFF81898E), fontSize = 9.sp, lineHeight = 13.sp,
-                    modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp))
+            if (spec.gridItems.isEmpty() && spec.controls.isEmpty()) {
+                Column(
+                    Modifier.fillMaxWidth().height(92.dp).background(Color(0xFF24282C), RoundedCornerShape(9.dp))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(if (spec.title.contains("模板")) "暂无模板" else "暂无可用内容",
+                        color = Color(0xFFDDE2E5), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    spec.note?.let { Text(it, color = Color(0xFF81898E), fontSize = 9.sp, textAlign = TextAlign.Center) }
+                }
+            } else {
+                if (spec.gridItems.isNotEmpty()) NativeFeatureGrid(spec.gridItems, spec.gridAssetPaths, spec.maskGlyphs)
+                spec.controls.forEach { NativeFeatureControl(it) }
+                if (spec.showCurve) NativeFeatureCurvePreview()
+                spec.note?.let {
+                    Text(it, color = Color(0xFF81898E), fontSize = 9.sp, lineHeight = 13.sp,
+                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp))
+                }
             }
         }
     }
