@@ -105,6 +105,7 @@ SuperResEstimator::~SuperResEstimator() = default;
 bool SuperResEstimator::load(const std::string& modelPath, std::string* outputFailure) {
     unload();
     if (!impl_->singleSession.load(modelPath, AiBackend::Cpu, outputFailure)) {
+        impl_->singleSession.unload();
         return false;
     }
     const auto& ins = impl_->singleSession.inputs();
@@ -134,10 +135,12 @@ bool SuperResEstimator::load(const std::string& model2xPath, const std::string& 
         return false;
     }
     if (!impl_->session2x.load(model2xPath, AiBackend::Cpu, outputFailure)) {
+        impl_->session2x.unload();
         return false;
     }
     if (!impl_->session4x.load(model4xPath, AiBackend::Cpu, outputFailure)) {
         impl_->session2x.unload();
+        impl_->session4x.unload();
         return false;
     }
     const auto validate = [&](const AiSession& session, const char* scaleName) {
