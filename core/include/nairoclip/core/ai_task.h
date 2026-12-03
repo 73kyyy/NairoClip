@@ -40,23 +40,23 @@ namespace core {
 /// AI 功能类型（文档 Part 4 的 9 项联网 AI + 参考仿剪）。
 enum class AiFeatureType {
     None = 0,             ///< 未指定
-    Matting = 1,          ///< 智能抠像（Part 4-A 1.6；文档 2.1）
+    Matting = 1,          ///< DAViD Base 人像软前景抠像（本地推理；Pro）。
     FrameInterpolation = 2, ///< 光流补帧（Part 4-A 1.7；文档 7.6）
-    SuperResolution = 3,  ///< 超分辨率（Part 4-B 8.3）
+    SuperResolution = 3,  ///< NERVE 图像超分（本地模型；2x/4x）。
     StemSeparation = 4,   ///< 人声分离（Part 3-A 音频增补第 6 项）
     SubtitleTranslate = 5,///< 字幕翻译（Part 4-A 3.4）
     Tts = 6,              ///< 文本转语音（Part 4-A 3.5）
-    CameraTracking = 7,   ///< 镜头追踪（Part 4-A 3.3）
-    DepthMap = 8,         ///< 深度图（Part 4-C 13.2）
+    CameraTracking = 7,   ///< ORB-SfM-PnP 传统视觉 3D 摄像机跟踪。
+    DepthMap = 8,         ///< DAViD Base 相对深度图。
     ReferenceEdit = 9,    ///< 参考仿剪（Part 4-C 13.1；**唯一不计入撤销栈**）
-    SpeechToSubtitle = 10,///< 识别字幕（当前选定方向：Qwen3-ASR，中文+英文）
+    SpeechToSubtitle = 10,///< Qwen3-ASR 中文/英文语音识别与字幕（本地模型）。
     // Additive IDs: preserve 0..10 for existing C ABI / serialized projects.
-    AudioDenoise = 11,    ///< 音频降噪（当前选定方向：BSRNN；待真实权重接入）。
-    Ocr = 12,             ///< OCR 文字识别（detector + recognizer 原子模型组）。
+    AudioDenoise = 11,    ///< BSRNN 16 kHz 单声道语音降噪（非通用音乐降噪）。
+    Ocr = 12,             ///< PP-OCRv6 Small 检测 + 识别。
     ObjectSegmentation = 13, ///< 视频对象分割/遮罩传播（不等同 Alpha matting）。
-    PointTracking = 14,   ///< 多点目标跟踪。
+    PointTracking = 14,   ///< OpenCV KLT 用户选择点多点跟踪。
     ObjectDetection = 15, ///< 通用目标检测。
-    VideoSuperResolution = 16, ///< 视频时序超分（独立于逐帧图片超分）。
+    VideoSuperResolution = 16, ///< NERVE 视频逐帧超分（须通过时序稳定性验收）。
     AiColorGrading = 17,  ///< AI 智能调色（DeepLPF 候选；权重许可待验收）。
     MotionCompensation = 18, ///< AI 运动补偿/光流校正（NeuFlow v2 候选；权重许可待验收）。
     ImageDenoise = 19,    ///< 图片降噪（GaterV3；待权重/数据准入）。
