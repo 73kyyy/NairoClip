@@ -120,24 +120,22 @@ std::vector<ModelInfo> makeCatalog() {
         catalog.push_back(std::move(info));
     };
 
-    // 新模型目录只登记目标能力，不代表权重已下载或可推理。Rights-held checkpoints are explicitly blocked; sizeBytes=0 keeps every entry unavailable.
-    // 所有旧模型 ID 从生产目录移除；待模型文件/签名 manifest 验收后再开放下载。
-    addPending("real_esrgan_x4plus_fp16", "Real-ESRGAN x4plus", "BLOCKED: Real-ESRGAN checkpoint training-data/derived-weight commercial redistribution rights not cleared; replace with a clean-data retrain or fully cleared checkpoint",
-               ModelCapability::SuperResolution, true);
-    addPending("hat_s_x4_fp16", "HAT-S x4", "BLOCKED: HAT-S checkpoint training-data/derived-weight commercial redistribution rights not cleared; replace with a clean-data retrain or fully cleared checkpoint",
-               ModelCapability::SuperResolution, true);
-    addPending("nanovsr_644k_fp16", "NanoVSR 644k", "BLOCKED: NanoVSR-644k checkpoint Vimeo-90K training subset rights not cleared; retain 4x temporal video-SR capability and replace checkpoint after clean-data training/clearance",
-               ModelCapability::VideoSuperResolution, false);
-    addPending("x_asr_zh_en_zipformer2", "X-ASR-zh-en Zipformer2", "BLOCKED: upstream issue #11 confirms approximately 1M hours of in-house speech data without a source/rightsholder commercial-rights ledger; GitHub/HF benchmark values also conflict and the technical report is unpublished; require written commercial training and derived-weight redistribution clearance, otherwise retrain on pinned cleared data; Chinese/English ASR only, no translation or forced alignment",
-               ModelCapability::SpeechToText, false);
-    addPending("gtcrn_fp16", "GTCRN", "BLOCKED: GTCRN DNS3/VCTK-DEMAND training-data and derived-weight rights not cleared; preserve streaming denoise and retrain on commercially cleared speech/noise pairs",
+    // The selected third-party model set is registered as pending metadata only.
+    // sizeBytes=0 and pending-artifact-validation keep downloads/install/inference fail-closed.
+    addPending("nerve_4x_fp16", "NERVE 4x", "BLOCKED: FP32 ONNX source is pinned but must be converted/validated as FP16; pin the full CC0 training-data shard manifest and source provenance; video use requires temporal flicker tests",
+               ModelCapability::ImageVideoSuperResolution, false);
+    addPending("gaterv3_restore_fp16", "GaterV3 Restore", "BLOCKED: CC-BY-4.0 weights are pinned, but exact CC0 training datasets/content manifest are not published; verify ONNX graph FP16 compute and video temporal consistency",
+               ModelCapability::ImageVideoDenoise, false);
+    addPending("bsrnn_urgent25_commercial_fp16", "BSRNN Speech Denoise", "BLOCKED: CC-BY-4.0 checkpoint is pinned; safely export PyTorch to ONNX FP16 and pin every speech/noise subset manifest plus per-file attribution; 16 kHz mono speech only",
                ModelCapability::AudioDenoise, false);
-    addPending("pp_ocrv6_small_fp16", "PP-OCRv6 Small (Det+Rec)", "BLOCKED: PP-OCRv6 Small code/weight Apache declarations do not complete training-data, dictionary and sidecar rights review; keep Chinese/English OCR unavailable until the complete artifact chain is cleared",
+    addPending("pp_ocrv6_small_fp16", "PP-OCRv6 Small (Det+Rec)", "BLOCKED: Apache-2.0 code/weights declared, but exact archive hashes, ONNX FP16 export, recognition dictionary and training-data provenance remain unresolved",
                ModelCapability::Ocr, false);
-    addPending("depth_anything_3_small_fp16", "Depth Anything 3 Small", "BLOCKED: Depth Anything 3 Small full training-data rights inventory missing; replace with a commercially cleared mobile depth checkpoint or clean retrain",
+    addPending("david_base_soft_foreground_fp16", "DAViD Base Soft Foreground", "BLOCKED: MIT model card and CDLA-Permissive-2.0 SynthHuman data identified, but the declared pretrained backbone identity/license/data lineage is unresolved; FP16 conversion and mobile performance unverified",
+               ModelCapability::MattingBasic, false);
+    addPending("david_base_relative_depth_fp16", "DAViD Base Relative Depth", "BLOCKED: MIT model card and CDLA-Permissive-2.0 SynthHuman data identified, but the declared pretrained backbone identity/license/data lineage is unresolved; FP16 conversion and mobile performance unverified",
                ModelCapability::Depth, true);
-    addPending("tapnextpp_512_fp16", "TAPNext++ 512", "BLOCKED: TAPNext++ PointOdyssey/Kubric-1024 training-data rights not cleared; Pro point-tracking capability must use a clean-data retrain or cleared checkpoint",
-               ModelCapability::PointTracking, true);
+    addPending("qwen3_asr_06b_q8_0", "Qwen3-ASR 0.6B Q8_0", "BLOCKED: Apache-2.0 model and two GGUF files are pinned; complete training-corpus/rightsholder ledger is not disclosed; llama.cpp b12760 adapter and Android/iOS device validation remain pending",
+               ModelCapability::SpeechToText, false);
 
     return catalog;
 }
