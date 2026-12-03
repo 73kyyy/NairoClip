@@ -97,22 +97,15 @@ bool aiFeatureCandidateModelIds(AiFeatureType feature,
                                 std::vector<std::string>& outputModelIds) {
     outputModelIds.clear();
     switch (feature) {
-        case AiFeatureType::FrameInterpolation:
-            outputModelIds.emplace_back("practical_rife_426_fp16");
-            return true;
         case AiFeatureType::SuperResolution:
-            // Default image-SR candidate. HAT-S is a separately selected quality
-            // profile, not a second mandatory model in the same inference session.
+            // Pending candidate only. The signed-manifest gate remains mandatory.
             outputModelIds.emplace_back("real_esrgan_x4plus_fp16");
-            return true;
-        case AiFeatureType::StemSeparation:
-            outputModelIds.emplace_back("mini_bs_roformer_v2_5_fp16");
             return true;
         case AiFeatureType::DepthMap:
             outputModelIds.emplace_back("depth_anything_3_small_fp16");
             return true;
         case AiFeatureType::SpeechToSubtitle:
-            outputModelIds.emplace_back("whisper_small_multilingual_fp16");
+            outputModelIds.emplace_back("x_asr_zh_en_zipformer2");
             return true;
         case AiFeatureType::AudioDenoise:
             outputModelIds.emplace_back("gtcrn_fp16");
@@ -120,24 +113,20 @@ bool aiFeatureCandidateModelIds(AiFeatureType feature,
         case AiFeatureType::Ocr:
             outputModelIds.emplace_back("pp_ocrv6_small_fp16");
             return true;
-        case AiFeatureType::ObjectSegmentation:
-            outputModelIds.emplace_back("edgetam_fp16");
-            return true;
         case AiFeatureType::PointTracking:
             outputModelIds.emplace_back("tapnextpp_512_fp16");
-            return true;
-        case AiFeatureType::ObjectDetection:
-            outputModelIds.emplace_back("rf_detr_nano_fp16");
             return true;
         case AiFeatureType::VideoSuperResolution:
             outputModelIds.emplace_back("nanovsr_644k_fp16");
             return true;
+        // No current catalog candidate. Keep legacy feature enums/API values,
+        // but do not advertise a removed or unapproved model ID.
+        case AiFeatureType::FrameInterpolation:
+        case AiFeatureType::StemSeparation:
+        case AiFeatureType::ObjectSegmentation:
+        case AiFeatureType::ObjectDetection:
         case AiFeatureType::AiColorGrading:
-            outputModelIds.emplace_back("deeplpf_fp16");
-            return true;
         case AiFeatureType::MotionCompensation:
-            outputModelIds.emplace_back("neuflow_v2_fp16");
-            return true;
         case AiFeatureType::None:
         case AiFeatureType::Matting:
         case AiFeatureType::SubtitleTranslate:
