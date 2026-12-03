@@ -17,7 +17,7 @@ The saved screenshot is the complete editor UI specification, not a starting poi
 - Do not resize, reposition, restyle, replace, add, or remove any control outside that bottom category toolbar.
 - Do not change the top share/export controls, preview frame or expand control, quick-action circles, timeline/ruler/readout, track controls, playhead, transport buttons, spacings, or region heights.
 - The bottom category toolbar may use horizontal scrolling to expose the repository's complete L1/L2 feature inventory. Keep its placement and allotted region from the screenshot; do not borrow space from other regions.
-- L1 categories and L2 actions must follow the existing repository feature definitions and order. Native implementation may route supported actions to native panels; unavailable native actions must retain the existing legacy fallback until their native command path is complete.
+- L1 categories and L2 actions must follow the existing repository feature definitions and order. Every L2 action must open a native Compose panel presentation; when its command/state path is not yet wired, render the native UI-only panel with controls disabled rather than falling back merely to display a WebView panel. Keep legacy fallback for runtime actions outside this L2 presentation layer until their native command paths are complete.
 - The reference PNG is immutable. Never edit, crop, redraw, overwrite, or replace it.
 
 ## Layout invariants
@@ -92,7 +92,7 @@ The first-level category list in `mobile/assets/editor.js` is the authoritative 
 
 The native toolbar now exposes these same 13 first-level categories in that order. Existing native-only controls (such as animation/keyframe, transform parameters, and native effect panels) remain reachable as additional second-level entries rather than being removed when the legacy feature taxonomy is restored.
 
-Second-level commands that already have native callbacks are routed to their native panels/actions. Commands without native host callbacks continue to open the retained WebView editor. This prevents visually available but nonfunctional dead ends while the remaining native adapters are implemented.
+All 61 repository-defined L2 entries now have a native Compose presentation route. When an existing native host callback and specialized panel are available, that implementation remains preferred. Otherwise, the L2 entry opens a native presentation-only L3 panel rather than switching to the WebView merely to display the panel. Presentation-only controls remain disabled until the separate real-interaction/state phase connects each control to its authoritative host/engine command. This is UI coverage, not a claim that the corresponding feature is operational.
 
 
 ## Typed native quick-action callback contract
@@ -121,7 +121,7 @@ The S5 native editor now has a real, debug-only runtime mount path:
 - The existing WebView remains attached underneath the Compose host and its timers are paused while the native host owns the engine. Android Back or the native legacy-return action restores the same WebView session and preview Surface.
 - The native host receives asset-ID-to-URI resolution from the same engine snapshot. Content URI read access is checked when a native feature requests the asset; unsupported schemes and inaccessible files are not passed to Android media decoders.
 
-This is a runtime pilot, not a completed native migration. Quick actions and panels without native callbacks still fall back to the retained WebView editor. Full synchronized A/V playback, media import, export/share, and AI model/session readiness are not yet accepted as native functionality. Do not change the formal Activity entry or remove the WebView fallback.
+This is a runtime pilot, not a completed native migration. Quick actions outside the L2 panel layer still use the retained WebView fallback where their native callbacks are absent. L2 panels without native callbacks now have native presentation-only surfaces, but their controls are not yet operational. Full synchronized A/V playback, media import, export/share, and AI model/session readiness are not yet accepted as native functionality. Do not change the formal Activity entry or remove the WebView fallback.
 
 Acceptance remains gated on the current-head Android Kotlin compile/unit tests, NDK and host CI, plus real-device verification of initial Surface attach, surface recreation during host switching, rotation/recreation, Android Back, repeated native↔legacy switching, media URI permission loss, and preservation of the active draft and edit state. Until these pass, the route must remain opt-in and must not be described as production-ready.
 
@@ -250,3 +250,11 @@ Do not delete legacy presentation files while a native action still depends on t
 - Routed `背景 → 颜色` to the existing native image/background panel; blur/style/fill remain pending until their exact legacy semantics and engine contracts are ported.
 - Added unit coverage for ratio dimensions, custom bounds, and required canvas dimensions in engine snapshots.
 - These source changes have been pushed to `work/native-editor-full-page-1to1`. The S5 validation workflow was extended to accept pushes to this dedicated branch family, but no workflow run has yet been returned for the latest commit. Android compilation and tests are therefore **not yet verified**.
+
+
+## Native L3 presentation coverage update (2026-12-03)
+
+- `NativeEditorFeaturePanelCatalog` mirrors all 13 L1 categories and all 61 L2 entries in `NativeEditorToolbarSpec`; a unit test asserts complete L2 presentation coverage.
+- The native L3 presentation layer includes single-page parameter groups, dual-page/curve layouts, preset grids, sliders, switches, segmented controls, color swatches, numeric fields, text-input presentation, action rows, and truthful empty states for engine-provided template lists.
+- Effect, filter, and transition grids reuse the repository's packaged `mobile/static/grid` preview assets. Music and sound-effect rows reuse their existing static preview images. Mask preset cells use outline-only vector glyphs rather than photo thumbnails.
+- This update does not claim real command wiring, persistent control state, or full responsive acceptance. Those remain the next phase after native UI presentation coverage is complete.
