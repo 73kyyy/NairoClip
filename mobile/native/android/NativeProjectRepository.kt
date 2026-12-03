@@ -175,5 +175,7 @@ data class NativeEditorLaunchRequest(
     val aspectRatio: String? = null,
     val resolution: String? = null,
     val frameRate: String? = null,
-    val materialFiles: List<String> = emptyList()
+    val materialFiles: List<String> = emptyList(),
+    /** Built-in template ID to apply after selected visual media are imported. */
+    val templateId: String? = null
 )
