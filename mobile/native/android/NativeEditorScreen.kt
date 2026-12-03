@@ -3736,10 +3736,13 @@ private fun NativeToolBar(
                                     .border(1.dp, NcColors.line, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    subTool.take(1),
-                                    color = NcColors.text,
-                                    fontSize = 10.sp
+                                Image(
+                                    painter = painterResource(NativeEditorToolbarSpec.subToolIcon(subTool)),
+                                    contentDescription = subTool,
+                                    modifier = Modifier.size(16.dp),
+                                    colorFilter = ColorFilter.tint(
+                                        if (subSelected) NcColors.text else NcColors.secondary
+                                    )
                                 )
                             }
                             Text(

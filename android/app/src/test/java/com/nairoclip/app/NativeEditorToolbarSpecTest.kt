@@ -60,6 +60,14 @@ class NativeEditorToolbarSpecTest {
         assertEquals(null, NativeEditorToolbarSpec.nextExpandedTool("剪辑", "剪辑"))
     }
 
+
+    @Test
+    fun everySecondLevelActionUsesANativeVectorIcon() {
+        val actions = NativeEditorToolbarSpec.categories.flatMap { it.subTools }
+        assertEquals(61, actions.size)
+        assertTrue(actions.all { NativeEditorToolbarSpec.subToolIcon(it) != R.drawable.ic_editor_clip })
+    }
+
     @Test
     fun firstLevelIconsMatchTheRepositoryIconSprite() {
         assertEquals(

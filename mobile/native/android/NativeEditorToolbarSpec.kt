@@ -44,4 +44,41 @@ internal object NativeEditorToolbarSpec {
         if (current == clicked) null else clicked
 
     val categoryNames: List<String> = categories.map { it.name }
+
+    /**
+     * Native vector asset mapping for every source-defined L2 action.
+     * The second-level toolbar must use the repository's outline icon assets,
+     * never a text initial or an emoji placeholder.
+     */
+    fun subToolIcon(name: String): Int = when (name) {
+        "分割" -> R.drawable.ic_editor_scissors
+        "变速" -> R.drawable.ic_editor_ratio
+        "补帧" -> R.drawable.ic_editor_auto
+        "音量" -> R.drawable.ic_editor_speaker
+        "删除", "波纹删除" -> R.drawable.ic_editor_trash
+        "复制", "应用到全部" -> R.drawable.ic_editor_image
+        "倒放" -> R.drawable.ic_editor_prev
+        "定格" -> R.drawable.ic_editor_pause
+        "降噪" -> R.drawable.ic_editor_speaker_off
+        "不透明度", "启用/停用" -> R.drawable.ic_editor_eye
+        "场景检测" -> R.drawable.ic_editor_auto
+        "模板库", "一键套用" -> R.drawable.ic_editor_auto
+        "AI 剪辑", "参考仿剪" -> R.drawable.ic_editor_ai
+        "音乐", "音效", "提取音乐", "录音", "人声分离", "文本转语音" -> R.drawable.ic_editor_audio
+        "淡化" -> R.drawable.ic_editor_speaker
+        "新建文本", "识别字幕", "识别歌词", "字幕翻译" -> R.drawable.ic_editor_text
+        "镜头追踪", "自定义关键帧" -> R.drawable.ic_editor_keyframes
+        "新增画中画", "混合模式" -> R.drawable.ic_editor_pip
+        "画面" -> R.drawable.ic_editor_fullscreen
+        "蒙版", "色度键" -> R.drawable.ic_editor_mask
+        "画面特效", "人物特效", "氛围特效", "动感特效", "超燃预设" -> R.drawable.ic_editor_fx
+        "转换" -> R.drawable.ic_editor_fullscreen
+        "预设转场" -> R.drawable.ic_editor_trans
+        "滤镜库", "LUT" -> R.drawable.ic_editor_filter
+        "参数调节", "羽化", "自定义" -> R.drawable.ic_editor_adjust
+        "重置全部" -> R.drawable.ic_editor_undo
+        "9:16", "16:9", "1:1", "3:4", "4:3", "2.35:1" -> R.drawable.ic_editor_ratio
+        "颜色", "模糊", "画布样式", "填充", "深度图" -> R.drawable.ic_editor_bg
+        else -> R.drawable.ic_editor_clip
+    }
 }
