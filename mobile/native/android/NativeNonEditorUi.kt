@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import kotlin.math.PI
 import kotlin.math.cos
@@ -909,7 +910,11 @@ private data class NativeStorageSummary(
     Column(Modifier.fillMaxWidth().background(NcSurface, RoundedCornerShape(12.dp)).padding(14.dp)) {
         Row(
             Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
-                .clickable(role = Role.Button, onClick = onClick),
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics {
+                    contentDescription = title
+                    stateDescription = if (expanded) "已展开" else "已折叠"
+                },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
