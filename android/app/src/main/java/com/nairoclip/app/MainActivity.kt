@@ -510,6 +510,13 @@ class MainActivity : AppCompatActivity() {
             pendingEditorPageLoad = true
             nativeComposeView.visibility = android.view.View.GONE
             webView.visibility = android.view.View.GONE
+            if (request.templateId?.isNotBlank() == true && !result.hasPartialImportFailure) {
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    result.message,
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
             if (result.hasPartialImportFailure) {
                 android.widget.Toast.makeText(
                     this@MainActivity,
