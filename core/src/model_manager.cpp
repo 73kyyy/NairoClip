@@ -131,7 +131,7 @@ std::vector<ModelInfo> makeCatalog() {
     addPending("pp_ocrv6_small_fp16", "PP-OCRv6 Small (Det+Rec)", "BLOCKED: Apache-2.0 code/weights declared, but exact archive hashes, ONNX FP16 export, recognition dictionary and training-data provenance remain unresolved",
                ModelCapability::Ocr, false);
     addPending("david_base_soft_foreground_fp16", "DAViD Base Soft Foreground", "BLOCKED: MIT model card and CDLA-Permissive-2.0 SynthHuman data identified, but the declared pretrained backbone identity/license/data lineage is unresolved; FP16 conversion and mobile performance unverified",
-               ModelCapability::MattingBasic, false);
+               ModelCapability::MattingBasic, true);
     addPending("david_base_relative_depth_fp16", "DAViD Base Relative Depth", "BLOCKED: MIT model card and CDLA-Permissive-2.0 SynthHuman data identified, but the declared pretrained backbone identity/license/data lineage is unresolved; FP16 conversion and mobile performance unverified",
                ModelCapability::Depth, true);
     addPending("qwen3_asr_06b_q8_0", "Qwen3-ASR 0.6B Q8_0", "BLOCKED: Apache-2.0 model and two GGUF files are pinned; complete training-corpus/rightsholder ledger is not disclosed; llama.cpp b12760 adapter and Android/iOS device validation remain pending",
