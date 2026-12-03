@@ -76,6 +76,7 @@ while IFS= read -r item; do
   runtime_revision="$(jq -r '.runtime_revision // empty' <<<"$item")"
   source_model_revision="$(jq -r '.source_model_revision // empty' <<<"$item")"
   precision="$(jq -r '.precision // empty' <<<"$item")"
+  storage_precision="$(jq -r '.storage_precision // empty' <<<"$item")"
   license="$(jq -r '.license // empty' <<<"$item")"
   license_url="$(jq -r '.license_url // empty' <<<"$item")"
   attribution_text="$(jq -r '.attribution_text // empty' <<<"$item")"
@@ -110,13 +111,14 @@ while IFS= read -r item; do
   case "$artifact_format" in
     onnx)
       [[ "$precision" == "fp16" ]] || die "ONNX 模型必须声明 FP16 图计算：$model_id/$rel"
+      [[ "$storage_precision" == "fp16" || "$storage_precision" == "fp32" ]] || die "ONNX storage_precision 必须为 fp16/fp32：$model_id/$rel"
       [[ "$opset" =~ ^[0-9]+$ ]] && (( opset > 0 )) || die "ONNX opset 无效：$model_id/$rel"
       [[ "$input_count" =~ ^[0-9]+$ ]] && (( input_count > 0 )) || die "ONNX 模型输入签名缺失：$model_id/$rel"
       [[ "$output_count" =~ ^[0-9]+$ ]] && (( output_count > 0 )) || die "ONNX 模型输出签名缺失：$model_id/$rel"
       [[ -z "$artifact_role" ]] || die "ONNX artifact 不允许声明 GGUF artifact_role：$model_id/$rel"
       ;;
     gguf)
-      [[ "$precision" == "q8_0" ]] || die "GGUF 模型必须声明 Q8_0 量化：$model_id/$rel"
+      [[ "$precision" == "q8_0" && "$storage_precision" == "q8_0" ]] || die "GGUF 模型必须声明 Q8_0 precision/storage_precision：$model_id/$rel"
       [[ "$artifact_role" =~ ^(weights|audio_projector|auxiliary)$ ]] || die "GGUF artifact_role 无效：$model_id/$rel"
       [[ "$runtime_version" == llama.cpp-* ]] || die "GGUF 必须固定 llama.cpp 运行时版本：$model_id/$rel"
       [[ "$runtime_revision" =~ ^[a-fA-F0-9]{7,64}$ ]] || die "GGUF 必须固定 llama.cpp 源码 commit：$model_id/$rel"
