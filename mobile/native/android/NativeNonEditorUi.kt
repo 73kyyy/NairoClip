@@ -1017,8 +1017,9 @@ private data class NativeTemplateSummary(
     var loadError by remember { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("全部") }
+    var retryKey by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(engineBridge, refreshKey) {
+    LaunchedEffect(engineBridge, refreshKey, retryKey) {
         loading = true
         loadError = null
         templates = emptyList()
@@ -1080,7 +1081,10 @@ private data class NativeTemplateSummary(
         NcAction("使用本机素材创作", onFill)
         when {
             loading -> NcMutedText("正在读取本机模板目录…")
-            loadError != null -> NcMutedText(loadError!!)
+            loadError != null -> {
+                NcMutedText(loadError!!)
+                NcAction("重试读取模板目录") { retryKey++ }
+            }
             templates.isEmpty() -> NcMutedText("本机模板目录为空，当前没有可用模板。")
             else -> {
                 OutlinedTextField(
