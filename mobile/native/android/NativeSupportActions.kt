@@ -130,8 +130,17 @@ object NativeSupportActions {
         val errorMessage: String? = null
     )
 
-    fun shareCrashLogResult(context: Context): CrashLogShareResult {
-        val read = readCrashLogResult(context)
+    fun shareCrashLogResult(context: Context): CrashLogShareResult =
+        shareCrashLogContent(context, readCrashLogResult(context))
+
+    /**
+     * Opens the chooser for an already-read log. Compose callers can perform
+     * disk I/O on Dispatchers.IO and keep only the Activity launch on Main.
+     */
+    fun shareCrashLogContent(
+        context: Context,
+        read: CrashLogReadResult
+    ): CrashLogShareResult {
         if (!read.available) {
             return CrashLogShareResult(
                 logAvailable = false,
