@@ -48,8 +48,9 @@ class SelectedPretrainedModelsLockTests(unittest.TestCase):
         capacity = self.lock["capacityAssessment"]
         max_bytes = self.lock["policy"]["maxCombinedInstalledBytes"]
         subtotal = capacity["reportedBytesForDaviDBasePairAndQwenQ8Pair"]
-        self.assertEqual(capacity["remainingBytesUnder1_8GiB"], max_bytes - subtotal)
-        self.assertEqual(capacity["assessment"], "NOT_DEMONSTRATED_TO_FIT")
+        self.assertEqual(capacity["remainingBytesUnder1_8GB"], max_bytes - subtotal)
+        self.assertEqual(capacity["assessment"], "SOURCE_ARTIFACT_SUBTOTAL_EXCEEDS_BUDGET_BEFORE_CONVERSION")
+        self.assertLess(capacity["remainingBytesUnder1_8GB"], 0)
 
 
 if __name__ == "__main__":
