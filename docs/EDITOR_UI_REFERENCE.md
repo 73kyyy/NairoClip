@@ -17,7 +17,7 @@ The saved screenshot is the complete editor UI specification, not a starting poi
 - Do not resize, reposition, restyle, replace, add, or remove any control outside that bottom category toolbar.
 - Do not change the top share/export controls, preview frame or expand control, quick-action circles, timeline/ruler/readout, track controls, playhead, transport buttons, spacings, or region heights.
 - The bottom category toolbar may use horizontal scrolling to expose the repository's complete L1/L2 feature inventory. Keep its placement and allotted region from the screenshot; do not borrow space from other regions.
-- L1 categories and L2 actions must follow the existing repository feature definitions and order. Every L2 action must open a native Compose panel presentation; when its command/state path is not yet wired, render the native UI-only panel with controls disabled rather than falling back merely to display a WebView panel. Keep legacy fallback for runtime actions outside this L2 presentation layer until their native command paths are complete.
+- L1 categories and L2 actions must follow the existing repository feature definitions and order. Every L2 action must remain within the native Compose route: immediate actions use an available native command, panel actions open native L3 UI, and actions without a native command show a disabled presentation-only native panel rather than falling back merely to display a WebView panel. Keep legacy fallback for runtime actions outside this L2 presentation layer until their native command paths are complete.
 - The reference PNG is immutable. Never edit, crop, redraw, overwrite, or replace it.
 
 ## Layout invariants
@@ -92,7 +92,7 @@ The first-level category list in `mobile/assets/editor.js` is the authoritative 
 
 The native toolbar now exposes these same 13 first-level categories in that order. Existing native-only controls (such as animation/keyframe, transform parameters, and native effect panels) remain reachable as additional second-level entries rather than being removed when the legacy feature taxonomy is restored.
 
-All 61 repository-defined L2 entries now have a native Compose presentation route. When an existing native host callback and specialized panel are available, that implementation remains preferred. Otherwise, the L2 entry opens a native presentation-only L3 panel rather than switching to the WebView merely to display the panel. Presentation-only controls remain disabled until the separate real-interaction/state phase connects each control to its authoritative host/engine command. This is UI coverage, not a claim that the corresponding feature is operational.
+All 61 repository-defined L2 entries now have a native Compose route. Existing immediate native commands and specialized panels remain preferred when their callbacks are available. Otherwise, the L2 entry opens a native presentation-only L3 panel rather than switching to the WebView merely to display the panel. Presentation-only controls remain disabled until the separate real-interaction/state phase connects each control to its authoritative host/engine command. This is UI coverage, not a claim that the corresponding feature is operational.
 
 
 ## Typed native quick-action callback contract
