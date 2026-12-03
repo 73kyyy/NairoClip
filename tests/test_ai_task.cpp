@@ -121,25 +121,20 @@ NC_TEST(AiTask, FeatureParse) {
 
 NC_TEST(AiTask, CandidateModelMappingIsExplicitAndFailClosed) {
     std::vector<std::string> modelIds;
-    const struct Candidate { AiFeatureType feature; const char* id; } candidates[] = {
-        {AiFeatureType::SuperResolution, "real_esrgan_x4plus_fp16"},
-        {AiFeatureType::DepthMap, "depth_anything_3_small_fp16"},
-        {AiFeatureType::SpeechToSubtitle, "x_asr_zh_en_zipformer2"},
-        {AiFeatureType::AudioDenoise, "gtcrn_fp16"},
-        {AiFeatureType::Ocr, "pp_ocrv6_small_fp16"},
-        {AiFeatureType::PointTracking, "tapnextpp_512_fp16"},
-        {AiFeatureType::VideoSuperResolution, "nanovsr_644k_fp16"},
-    };
-    for (const Candidate& candidate : candidates) {
-        NC_CHECK(aiFeatureCandidateModelIds(candidate.feature, modelIds));
-        NC_CHECK_EQ(modelIds.size(), std::size_t(1));
-        if (modelIds.size() == 1) NC_CHECK_EQ(modelIds[0], std::string(candidate.id));
+    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::Ocr, modelIds));
+    NC_CHECK_EQ(modelIds.size(), std::size_t(1));
+    if (modelIds.size() == 1) {
+        NC_CHECK_EQ(modelIds[0], std::string("pp_ocrv6_small_fp16"));
     }
 
-    // Legacy/out-of-scope feature IDs remain ABI-compatible but expose no model.
+    // Selected models without final catalog/runtime bindings remain unavailable.
+    // Classical KLT and ORB-SfM-PnP must not be exposed as model downloads.
     const AiFeatureType unsupported[] = {
-        AiFeatureType::FrameInterpolation, AiFeatureType::StemSeparation,
-        AiFeatureType::ObjectSegmentation, AiFeatureType::ObjectDetection,
+        AiFeatureType::FrameInterpolation, AiFeatureType::SuperResolution,
+        AiFeatureType::StemSeparation, AiFeatureType::DepthMap,
+        AiFeatureType::SpeechToSubtitle, AiFeatureType::AudioDenoise,
+        AiFeatureType::ObjectSegmentation, AiFeatureType::PointTracking,
+        AiFeatureType::ObjectDetection, AiFeatureType::VideoSuperResolution,
         AiFeatureType::AiColorGrading, AiFeatureType::MotionCompensation,
         AiFeatureType::None, AiFeatureType::Matting, AiFeatureType::SubtitleTranslate,
         AiFeatureType::Tts, AiFeatureType::CameraTracking, AiFeatureType::ReferenceEdit};
@@ -151,34 +146,18 @@ NC_TEST(AiTask, CandidateModelMappingIsExplicitAndFailClosed) {
 }
 
 NC_TEST(AiTask, CandidateMappingsResolveToPendingCatalogEntries) {
-    struct Mapping {
-        AiFeatureType feature;
-        ModelCapability capability;
-    };
-    const Mapping mappings[] = {
-        {AiFeatureType::SuperResolution, ModelCapability::SuperResolution},
-        {AiFeatureType::DepthMap, ModelCapability::Depth},
-        {AiFeatureType::SpeechToSubtitle, ModelCapability::SpeechToText},
-        {AiFeatureType::AudioDenoise, ModelCapability::AudioDenoise},
-        {AiFeatureType::Ocr, ModelCapability::Ocr},
-        {AiFeatureType::PointTracking, ModelCapability::PointTracking},
-        {AiFeatureType::VideoSuperResolution, ModelCapability::VideoSuperResolution},
-    };
+    std::vector<std::string> modelIds;
+    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::Ocr, modelIds));
+    NC_CHECK_EQ(modelIds.size(), std::size_t(1));
+    if (modelIds.size() != 1) return;
 
-    for (const Mapping& mapping : mappings) {
-        std::vector<std::string> modelIds;
-        NC_CHECK(aiFeatureCandidateModelIds(mapping.feature, modelIds));
-        NC_CHECK_EQ(modelIds.size(), std::size_t(1));
-        if (modelIds.size() != 1) continue;
-        const ModelInfo* model = findBuiltinModel(modelIds.front());
-        NC_CHECK(model != nullptr);
-        if (model == nullptr) continue;
-        NC_CHECK_EQ(static_cast<int>(model->capability),
-                    static_cast<int>(mapping.capability));
-        NC_CHECK_EQ(model->sizeBytes, std::int64_t(0));
-        NC_CHECK_EQ(model->version, std::string("pending-artifact-validation"));
-        NC_CHECK(!model->sizeExact);
-    }
+    const ModelInfo* model = findBuiltinModel(modelIds.front());
+    NC_CHECK(model != nullptr);
+    if (model == nullptr) return;
+    NC_CHECK_EQ(static_cast<int>(model->capability), static_cast<int>(ModelCapability::Ocr));
+    NC_CHECK_EQ(model->sizeBytes, std::int64_t(0));
+    NC_CHECK_EQ(model->version, std::string("pending-artifact-validation"));
+    NC_CHECK(!model->sizeExact);
 }
 
 NC_TEST(AiTask, NetworkRequirementMatchesDocument) {
