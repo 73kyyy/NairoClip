@@ -55,7 +55,7 @@ Every production artifact must have:
 8. Runtime compatibility evidence. The signed manifest now supports ONNX FP16 and GGUF Q8_0 as distinct formats. GGUF artifacts require an explicitly pinned llama.cpp runtime and role-tagged multi-file set; format support alone does not mean the runtime has been integrated or the model is approved.
 9. Identical model bytes and SHA-256 on Android and iOS.
 10. Measured latency, peak memory, thermal/long-session stability, task-quality benchmarks and real-device validation.
-11. The distributable APK itself no greater than 500,000,000 bytes (500 MB decimal).\n12. Actual combined installed app plus all model files no greater than 1.8 GiB.
+11. The distributable APK itself no greater than 500,000,000 bytes (500 MB decimal).\n12. Actual combined installed app plus all model files no greater than 1,800,000,000 bytes (1.8 GB decimal).
 
 Until every gate is satisfied, the artifact must remain unavailable in the signed production manifest and must not be downloaded, installed or used for inference by release builds.
 
@@ -103,9 +103,9 @@ Required implementation work remains:
 The currently published unconverted size figures already create a severe budget constraint:
 - DAViD Base soft foreground + Base relative depth: about 856.84 MB combined.
 - Qwen3-ASR Q8_0 weights + required Q8_0 audio projector: about 1,019 MB combined.
-- These four files alone total about 1,875.84 MB, leaving only about 56.9 MB under the 1.8 GiB (1,932.7 MB) installed-app-plus-model ceiling. That remainder is before NERVE, GaterV3, BSRNN, PP-OCRv6, the APK, runtime libraries, and sidecars.
+- These four files alone total about 1,875.84 MB, exceeding the 1.8 GB (1,800 MB) installed-app-plus-model ceiling by about 75.84 MB. This is before NERVE, GaterV3, BSRNN, PP-OCRv6, the APK, runtime libraries, and sidecars.
 - Therefore the selected set is **not yet demonstrated to fit**. A measured FP16-compute conversion of both DAViD Base models may reduce the total substantially, but no 50% size reduction is assumed. Qwen's selected Q8_0 pair is not to be silently changed to a smaller quantization.
-- The final decision must use exact downloaded/converted file bytes and the actual APK/runtime footprint. If the locked set still exceeds the limit, report the conflict rather than quietly removing a model or relaxing the 1.8 GiB cap.
+- The final decision must use exact downloaded/converted file bytes and the actual APK/runtime footprint. If the locked set still exceeds the limit, report the conflict rather than quietly removing a model or relaxing the 1.8 GB decimal cap.
 
 ## Runtime and delivery policy
 
@@ -113,7 +113,7 @@ The currently published unconverted size figures already create a severe budget 
 - Do not download or package a model until the exact artifact passes the admission gates above.
 - Keep signed-manifest verification, immutable revision pinning, SHA-256 validation and fail-closed behavior.
 - CC-BY-4.0 model attribution is mandatory in the manifest and distribution notices.
-- Keep the APK at or below 500,000,000 bytes (500 MB decimal).\n- Keep the combined installed-app-plus-all-models budget at or below 1.8 GiB.
+- Keep the APK at or below 500,000,000 bytes (500 MB decimal).\n- Keep the combined installed-app-plus-all-models budget at or below 1.8 GB decimal.
 - Keep the same model file bytes on Android and iOS wherever the selected runtime supports the format.
 - No production model binaries are added to Git. Model payloads remain outside the repository and are staged only from a reviewed signed manifest.
 
