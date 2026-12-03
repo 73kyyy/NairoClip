@@ -39,20 +39,20 @@ enum class ModelCapability {
     /// 智能抠像（高精度版）——**当前无模型文件，目录里也不列该条目**。
     /// 保留枚举：序列化(.nclip)与 C ABI 用整数值，删掉会让老工程解析失败。
     MattingHighPrecision = 2,
-    SpeechToText = 3,          ///< 语音转字幕（Whisper 中文优化）
+    SpeechToText = 3,          ///< 语音转字幕（当前选定方向：Qwen3-ASR 中英文；权重仍待准入）
     FrameInterpolation = 4,    ///< 光流补帧——Pro（文档 7.6）
-    SuperResolution = 5,       ///< 图片超分；当前新目录中的 x4 模型为 Pro
+    SuperResolution = 5,       ///< 图片超分（当前选定方向：NERVE；权重仍待准入）
     Tts = 6,                   ///< 智能配音（TTS；合规标识见 ai_label）
     StemSeparation = 7,        ///< 人声/伴奏分离——当前模型为 Pro
     Translation = 8,           ///< 字幕翻译
-    Depth = 9,                 ///< 深度估计——当前目录模型为 Pro
-    AudioDenoise = 10,         ///< 音频降噪
+    Depth = 9,                 ///< 深度估计（当前选定方向：DAViD Base Relative Depth；权重仍待准入）
+    AudioDenoise = 10,         ///< 音频降噪（当前选定方向：BSRNN；权重仍待准入）
     Ocr = 11,                  ///< OCR 文字识别
     VideoSuperResolution = 12, ///< 视频时序超分
     ObjectSegmentation = 13,  ///< 视频对象分割/遮罩
-    PointTracking = 14,        ///< 多点目标跟踪
+    PointTracking = 14,        ///< 多点目标跟踪（当前选定方向：OpenCV KLT 传统算法）
     ObjectDetection = 15,      ///< 人体/通用目标检测
-    CameraTracking3D = 16,     ///< 3D 摄像机跟踪（COLMAP 工具链）
+    CameraTracking3D = 16,     ///< 3D 摄像机跟踪（当前选定方向：ORB-SfM-PnP 传统算法）
     ColorGrading = 17,         ///< AI 智能调色（DeepLPF）。
     OpticalFlow = 18,          ///< AI 运动补偿/光流校正（NeuFlow v2）。
 };
