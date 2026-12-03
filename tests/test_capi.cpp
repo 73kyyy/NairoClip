@@ -983,7 +983,7 @@ NC_TEST(Capi, ModelCatalogAndInfo) {
     } catalogExpected[] = {
         {"nerve_4x_fp16", 20, 0}, {"gaterv3_restore_fp16", 19, 0},
         {"bsrnn_urgent25_commercial_fp16", 10, 0}, {"pp_ocrv6_small_fp16", 11, 0},
-        {"david_base_soft_foreground_fp16", 1, 0},
+        {"david_base_soft_foreground_fp16", 1, 1},
         {"david_base_relative_depth_fp16", 9, 1}, {"qwen3_asr_06b_q8_0", 3, 0},
     };
     for (const auto& entry : catalogExpected) {
