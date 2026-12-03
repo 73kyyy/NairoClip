@@ -177,6 +177,8 @@ const char* modelCapabilityName(ModelCapability capability) {
         case ModelCapability::CameraTracking3D: return "camera_tracking_3d";
         case ModelCapability::ColorGrading: return "color_grading";
         case ModelCapability::OpticalFlow: return "optical_flow";
+        case ModelCapability::ImageVideoDenoise: return "image_video_denoise";
+        case ModelCapability::ImageVideoSuperResolution: return "image_video_super_resolution";
     }
     return "none";
 }
@@ -192,7 +194,8 @@ bool modelCapabilityFromString(const char* text, ModelCapability& out) {
         ModelCapability::VideoSuperResolution, ModelCapability::ObjectSegmentation,
         ModelCapability::PointTracking, ModelCapability::ObjectDetection,
         ModelCapability::CameraTracking3D, ModelCapability::ColorGrading,
-        ModelCapability::OpticalFlow};
+        ModelCapability::OpticalFlow, ModelCapability::ImageVideoDenoise,
+        ModelCapability::ImageVideoSuperResolution};
     for (ModelCapability capability : all) {
         if (equalsIgnoreCase(text, modelCapabilityName(capability))) {
             out = capability;
