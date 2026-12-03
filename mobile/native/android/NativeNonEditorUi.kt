@@ -81,6 +81,7 @@ private enum class NcRoute {
 @Composable
 fun NativeNonEditorUi(
     refreshKey: Int = 0,
+    engineBridge: NativeEngineBridge? = null,
     onOpenEditor: (NativeEditorLaunchRequest) -> Unit
 ) {
     var route by rememberSaveable { mutableStateOf(NcRoute.HOME) }
@@ -274,6 +275,8 @@ fun NativeNonEditorUi(
                 }
                 NcRoute.MEMBERSHIP -> MembershipScreen(selectedPlan, { selectedPlan = it }, { route = NcRoute.SETTINGS })
                 NcRoute.TEMPLATES -> TemplatesScreen(
+                    engineBridge = engineBridge,
+                    refreshKey = refreshKey,
                     onBack = { route = NcRoute.HOME },
                     onFill = { route = NcRoute.FILL }
                 )
@@ -954,23 +957,136 @@ private data class NativeStorageSummary(
     }
 }
 
-@Composable private fun TemplatesScreen(onBack: () -> Unit, onFill: () -> Unit) =
-    SimplePage("AI 模板剪辑", onBack) {
-        NcMutedText("模板服务尚未接入，当前无法加载、筛选或填充模板。你仍可选择本机素材创建工程。")
-        NcAction("使用本机素材创作", onFill)
-        Spacer(Modifier.height(12.dp))
-        Box(
-            Modifier.fillMaxWidth().defaultMinSize(minHeight = 144.dp)
-                .background(NcSurface, RoundedCornerShape(12.dp)).padding(16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("模板库为空", fontWeight = FontWeight.SemiBold)
-                NcMutedText("当前没有可用的用户模板")
-                NcMutedText("不会展示预置或样例素材")
+private data class NativeTemplateSummary(
+    val id: String,
+    val name: String,
+    val category: String,
+    val slotCount: Int,
+    val totalDurationUs: Long,
+    val musicHint: String
+)
+
+@Composable private fun TemplatesScreen(
+    engineBridge: NativeEngineBridge?,
+    refreshKey: Int,
+    onBack: () -> Unit,
+    onFill: () -> Unit
+) {
+    var templates by remember { mutableStateOf(emptyList<NativeTemplateSummary>()) }
+    var loading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("全部") }
+
+    LaunchedEffect(engineBridge, refreshKey) {
+        loading = true
+        loadError = null
+        templates = emptyList()
+        if (engineBridge == null) {
+            loadError = "原生引擎不可用，无法读取模板目录。"
+            loading = false
+        } else {
+            try {
+                val loaded = withContext(Dispatchers.IO) {
+                    val response = org.json.JSONObject(engineBridge.call("nc_template_list", "{}"))
+                    check(response.optBoolean("ok")) {
+                        response.optString("message").ifBlank { "引擎未能读取模板目录" }
+                    }
+                    val raw = response.opt("result")
+                    val array = when (raw) {
+                        is org.json.JSONArray -> raw
+                        is String -> org.json.JSONArray(raw)
+                        else -> org.json.JSONArray()
+                    }
+                    buildList {
+                        for (index in 0 until array.length()) {
+                            val item = array.optJSONObject(index) ?: continue
+                            val id = item.optString("id").trim()
+                            if (id.isEmpty()) continue
+                            add(
+                                NativeTemplateSummary(
+                                    id = id,
+                                    name = item.optString("name").ifBlank { id },
+                                    category = item.optString("category").ifBlank { "未分类" },
+                                    slotCount = item.optInt("slotCount").coerceAtLeast(0),
+                                    totalDurationUs = item.optLong("totalDurationUs").coerceAtLeast(0L),
+                                    musicHint = item.optString("musicHint")
+                                )
+                            )
+                        }
+                    }
+                }
+                templates = loaded
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                loadError = "读取模板失败：${error.message ?: "未知错误"}"
+                android.util.Log.w("NcTemplates", "Unable to load native template catalog", error)
+            } finally {
+                loading = false
             }
         }
     }
+
+    val categories = listOf("全部") + templates.map { it.category }.distinct()
+    val filtered = templates.filter { item ->
+        (category == "全部" || item.category == category) &&
+            (query.isBlank() || listOf(item.name, item.category, item.musicHint)
+                .any { it.contains(query.trim(), ignoreCase = true) })
+    }
+
+    SimplePage("AI 模板剪辑", onBack) {
+        NcMutedText("模板信息来自本机引擎目录；不会展示虚构封面或样例模板。")
+        NcAction("使用本机素材创作", onFill)
+        when {
+            loading -> NcMutedText("正在读取本机模板目录…")
+            loadError != null -> NcMutedText(loadError!!)
+            templates.isEmpty() -> NcMutedText("本机模板目录为空，当前没有可用模板。")
+            else -> {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it.take(80) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("搜索模板") },
+                    placeholder = { Text("名称、分类或音乐提示") }
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    categories.forEach { item ->
+                        NcChoice(category == item, item) { category = item }
+                    }
+                }
+                Text("显示 ${filtered.size} / ${templates.size} 个模板", color = NcMuted, fontSize = 12.sp)
+                if (filtered.isEmpty()) {
+                    NcMutedText("没有匹配的模板，请调整搜索词或分类。")
+                } else {
+                    filtered.forEach { item ->
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .background(NcSurface, RoundedCornerShape(12.dp))
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(item.name, color = NcText, fontWeight = FontWeight.SemiBold)
+                            Text(item.category, color = NcMuted, fontSize = 12.sp)
+                            Text(
+                                "${item.slotCount} 个镜头 · ${if (item.totalDurationUs > 0) "%.1f 秒".format(item.totalDurationUs / 1_000_000.0) else "时长未知"}",
+                                color = NcMuted,
+                                fontSize = 12.sp
+                            )
+                            if (item.musicHint.isNotBlank()) NcMutedText("音乐提示：${item.musicHint}")
+                            NcMutedText("模板填充与生成工作流尚未接入原生页面，当前仅展示引擎真实目录。")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable private fun LegalDocumentScreen(docId: String, title: String, onBack: () -> Unit) {
     val context = LocalContext.current
