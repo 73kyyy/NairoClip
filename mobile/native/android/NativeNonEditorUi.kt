@@ -284,6 +284,7 @@ fun NativeNonEditorUi(
                     onToggleAsset = { file ->
                         selectedMediaFiles = if (file in selectedMediaFiles) selectedMediaFiles - file else selectedMediaFiles + file
                     },
+                    onSetSelection = { selectedMediaFiles = it.distinct() },
                     onImport = { mediaPicker.launch(arrayOf("video/*", "image/*", "audio/*")) },
                     onContinue = {
                         route = NcRoute.HOME
@@ -647,6 +648,7 @@ fun NativeNonEditorUi(
     selectedFiles: List<String>,
     importStatus: String,
     onToggleAsset: (String) -> Unit,
+    onSetSelection: (List<String>) -> Unit,
     onImport: () -> Unit,
     onContinue: () -> Unit,
     onCreateEmpty: () -> Unit,
@@ -679,7 +681,25 @@ fun NativeNonEditorUi(
             }
             matchesType && (searchText.isBlank() || asset.displayName.contains(searchText.trim(), ignoreCase = true))
         }
-        Text("显示 ${filteredAssets.size} / ${assets.size} 个素材", color = NcMuted, fontSize = 12.sp)
+        val visibleFiles = filteredAssets.map { it.fileName }
+        val allVisibleSelected = visibleFiles.isNotEmpty() && visibleFiles.all { it in selectedFiles }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("显示 ${filteredAssets.size} / ${assets.size} 个素材", color = NcMuted, fontSize = 12.sp)
+            if (filteredAssets.isNotEmpty()) {
+                TextButton(onClick = {
+                    onSetSelection(
+                        if (allVisibleSelected) selectedFiles - visibleFiles.toSet()
+                        else (selectedFiles + visibleFiles).distinct()
+                    )
+                }) {
+                    Text(if (allVisibleSelected) "取消选中当前结果" else "全选当前结果", color = NcText)
+                }
+            }
+        }
         if (filteredAssets.isEmpty()) {
             NcMutedText("没有符合当前搜索和类型筛选条件的素材。")
         } else {
