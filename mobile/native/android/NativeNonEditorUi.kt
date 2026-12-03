@@ -849,12 +849,12 @@ fun NativeNonEditorUi(
                                 .background(NcSurface2, RoundedCornerShape(8.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            NcMutedText("待填充")
+                            NcMutedText("自动匹配")
                         }
                     }
                 }
             }
-            NcMutedText("槽位逐项分配、替换与自动填充将在下一阶段接入；当前不会伪造已完成的槽位映射。")
+            NcMutedText("本机引擎会按模板规则自动匹配镜头槽位；当前页面不显示逐槽位预览或手动替换结果。")
         }
     }
     NcMutedText("没有预置或样例素材。导入的文件仅保存在本机应用私有目录。")
@@ -935,10 +935,12 @@ fun NativeNonEditorUi(
         }
     }
     NcMutedText("已选择 ${selectedFiles.size} 个素材。筛选不会清除已选项；选择的文件会随新建项目请求交给编辑器宿主。")
-    if (selectedFiles.isNotEmpty() && templateName == null) {
-        NcAction("使用所选素材继续创作（${selectedFiles.size}）", onContinue)
-    } else if (selectedFiles.isNotEmpty()) {
-        NcMutedText("素材已选择。槽位映射能力接入前，可先创建普通项目继续编辑。")
+    if (selectedFiles.isNotEmpty()) {
+        NcAction(
+            if (templateName != null) "套用模板并进入编辑器（${selectedFiles.size}）"
+            else "使用所选素材继续创作（${selectedFiles.size}）",
+            onContinue
+        )
     } else {
         NcMutedText("选择至少一个素材后，可将素材交给编辑器宿主继续创作。")
     }
@@ -1103,8 +1105,7 @@ private data class NativeStorageSummary(
             NcAction("登录 / 账号管理", onLogin)
         }
         NcAccordion("账号与安全", expandedGroup == "account", { onToggleGroup("account") }) {
-            NcMutedText("账号状态以服务端会话验证结果为准。")
-            NcAction("登录 / 账号管理", onLogin)
+            NcMutedText("当前未建立经服务端验证的登录会话；手机号绑定、账号资料和安全操作将在认证服务接入后显示。")
         }
         NcAccordion("会员与权益", expandedGroup == "membership", { onToggleGroup("membership") }) {
             NcAction("查看会员方案", onMembership)
