@@ -697,10 +697,18 @@ fun NativeNonEditorUi(
                     Row(
                         Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp)
                             .background(if (manageDrafts && selected) NcSurface2 else NcSurface, RoundedCornerShape(10.dp))
-                            .clickable(role = Role.Button) {
+                            .clickable(role = if (manageDrafts) Role.Checkbox else Role.Button) {
                                 if (manageDrafts) selectedDraftFiles =
                                     if (selected) selectedDraftFiles - draft.fileName else selectedDraftFiles + draft.fileName
                                 else onDraft(draft.fileName)
+                            }
+                            .semantics {
+                                contentDescription = "草稿：${draft.name}"
+                                stateDescription = if (manageDrafts) {
+                                    if (selected) "已选择" else "未选择"
+                                } else {
+                                    "打开草稿"
+                                }
                             }
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
