@@ -9,7 +9,7 @@
     "localInferenceOnly": true,
     "androidIosModelBytesIdentical": true,
     "maxApkBytes": 500000000,
-    "maxCombinedInstalledBytes": 1932735283,
+    "maxCombinedInstalledBytes": 1800000000,
     "commercialUseRequired": true,
     "redistributionAndDerivedWeightRightsRequired": true,
     "exactSourceRevisionAndSha256Required": true,
@@ -324,13 +324,14 @@
   ],
   "capacityAssessment": {
     "reportedBytesForDaviDBasePairAndQwenQ8Pair": 1875840000,
-    "remainingBytesUnder1_8GiB": 56895283,
-    "assessment": "NOT_DEMONSTRATED_TO_FIT",
+    "assessment": "SOURCE_ARTIFACT_SUBTOTAL_EXCEEDS_BUDGET_BEFORE_CONVERSION",
     "notes": [
       "Uses reported model-card sizes and is only a pre-conversion estimate",
+      "Two DAViD Base files plus the Qwen Q8_0 weights/projector pair total 1,875,840,000 bytes, already 75,840,000 bytes above the 1.8 GB decimal cap",
       "NERVE, GaterV3, BSRNN and PP-OCRv6 are not included in this subtotal",
       "DAViD FP16 conversion may reduce size but must be measured; no 50 percent reduction is assumed"
-    ]
+    ],
+    "remainingBytesUnder1_8GB": -75840000
   },
   "releaseGate": "NO_MODEL_IS_PRODUCTION_ENABLED_UNTIL_EACH_ARTIFACT_AND_ITS_COMPLETE_TRAINING_DATA_RIGHTS_PASS_THE_SIGNED_MANIFEST_GATE"
 }
