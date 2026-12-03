@@ -89,6 +89,10 @@ NC_TEST(AiTask, FeatureNamesMatchDocument) {
                 std::string("motion_compensation"));
     NC_CHECK_EQ(std::string(aiFeatureDisplayName(AiFeatureType::MotionCompensation)),
                 std::string("AI 运动补偿"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::ImageDenoise)), std::string("image_denoise"));
+    NC_CHECK_EQ(std::string(aiFeatureName(AiFeatureType::VideoDenoise)), std::string("video_denoise"));
+    NC_CHECK_EQ(std::string(aiFeatureDisplayName(AiFeatureType::ImageDenoise)), std::string("图片降噪"));
+    NC_CHECK_EQ(std::string(aiFeatureDisplayName(AiFeatureType::VideoDenoise)), std::string("视频降噪"));
 }
 
 NC_TEST(AiTask, FeatureParse) {
@@ -103,7 +107,9 @@ NC_TEST(AiTask, FeatureParse) {
     NC_CHECK(aiFeatureFromInt(16, feature) && feature == AiFeatureType::VideoSuperResolution);
     NC_CHECK(aiFeatureFromInt(17, feature) && feature == AiFeatureType::AiColorGrading);
     NC_CHECK(aiFeatureFromInt(18, feature) && feature == AiFeatureType::MotionCompensation);
-    NC_CHECK(!aiFeatureFromInt(19, feature));
+    NC_CHECK(aiFeatureFromInt(19, feature) && feature == AiFeatureType::ImageDenoise);
+    NC_CHECK(aiFeatureFromInt(20, feature) && feature == AiFeatureType::VideoDenoise);
+    NC_CHECK(!aiFeatureFromInt(21, feature));
     NC_CHECK(!aiFeatureFromInt(-1, feature));
     NC_CHECK(aiFeatureFromString("audio_denoise", feature) && feature == AiFeatureType::AudioDenoise);
     NC_CHECK(aiFeatureFromString("ocr", feature) && feature == AiFeatureType::Ocr);
@@ -121,23 +127,32 @@ NC_TEST(AiTask, FeatureParse) {
 
 NC_TEST(AiTask, CandidateModelMappingIsExplicitAndFailClosed) {
     std::vector<std::string> modelIds;
-    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::Ocr, modelIds));
-    NC_CHECK_EQ(modelIds.size(), std::size_t(1));
-    if (modelIds.size() == 1) {
-        NC_CHECK_EQ(modelIds[0], std::string("pp_ocrv6_small_fp16"));
+    const struct Candidate { AiFeatureType feature; const char* id; } selected[] = {
+        {AiFeatureType::SuperResolution, "nerve_4x_fp16"},
+        {AiFeatureType::VideoSuperResolution, "nerve_4x_fp16"},
+        {AiFeatureType::ImageDenoise, "gaterv3_restore_fp16"},
+        {AiFeatureType::VideoDenoise, "gaterv3_restore_fp16"},
+        {AiFeatureType::AudioDenoise, "bsrnn_urgent25_commercial_fp16"},
+        {AiFeatureType::Ocr, "pp_ocrv6_small_fp16"},
+        {AiFeatureType::Matting, "david_base_soft_foreground_fp16"},
+        {AiFeatureType::DepthMap, "david_base_relative_depth_fp16"},
+        {AiFeatureType::SpeechToSubtitle, "qwen3_asr_06b_q8_0"},
+    };
+    for (const Candidate& candidate : selected) {
+        NC_CHECK(aiFeatureCandidateModelIds(candidate.feature, modelIds));
+        NC_CHECK_EQ(modelIds.size(), std::size_t(1));
+        if (modelIds.size() == 1) NC_CHECK_EQ(modelIds[0], std::string(candidate.id));
     }
 
-    // Selected models without final catalog/runtime bindings remain unavailable.
-    // Classical KLT and ORB-SfM-PnP must not be exposed as model downloads.
+    // KLT and ORB-SfM-PnP are classical algorithms and have no model download.
+    // Legacy/out-of-scope feature IDs remain ABI-compatible but have no candidate.
     const AiFeatureType unsupported[] = {
-        AiFeatureType::FrameInterpolation, AiFeatureType::SuperResolution,
-        AiFeatureType::StemSeparation, AiFeatureType::DepthMap,
-        AiFeatureType::SpeechToSubtitle, AiFeatureType::AudioDenoise,
+        AiFeatureType::FrameInterpolation, AiFeatureType::StemSeparation,
+        AiFeatureType::SubtitleTranslate, AiFeatureType::Tts,
+        AiFeatureType::CameraTracking, AiFeatureType::ReferenceEdit,
         AiFeatureType::ObjectSegmentation, AiFeatureType::PointTracking,
-        AiFeatureType::ObjectDetection, AiFeatureType::VideoSuperResolution,
-        AiFeatureType::AiColorGrading, AiFeatureType::MotionCompensation,
-        AiFeatureType::None, AiFeatureType::Matting, AiFeatureType::SubtitleTranslate,
-        AiFeatureType::Tts, AiFeatureType::CameraTracking, AiFeatureType::ReferenceEdit};
+        AiFeatureType::ObjectDetection, AiFeatureType::AiColorGrading,
+        AiFeatureType::MotionCompensation, AiFeatureType::None};
     for (AiFeatureType feature : unsupported) {
         modelIds.emplace_back("stale-value");
         NC_CHECK(!aiFeatureCandidateModelIds(feature, modelIds));
@@ -146,24 +161,41 @@ NC_TEST(AiTask, CandidateModelMappingIsExplicitAndFailClosed) {
 }
 
 NC_TEST(AiTask, CandidateMappingsResolveToPendingCatalogEntries) {
-    std::vector<std::string> modelIds;
-    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::Ocr, modelIds));
-    NC_CHECK_EQ(modelIds.size(), std::size_t(1));
-    if (modelIds.size() != 1) return;
-
-    const ModelInfo* model = findBuiltinModel(modelIds.front());
-    NC_CHECK(model != nullptr);
-    if (model == nullptr) return;
-    NC_CHECK_EQ(static_cast<int>(model->capability), static_cast<int>(ModelCapability::Ocr));
-    NC_CHECK_EQ(model->sizeBytes, std::int64_t(0));
-    NC_CHECK_EQ(model->version, std::string("pending-artifact-validation"));
-    NC_CHECK(!model->sizeExact);
+    const struct Mapping {
+        AiFeatureType feature;
+        ModelCapability capability;
+    } mappings[] = {
+        {AiFeatureType::SuperResolution, ModelCapability::ImageVideoSuperResolution},
+        {AiFeatureType::VideoSuperResolution, ModelCapability::ImageVideoSuperResolution},
+        {AiFeatureType::ImageDenoise, ModelCapability::ImageVideoDenoise},
+        {AiFeatureType::VideoDenoise, ModelCapability::ImageVideoDenoise},
+        {AiFeatureType::AudioDenoise, ModelCapability::AudioDenoise},
+        {AiFeatureType::Ocr, ModelCapability::Ocr},
+        {AiFeatureType::Matting, ModelCapability::MattingBasic},
+        {AiFeatureType::DepthMap, ModelCapability::Depth},
+        {AiFeatureType::SpeechToSubtitle, ModelCapability::SpeechToText},
+    };
+    for (const Mapping& mapping : mappings) {
+        std::vector<std::string> modelIds;
+        NC_CHECK(aiFeatureCandidateModelIds(mapping.feature, modelIds));
+        NC_CHECK_EQ(modelIds.size(), std::size_t(1));
+        if (modelIds.size() != 1) continue;
+        const ModelInfo* model = findBuiltinModel(modelIds.front());
+        NC_CHECK(model != nullptr);
+        if (model == nullptr) continue;
+        NC_CHECK_EQ(static_cast<int>(model->capability), static_cast<int>(mapping.capability));
+        NC_CHECK_EQ(model->sizeBytes, std::int64_t(0));
+        NC_CHECK_EQ(model->version, std::string("pending-artifact-validation"));
+        NC_CHECK(!model->sizeExact);
+    }
 }
 
 NC_TEST(AiTask, NetworkRequirementMatchesDocument) {
-    // No approved local model binding: retain the legacy network/login policy.
-    NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::Matting));
-    NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::CameraTracking));
+    // Selected model/algorithm features run locally; app-wide authorization remains separate.
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::Matting));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::CameraTracking));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::ImageDenoise));
+    NC_CHECK(!aiFeatureRequiresNetwork(AiFeatureType::VideoDenoise));
     NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::SubtitleTranslate));
     NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::Tts));
     NC_CHECK(aiFeatureRequiresNetwork(AiFeatureType::ReferenceEdit));
