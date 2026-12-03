@@ -90,6 +90,7 @@ fun NativeNonEditorUi(
     var projectResolution by remember { mutableStateOf("1080P") }
     var projectFrameRate by remember { mutableStateOf("30") }
     var feedback by remember { mutableStateOf("") }
+    var feedbackKind by remember { mutableStateOf("功能异常") }
     var faqExpanded by remember { mutableStateOf(-1) }
     var drafts by remember { mutableStateOf(emptyList<NativeDraft>()) }
     var mediaAssets by remember { mutableStateOf(emptyList<NativeMediaAsset>()) }
@@ -300,9 +301,8 @@ fun NativeNonEditorUi(
                     }
                 }
                 NcRoute.FEEDBACK -> SimplePage("反馈与帮助", { route = NcRoute.SETTINGS }) {
-                    var kind by remember { mutableStateOf("功能异常") }
                     listOf("功能异常", "体验建议", "崩溃/闪退", "其他问题").forEach {
-                        NcChoice(kind == it, it) { kind = it }
+                        NcChoice(feedbackKind == it, it) { feedbackKind = it }
                     }
                     OutlinedTextField(feedback, { feedback = it }, label = { Text("问题描述") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
                     NcAction("准备反馈内容") {
@@ -312,7 +312,7 @@ fun NativeNonEditorUi(
                         } else {
                             val report = buildString {
                                 appendLine("=== NairoClip 意见反馈 ===")
-                                appendLine("类型：$kind")
+                                appendLine("类型：$feedbackKind")
                                 appendLine("系统：${android.os.Build.VERSION.RELEASE} / ${android.os.Build.MODEL}")
                                 appendLine("应用版本：${BuildConfig.VERSION_NAME}")
                                 appendLine("时间戳：${System.currentTimeMillis()}")
