@@ -86,7 +86,6 @@ fun NativeNonEditorUi(
     var route by rememberSaveable { mutableStateOf(NcRoute.HOME) }
     var expandedSettingGroup by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedPlan by rememberSaveable { mutableStateOf("monthly") }
-    var selectedCategory by rememberSaveable { mutableStateOf("全部") }
     var projectName by rememberSaveable { mutableStateOf("我的项目") }
     var projectAspectRatio by rememberSaveable { mutableStateOf("9:16") }
     var projectResolution by rememberSaveable { mutableStateOf("1080P") }
@@ -215,7 +214,7 @@ fun NativeNonEditorUi(
                     onSettings = { route = NcRoute.SETTINGS },
                     onAccount = { route = NcRoute.SETTINGS; expandedSettingGroup = "account" },
                     onCreate = { route = NcRoute.CREATE },
-                    onTemplates = { route = NcRoute.TEMPLATES; selectedCategory = "全部" },
+                    onTemplates = { route = NcRoute.TEMPLATES },
                     onReference = { NcNotice("参考仿剪工作流尚未接入") },
                     onBeat = { NcNotice("音乐卡点工作流尚未接入") },
                     onCutout = { NcNotice("智能抠像工作流尚未接入") },
@@ -270,8 +269,10 @@ fun NativeNonEditorUi(
                     NcMutedText("请返回登录方式页面；微信 / QQ 授权也需等待服务器会话验证服务接入后才能完成登录。")
                 }
                 NcRoute.MEMBERSHIP -> MembershipScreen(selectedPlan, { selectedPlan = it }, { route = NcRoute.SETTINGS })
-                NcRoute.TEMPLATES -> TemplatesScreen(selectedCategory, { selectedCategory = it },
-                    onBack = { route = NcRoute.HOME }, onFill = { route = NcRoute.FILL })
+                NcRoute.TEMPLATES -> TemplatesScreen(
+                    onBack = { route = NcRoute.HOME },
+                    onFill = { route = NcRoute.FILL }
+                )
                 NcRoute.FILL -> FillScreen(
                     assets = mediaAssets,
                     selectedFiles = selectedMediaFiles,
@@ -798,18 +799,11 @@ private data class NativeStorageSummary(
     }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable private fun TemplatesScreen(category: String, onCategory: (String) -> Unit, onBack: () -> Unit, onFill: () -> Unit) =
+@Composable private fun TemplatesScreen(onBack: () -> Unit, onFill: () -> Unit) =
     SimplePage("AI 模板剪辑", onBack) {
-        val categories = listOf("全部", "卡点", "动漫", "生活", "运动")
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            categories.forEach { NcChoice(category == it, it) { onCategory(it) } }
-        }
-        Spacer(Modifier.height(20.dp))
+        NcMutedText("模板服务尚未接入，当前无法加载、筛选或填充模板。你仍可选择本机素材创建工程。")
+        NcAction("使用本机素材创作", onFill)
+        Spacer(Modifier.height(12.dp))
         Box(
             Modifier.fillMaxWidth().defaultMinSize(minHeight = 144.dp)
                 .background(NcSurface, RoundedCornerShape(12.dp)).padding(16.dp),
