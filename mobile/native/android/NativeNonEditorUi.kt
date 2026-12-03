@@ -808,6 +808,7 @@ fun NativeNonEditorUi(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable private fun FillScreen(
     templateName: String?,
     slotCount: Int,
