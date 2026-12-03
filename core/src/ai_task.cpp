@@ -85,7 +85,7 @@ bool aiFeatureFromString(const char* text, AiFeatureType& out) {
     if (s == "tracking") { out = AiFeatureType::CameraTracking; return true; }
     if (s == "depth") { out = AiFeatureType::DepthMap; return true; }
     if (s == "reference" || s == "smart_edit") { out = AiFeatureType::ReferenceEdit; return true; }
-    if (s == "whisper" || s == "asr" || s == "subtitle") { out = AiFeatureType::SpeechToSubtitle; return true; }
+    if (s == "whisper" || s == "qwen3_asr" || s == "asr" || s == "subtitle") { out = AiFeatureType::SpeechToSubtitle; return true; }
     return false;
 }
 
