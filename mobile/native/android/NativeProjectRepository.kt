@@ -29,6 +29,28 @@ object NativeProjectRepository {
     }.getOrDefault(emptyList())
 
     /**
+     * Strict variant for UI surfaces that must distinguish an empty draft folder
+     * from an inaccessible or unenumerable app-private directory.
+     */
+    fun listDraftsStrict(context: Context): List<NativeDraft> {
+        val root = context.filesDir
+        check(root.isDirectory && root.canRead()) { "无法读取草稿目录" }
+        val files = requireNotNull(root.listFiles()) { "无法枚举草稿目录" }
+        return files.asSequence()
+            .filter { it.isFile && it.extension.equals("nclip", ignoreCase = true) }
+            .map { file ->
+                NativeDraft(
+                    name = file.nameWithoutExtension.ifBlank { "未命名草稿" },
+                    fileName = file.name,
+                    bytes = file.length(),
+                    modifiedAt = file.lastModified()
+                )
+            }
+            .sortedByDescending { it.modifiedAt }
+            .toList()
+    }
+
+    /**
      * Persist an engine-produced .nclip document atomically in the app-private draft root.
      * fileName must be a basename; callers cannot select an arbitrary path.
      */
