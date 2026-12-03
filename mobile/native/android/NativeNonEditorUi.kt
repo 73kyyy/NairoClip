@@ -107,6 +107,7 @@ fun NativeNonEditorUi(
     var mediaImportStatus by remember { mutableStateOf("") }
     var draftSearch by rememberSaveable { mutableStateOf("") }
     var diagnosticLog by remember { mutableStateOf<NativeSupportActions.CrashLogReadResult?>(null) }
+    var diagnosticBusy by rememberSaveable { mutableStateOf(false) }
     var confirmClearCrashLog by rememberSaveable { mutableStateOf(false) }
     var authStatus by remember { mutableStateOf("尚未登录") }
     val context = LocalContext.current
@@ -447,15 +448,33 @@ fun NativeNonEditorUi(
                     onBack = { route = NcRoute.LEGAL_INDEX }
                 )
                 NcRoute.DIAGNOSTICS -> SimplePage("诊断信息", { route = NcRoute.SETTINGS }) {
+                    if (diagnosticBusy) NcMutedText("正在处理诊断日志…")
                     NcAction("读取崩溃日志") {
-                        diagnosticLog = NativeSupportActions.readCrashLogResult(context)
-                        NcNotice(
-                            when {
-                                diagnosticLog?.available == false -> "诊断日志读取失败"
-                                diagnosticLog?.content.isNullOrBlank() -> "当前没有崩溃日志记录"
-                                else -> "已读取崩溃日志"
+                        if (!diagnosticBusy) {
+                            diagnosticBusy = true
+                            mediaImportScope.launch {
+                                try {
+                                    val result = withContext(Dispatchers.IO) {
+                                        NativeSupportActions.readCrashLogResult(context)
+                                    }
+                                    diagnosticLog = result
+                                    NcNotice(
+                                        when {
+                                            !result.available -> result.errorMessage ?: "诊断日志读取失败"
+                                            result.content.isBlank() -> "当前没有崩溃日志记录"
+                                            else -> "已读取崩溃日志"
+                                        }
+                                    )
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
+                                } catch (error: Exception) {
+                                    android.util.Log.w("NcDiagnostics", "Unable to read crash log", error)
+                                    NcNotice("诊断日志读取失败")
+                                } finally {
+                                    diagnosticBusy = false
+                                }
                             }
-                        )
+                        }
                     }
                     diagnosticLog?.let { result ->
                         NcMutedText(
@@ -467,18 +486,35 @@ fun NativeNonEditorUi(
                         )
                     }
                     NcAction("导出诊断日志") {
-                        val result = NativeSupportActions.shareCrashLogResult(context)
-                        NcNotice(
-                            when {
-                                !result.logAvailable -> result.errorMessage ?: "诊断日志读取失败"
-                                !result.hasContent -> "当前没有可导出的崩溃日志记录"
-                                result.chooserOpened -> "已打开系统分享面板；是否发送由你在系统面板中决定"
-                                else -> result.errorMessage ?: "无法打开系统分享面板"
+                        if (!diagnosticBusy) {
+                            diagnosticBusy = true
+                            mediaImportScope.launch {
+                                try {
+                                    val read = withContext(Dispatchers.IO) {
+                                        NativeSupportActions.readCrashLogResult(context)
+                                    }
+                                    val result = NativeSupportActions.shareCrashLogContent(context, read)
+                                    NcNotice(
+                                        when {
+                                            !result.logAvailable -> result.errorMessage ?: "诊断日志读取失败"
+                                            !result.hasContent -> "当前没有可导出的崩溃日志记录"
+                                            result.chooserOpened -> "已打开系统分享面板；是否发送由你在系统面板中决定"
+                                            else -> result.errorMessage ?: "无法打开系统分享面板"
+                                        }
+                                    )
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
+                                } catch (error: Exception) {
+                                    android.util.Log.w("NcDiagnostics", "Unable to share crash log", error)
+                                    NcNotice("导出诊断日志失败")
+                                } finally {
+                                    diagnosticBusy = false
+                                }
                             }
-                        )
+                        }
                     }
                     NcAction("清除崩溃日志") {
-                        confirmClearCrashLog = true
+                        if (!diagnosticBusy) confirmClearCrashLog = true
                     }
                 }
             }
@@ -493,14 +529,31 @@ fun NativeNonEditorUi(
                 confirmButton = {
                     TextButton(onClick = {
                         confirmClearCrashLog = false
-                        if (NativeSupportActions.clearCrashLog(context)) {
-                            diagnosticLog = NativeSupportActions.CrashLogReadResult(
-                                available = true,
-                                content = ""
-                            )
-                            NcNotice("崩溃日志已清除")
-                        } else {
-                            NcNotice("清除崩溃日志失败")
+                        if (!diagnosticBusy) {
+                            diagnosticBusy = true
+                            mediaImportScope.launch {
+                                try {
+                                    val cleared = withContext(Dispatchers.IO) {
+                                        NativeSupportActions.clearCrashLog(context)
+                                    }
+                                    if (cleared) {
+                                        diagnosticLog = NativeSupportActions.CrashLogReadResult(
+                                            available = true,
+                                            content = ""
+                                        )
+                                        NcNotice("崩溃日志已清除")
+                                    } else {
+                                        NcNotice("清除崩溃日志失败")
+                                    }
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
+                                } catch (error: Exception) {
+                                    android.util.Log.w("NcDiagnostics", "Unable to clear crash log", error)
+                                    NcNotice("清除崩溃日志失败")
+                                } finally {
+                                    diagnosticBusy = false
+                                }
+                            }
                         }
                     }) { Text("确认清除") }
                 },
