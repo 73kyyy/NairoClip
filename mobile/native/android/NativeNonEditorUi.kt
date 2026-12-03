@@ -96,7 +96,9 @@ fun NativeNonEditorUi(
     var faqExpanded by rememberSaveable { mutableStateOf(-1) }
     var faqSearch by rememberSaveable { mutableStateOf("") }
     var drafts by remember { mutableStateOf(emptyList<NativeDraft>()) }
+    var draftLoadError by remember { mutableStateOf<String?>(null) }
     var mediaAssets by remember { mutableStateOf(emptyList<NativeMediaAsset>()) }
+    var mediaLoadError by remember { mutableStateOf<String?>(null) }
     var selectedMediaFiles by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var mediaImportStatus by remember { mutableStateOf("") }
     var draftSearch by rememberSaveable { mutableStateOf("") }
@@ -158,8 +160,9 @@ fun NativeNonEditorUi(
                         NativeMediaRepository.importUris(context, uris)
                     }
                     mediaAssets = withContext(Dispatchers.IO) {
-                        NativeMediaRepository.listAssets(context)
+                        NativeMediaRepository.listAssetsStrict(context)
                     }
+                    mediaLoadError = null
                     selectedMediaFiles = selectedMediaFiles + result.imported.map { it.fileName }
                     mediaImportStatus = when {
                         result.imported.isNotEmpty() && result.rejected == 0 ->
@@ -172,26 +175,42 @@ fun NativeNonEditorUi(
                 } catch (error: kotlinx.coroutines.CancellationException) {
                     throw error
                 } catch (error: Exception) {
-                    mediaImportStatus = "素材导入失败：${error.message ?: "请重试"}"
+                    mediaImportStatus = "素材处理失败：${error.message ?: "请重试"}"
                     NcNotice(mediaImportStatus)
                 }
             }
         }
     }
     LaunchedEffect(context, refreshKey) {
-        val loadedDrafts = withContext(Dispatchers.IO) {
-            NativeProjectRepository.listDrafts(context)
+        try {
+            val loadedDrafts = withContext(Dispatchers.IO) {
+                NativeProjectRepository.listDraftsStrict(context)
+            }
+            drafts = loadedDrafts
+            draftLoadError = null
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            android.util.Log.w("NcHome", "Unable to enumerate native drafts", error)
+            draftLoadError = "草稿目录读取失败：${error.message ?: "请稍后重试"}"
         }
-        val loadedMediaAssets = withContext(Dispatchers.IO) {
-            NativeMediaRepository.listAssets(context)
+
+        try {
+            val loadedMediaAssets = withContext(Dispatchers.IO) {
+                NativeMediaRepository.listAssetsStrict(context)
+            }
+            mediaAssets = loadedMediaAssets
+            mediaLoadError = null
+            // Drop stale selections only after a successful library scan. A
+            // failed scan must not silently erase the user's saved selection.
+            val availableMediaFiles = loadedMediaAssets.mapTo(hashSetOf()) { it.fileName }
+            selectedMediaFiles = selectedMediaFiles.filter { it in availableMediaFiles }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            android.util.Log.w("NcHome", "Unable to enumerate native media library", error)
+            mediaLoadError = "素材库读取失败：${error.message ?: "请稍后重试"}"
         }
-        drafts = loadedDrafts
-        mediaAssets = loadedMediaAssets
-        // Activity recreation restores the selected filenames independently of
-        // the filesystem scan. Drop entries that no longer exist so the count
-        // and editor hand-off can never include stale media paths.
-        val availableMediaFiles = loadedMediaAssets.mapTo(hashSetOf()) { it.fileName }
-        selectedMediaFiles = selectedMediaFiles.filter { it in availableMediaFiles }
     }
 
     CompositionLocalProvider(LocalNcPalette provides palette) {
@@ -223,6 +242,7 @@ fun NativeNonEditorUi(
                     onBeat = { NcNotice("音乐卡点工作流尚未接入") },
                     onCutout = { NcNotice("智能抠像工作流尚未接入") },
                     drafts = drafts.filter { it.name.contains(draftSearch.trim(), ignoreCase = true) },
+                    draftLoadError = draftLoadError,
                     searchText = draftSearch,
                     onSearch = { draftSearch = it },
                     onDraft = { id -> onOpenEditor(NativeEditorLaunchRequest(NativeEditorEntryMode.OPEN_DRAFT, projectFile = id)) },
@@ -282,6 +302,7 @@ fun NativeNonEditorUi(
                 )
                 NcRoute.FILL -> FillScreen(
                     assets = mediaAssets,
+                    mediaLoadError = mediaLoadError,
                     selectedFiles = selectedMediaFiles,
                     importStatus = mediaImportStatus,
                     onToggleAsset = { file ->
@@ -477,8 +498,8 @@ fun NativeNonEditorUi(
 @Composable private fun HomeScreen(
     onSettings: () -> Unit, onAccount: () -> Unit, onCreate: () -> Unit,
     onTemplates: () -> Unit, onReference: () -> Unit, onBeat: () -> Unit,
-    onCutout: () -> Unit, drafts: List<NativeDraft>, searchText: String,
-    onSearch: (String) -> Unit, onDraft: (String) -> Unit,
+    onCutout: () -> Unit, drafts: List<NativeDraft>, draftLoadError: String?,
+    searchText: String, onSearch: (String) -> Unit, onDraft: (String) -> Unit,
     onDraftsDeleted: (List<String>) -> Unit
 ) {
     val context = LocalContext.current
@@ -581,7 +602,10 @@ fun NativeNonEditorUi(
                 label = { Text("搜索草稿名称") }
             )
             if (drafts.isEmpty()) {
-                NcMutedText(if (searchText.isBlank()) "暂无草稿。创建项目后会显示在这里。" else "没有匹配的草稿，请更换关键词。")
+                NcMutedText(
+                    draftLoadError ?: if (searchText.isBlank()) "暂无草稿。创建项目后会显示在这里。"
+                    else "没有匹配的草稿，请更换关键词。"
+                )
             } else {
                 drafts.forEach { draft ->
                     val selected = draft.fileName in selectedDraftFiles
@@ -648,6 +672,7 @@ fun NativeNonEditorUi(
 
 @Composable private fun FillScreen(
     assets: List<NativeMediaAsset>,
+    mediaLoadError: String?,
     selectedFiles: List<String>,
     importStatus: String,
     onToggleAsset: (String) -> Unit,
@@ -663,8 +688,11 @@ fun NativeNonEditorUi(
     NcAction("从设备导入视频、图片或音频", onImport)
     if (importStatus.isNotBlank()) NcMutedText(importStatus)
     Text("本机素材库（${assets.size}）", color = NcText, fontWeight = FontWeight.SemiBold)
+    if (mediaLoadError != null) {
+        NcMutedText(mediaLoadError)
+    }
     if (assets.isEmpty()) {
-        NcMutedText("素材库为空。导入素材后会显示在这里。")
+        if (mediaLoadError == null) NcMutedText("素材库为空。导入素材后会显示在这里。")
     } else {
         OutlinedTextField(
             value = searchText,
