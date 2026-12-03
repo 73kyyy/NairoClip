@@ -87,6 +87,15 @@ Newly confirmed constraints and blockers:
 
 No item above is promoted into the signed production manifest by this update. Rights, exact files, SHA-256, runtime conversion, model size and device acceptance remain fail-closed requirements.
 
+## 2026-12-03 selected-set capacity risk
+
+The currently published unconverted size figures already create a severe budget constraint:
+- DAViD Base soft foreground + Base relative depth: about 856.84 MB combined.
+- Qwen3-ASR Q8_0 weights + required Q8_0 audio projector: about 1,019 MB combined.
+- These four files alone total about 1,875.84 MB, leaving only about 56.9 MB under the 1.8 GiB (1,932.7 MB) installed-app-plus-model ceiling. That remainder is before NERVE, GaterV3, BSRNN, PP-OCRv6, the APK, runtime libraries, and sidecars.
+- Therefore the selected set is **not yet demonstrated to fit**. A measured FP16-compute conversion of both DAViD Base models may reduce the total substantially, but no 50% size reduction is assumed. Qwen's selected Q8_0 pair is not to be silently changed to a smaller quantization.
+- The final decision must use exact downloaded/converted file bytes and the actual APK/runtime footprint. If the locked set still exceeds the limit, report the conflict rather than quietly removing a model or relaxing the 1.8 GiB cap.
+
 ## Runtime and delivery policy
 
 - Free public weights only; no paid model/API service.
