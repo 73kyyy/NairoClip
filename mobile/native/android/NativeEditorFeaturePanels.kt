@@ -256,7 +256,7 @@ private fun NativeFeatureControl(control: NativeFeatureControlSpec) {
             Text(control.label, color = Color(0xFFADB5BA), fontSize = 10.sp, modifier = Modifier.width(48.dp), maxLines = 1)
             Slider(value = control.value.coerceIn(control.min, control.max), onValueChange = {},
                 valueRange = control.min..control.max, enabled = false, modifier = Modifier.weight(1f))
-            Text("\${control.value}\${control.unit}", color = Color(0xFFE1E5E7), fontSize = 10.sp,
+            Text("${control.value}${control.unit}", color = Color(0xFFE1E5E7), fontSize = 10.sp,
                 modifier = Modifier.width(52.dp), textAlign = TextAlign.Center)
         }
         NativeFeatureControlKind.SWITCH -> Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -290,7 +290,7 @@ private fun NativeFeatureControl(control: NativeFeatureControlSpec) {
             Text(control.label, color = Color(0xFFADB5BA), fontSize = 10.sp, modifier = Modifier.weight(1f))
             Box(Modifier.width(76.dp).height(27.dp).border(1.dp, Color(0xFF3A4044), RoundedCornerShape(6.dp)),
                 contentAlignment = Alignment.Center) {
-                Text("\${control.hint ?: "—"} \${control.unit}".trim(), color = Color(0xFFE1E5E7), fontSize = 10.sp)
+                Text("${control.hint ?: "—"} ${control.unit}".trim(), color = Color(0xFFE1E5E7), fontSize = 10.sp)
             }
         }
         NativeFeatureControlKind.TEXT -> Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
