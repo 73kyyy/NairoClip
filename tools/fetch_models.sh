@@ -74,6 +74,7 @@ while IFS= read -r item; do
   artifact_format="$(jq -r '.format // "onnx"' <<<"$item")"
   artifact_role="$(jq -r '.artifact_role // empty' <<<"$item")"
   runtime_revision="$(jq -r '.runtime_revision // empty' <<<"$item")"
+  source_model_revision="$(jq -r '.source_model_revision // empty' <<<"$item")"
   precision="$(jq -r '.precision // empty' <<<"$item")"
   license="$(jq -r '.license // empty' <<<"$item")"
   license_url="$(jq -r '.license_url // empty' <<<"$item")"
@@ -119,6 +120,7 @@ while IFS= read -r item; do
       [[ "$artifact_role" =~ ^(weights|audio_projector|auxiliary)$ ]] || die "GGUF artifact_role 无效：$model_id/$rel"
       [[ "$runtime_version" == llama.cpp-* ]] || die "GGUF 必须固定 llama.cpp 运行时版本：$model_id/$rel"
       [[ "$runtime_revision" =~ ^[a-fA-F0-9]{7,64}$ ]] || die "GGUF 必须固定 llama.cpp 源码 commit：$model_id/$rel"
+      [[ "$source_model_revision" =~ ^[a-fA-F0-9]{7,64}$ ]] || die "GGUF 必须固定原始模型源码 commit：$model_id/$rel"
       [[ "$opset" == "0" && "$input_count" == "0" && "$output_count" == "0" ]] || die "GGUF 不允许声明 ONNX opset/tensor signatures：$model_id/$rel"
       ;;
     *) die "不支持的模型 artifact 格式：$artifact_format ($model_id/$rel)" ;;
