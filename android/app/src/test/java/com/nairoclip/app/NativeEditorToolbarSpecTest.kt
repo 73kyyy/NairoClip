@@ -39,6 +39,23 @@ class NativeEditorToolbarSpecTest {
 
 
     @Test
+    fun nativeOnlySecondLevelEntriesRemainReachable() {
+        val expected = linkedMapOf(
+            "剪辑" to listOf("变速曲线", "动画", "关键帧"),
+            "音频" to listOf("降噪"),
+            "文字" to listOf("自动字幕", "字幕", "样式", "添加文本"),
+            "画中画" to listOf("位置", "缩放", "旋转", "锚点"),
+            "特效" to listOf("基础", "曲线", "LUT", "滤镜", "转场", "蒙版", "视频特效"),
+            "调节" to listOf("基础", "曲线", "LUT")
+        )
+        val actual = NativeEditorToolbarSpec.categories
+            .filter { it.nativeSubTools.isNotEmpty() }
+            .associate { it.name to it.nativeSubTools }
+        assertEquals(expected, actual)
+        assertEquals(22, NativeEditorToolbarSpec.categories.sumOf { it.nativeSubTools.size })
+    }
+
+    @Test
     fun firstAndSecondLevelItemsShareOneGeometryContract() {
         assertEquals(54, NativeEditorToolbarSpec.ITEM_WIDTH_DP)
         assertEquals(22, NativeEditorToolbarSpec.ICON_SIZE_DP)
@@ -63,8 +80,8 @@ class NativeEditorToolbarSpecTest {
 
     @Test
     fun everySecondLevelActionUsesANativeVectorIcon() {
-        val actions = NativeEditorToolbarSpec.categories.flatMap { it.subTools }
-        assertEquals(61, actions.size)
+        val actions = NativeEditorToolbarSpec.categories.flatMap { it.allSubTools }
+        assertEquals(83, actions.size)
         assertTrue(actions.all { NativeEditorToolbarSpec.subToolIcon(it) != R.drawable.ic_editor_clip })
     }
 
@@ -82,7 +99,7 @@ class NativeEditorToolbarSpecTest {
     fun everySecondLevelActionHasANativePanelPresentationFallback() {
         assertTrue(NativeEditorFeaturePanelCatalog.hasCompleteToolbarCoverage())
         NativeEditorToolbarSpec.categories.forEach { category ->
-            category.subTools.forEach { subTool ->
+            category.allSubTools.forEach { subTool ->
                 assertTrue(
                     "Missing native panel presentation: ${category.name} → ${subTool}",
                     NativeEditorFeaturePanelCatalog.resolve(category.name, subTool) != null
