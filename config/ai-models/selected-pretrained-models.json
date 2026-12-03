@@ -18,7 +18,7 @@
   },
   "models": [
     {
-      "id": "nerve_4x_fp16",
+      "id": "nerve_2x4x_fp16",
       "family": "NERVE",
       "capability": [
         "image_super_resolution",
@@ -27,9 +27,20 @@
       "source": {
         "repository": "https://huggingface.co/Phips/NERVE",
         "revision": "5a8f833",
-        "path": "onnx/4x_NERVE_1x3xHxW_fp32_op20.onnx",
-        "sha256": "eeecdc430db756f36096b110ee275d860feab6b5c036a7c94e55c82d2d01b616",
-        "reportedSize": "7.23 MB"
+        "artifacts": [
+          {
+            "role": "2x",
+            "path": "onnx/2x_NERVE_1x3xHxW_fp32_op20.onnx",
+            "reportedSize": "7.15 MB",
+            "sha256": "a499bc54cb9d442a94f63fab201de61c72b32bf88bab6dffffbd5abbb43cb5f7"
+          },
+          {
+            "role": "4x",
+            "path": "onnx/4x_NERVE_1x3xHxW_fp32_op20.onnx",
+            "reportedSize": "7.23 MB",
+            "sha256": "eeecdc430db756f36096b110ee275d860feab6b5c036a7c94e55c82d2d01b616"
+          }
+        ]
       },
       "sourceFormat": "onnx",
       "sourcePrecision": "fp32",
@@ -46,7 +57,7 @@
       "productionEnabled": false,
       "status": "BLOCKED_FP16_CONVERSION_AND_PINNED_DATA_CONTENT_MANIFEST",
       "blockers": [
-        "Convert FP32 ONNX to FP16 and verify graph compute dtypes and numerical quality",
+        "Convert both FP32 ONNX scale variants to FP16 and verify graph compute dtypes and numerical quality",
         "Pin and hash the exact 51-shard training-data content manifest",
         "Audit the original PxHere uploader/license provenance",
         "Run temporal flicker tests before enabling video frame processing"
