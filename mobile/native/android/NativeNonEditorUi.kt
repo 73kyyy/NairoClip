@@ -627,7 +627,9 @@ fun NativeNonEditorUi(
     SimplePage("新建项目", onBack) {
         OutlinedTextField(
             value = name,
-            onValueChange = { onName(it.take(80)) },
+            onValueChange = { value ->
+                onName(value.filter { it.isLetterOrDigit() || it == ' ' || it == '_' || it == '-' }.take(80))
+            },
             label = { Text("项目名称") },
             supportingText = {
                 Text("最多 80 个字符；支持中英文、数字、空格、下划线和连字符。")
