@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Conservative combined APK + post-install model footprint gate.
+"""Enforce the standalone APK ceiling and combined installed model footprint.
 
-The accounting deliberately adds the compressed APK file and the complete
-uncompressed APK payload, then adds separately stored downloaded model files.
-This over-counts APK contents that Android does not extract, providing a
-conservative release budget check rather than claiming an exact device stat.
+The APK itself must not exceed 500,000,000 bytes. The combined conservative
+accounting also adds compressed APK bytes, all uncompressed APK entries, and
+separately stored downloaded model files; this intentionally over-counts APK
+contents that Android does not extract.
 """
 from __future__ import annotations
 
@@ -18,16 +18,30 @@ from typing import Any
 
 GIB = 1024 ** 3
 DEFAULT_LIMIT = 18 * GIB // 10
+DEFAULT_APK_LIMIT = 500_000_000  # 500 MB (decimal), per product requirement
 
 
-def inspect(apk: Path, models_root: Path, max_bytes: int = DEFAULT_LIMIT) -> dict[str, Any]:
+def inspect(
+    apk: Path,
+    models_root: Path,
+    max_bytes: int = DEFAULT_LIMIT,
+    max_apk_bytes: int = DEFAULT_APK_LIMIT,
+) -> dict[str, Any]:
     if max_bytes <= 0:
         raise ValueError("max_bytes must be positive")
+    if max_apk_bytes <= 0:
+        raise ValueError("max_apk_bytes must be positive")
     if apk.is_symlink() or not apk.is_file():
         raise ValueError(f"APK must be a regular non-symlink file: {apk}")
 
     apk_compressed_bytes = apk.stat().st_size
     apk_uncompressed_bytes = 0
+    blockers: list[str] = []
+    if apk_compressed_bytes > max_apk_bytes:
+        blockers.append(
+            "standalone APK exceeds 500 MB ceiling: "
+            f"{apk_compressed_bytes} > {max_apk_bytes} bytes"
+        )
     apk_file_count = 0
     with zipfile.ZipFile(apk, "r") as archive:
         bad_member = archive.testzip()
@@ -45,7 +59,6 @@ def inspect(apk: Path, models_root: Path, max_bytes: int = DEFAULT_LIMIT) -> dic
             apk_file_count += 1
 
     model_records: list[dict[str, Any]] = []
-    blockers: list[str] = []
     if models_root.exists():
         if models_root.is_symlink() or not models_root.is_dir():
             raise ValueError(f"downloaded model root must be a non-symlink directory: {models_root}")
@@ -81,6 +94,8 @@ def inspect(apk: Path, models_root: Path, max_bytes: int = DEFAULT_LIMIT) -> dic
         "schema_version": 1,
         "complete": not blockers,
         "apk_compressed_bytes": apk_compressed_bytes,
+        "max_apk_bytes": max_apk_bytes,
+        "apk_size_budget_passed": apk_compressed_bytes <= max_apk_bytes,
         "apk_uncompressed_bytes": apk_uncompressed_bytes,
         "apk_file_count": apk_file_count,
         "downloaded_models_bytes": downloaded_models_bytes,
@@ -99,10 +114,11 @@ def main() -> int:
     parser.add_argument("--apk", type=Path, required=True)
     parser.add_argument("--models-root", type=Path, default=Path("models"))
     parser.add_argument("--max-bytes", type=int, default=DEFAULT_LIMIT)
+    parser.add_argument("--max-apk-bytes", type=int, default=DEFAULT_APK_LIMIT)
     parser.add_argument("--json", dest="json_path", type=Path)
     args = parser.parse_args()
     try:
-        report = inspect(args.apk, args.models_root, args.max_bytes)
+        report = inspect(args.apk, args.models_root, args.max_bytes, args.max_apk_bytes)
     except (OSError, ValueError, zipfile.BadZipFile) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 2
