@@ -100,6 +100,7 @@ fun NativeNonEditorUi(
     var mediaImportStatus by remember { mutableStateOf("") }
     var draftSearch by rememberSaveable { mutableStateOf("") }
     var diagnosticLog by remember { mutableStateOf<NativeSupportActions.CrashLogReadResult?>(null) }
+    var confirmClearCrashLog by rememberSaveable { mutableStateOf(false) }
     var authStatus by remember { mutableStateOf("尚未登录") }
     val context = LocalContext.current
     val appPreferences by NativePreferencesRepository.observe(context)
@@ -395,16 +396,36 @@ fun NativeNonEditorUi(
                         )
                     }
                     NcAction("清除崩溃日志") {
+                        confirmClearCrashLog = true
+                    }
+                }
+            }
+        }
+        if (confirmClearCrashLog) {
+            AlertDialog(
+                onDismissRequest = { confirmClearCrashLog = false },
+                title = { Text("清除崩溃日志？") },
+                text = {
+                    Text("这会清空应用本机保存的崩溃诊断日志，且无法从应用内恢复。此操作不会删除工程或媒体素材。")
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmClearCrashLog = false
                         if (NativeSupportActions.clearCrashLog(context)) {
                             diagnosticLog = NativeSupportActions.CrashLogReadResult(
                                 available = true,
                                 content = ""
                             )
                             NcNotice("崩溃日志已清除")
-                        } else NcNotice("清除崩溃日志失败")
-                    }
+                        } else {
+                            NcNotice("清除崩溃日志失败")
+                        }
+                    }) { Text("确认清除") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmClearCrashLog = false }) { Text("取消") }
                 }
-            }
+            )
         }
       }
     }
