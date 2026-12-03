@@ -121,43 +121,26 @@ NC_TEST(AiTask, FeatureParse) {
 
 NC_TEST(AiTask, CandidateModelMappingIsExplicitAndFailClosed) {
     std::vector<std::string> modelIds;
+    const struct Candidate { AiFeatureType feature; const char* id; } candidates[] = {
+        {AiFeatureType::SuperResolution, "real_esrgan_x4plus_fp16"},
+        {AiFeatureType::DepthMap, "depth_anything_3_small_fp16"},
+        {AiFeatureType::SpeechToSubtitle, "x_asr_zh_en_zipformer2"},
+        {AiFeatureType::AudioDenoise, "gtcrn_fp16"},
+        {AiFeatureType::Ocr, "pp_ocrv6_small_fp16"},
+        {AiFeatureType::PointTracking, "tapnextpp_512_fp16"},
+        {AiFeatureType::VideoSuperResolution, "nanovsr_644k_fp16"},
+    };
+    for (const Candidate& candidate : candidates) {
+        NC_CHECK(aiFeatureCandidateModelIds(candidate.feature, modelIds));
+        NC_CHECK_EQ(modelIds.size(), std::size_t(1));
+        if (modelIds.size() == 1) NC_CHECK_EQ(modelIds[0], std::string(candidate.id));
+    }
 
-    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::FrameInterpolation, modelIds));
-    NC_CHECK_EQ(modelIds.size(), std::size_t(1));
-    NC_CHECK_EQ(modelIds[0], std::string("practical_rife_426_fp16"));
-
-    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::SuperResolution, modelIds));
-    NC_CHECK_EQ(modelIds.size(), std::size_t(1));
-    NC_CHECK_EQ(modelIds[0], std::string("real_esrgan_x4plus_fp16"));
-
-    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::StemSeparation, modelIds));
-    NC_CHECK_EQ(modelIds[0], std::string("mini_bs_roformer_v2_5_fp16"));
-
-    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::DepthMap, modelIds));
-    NC_CHECK_EQ(modelIds[0], std::string("depth_anything_3_small_fp16"));
-
-    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::SpeechToSubtitle, modelIds));
-    NC_CHECK_EQ(modelIds[0], std::string("whisper_small_multilingual_fp16"));
-
-    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::AudioDenoise, modelIds));
-    NC_CHECK_EQ(modelIds[0], std::string("gtcrn_fp16"));
-    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::Ocr, modelIds));
-    NC_CHECK_EQ(modelIds[0], std::string("pp_ocrv6_small_fp16"));
-    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::ObjectSegmentation, modelIds));
-    NC_CHECK_EQ(modelIds[0], std::string("edgetam_fp16"));
-    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::PointTracking, modelIds));
-    NC_CHECK_EQ(modelIds[0], std::string("tapnextpp_512_fp16"));
-    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::ObjectDetection, modelIds));
-    NC_CHECK_EQ(modelIds[0], std::string("rf_detr_nano_fp16"));
-    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::VideoSuperResolution, modelIds));
-    NC_CHECK_EQ(modelIds[0], std::string("nanovsr_644k_fp16"));
-    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::AiColorGrading, modelIds));
-    NC_CHECK_EQ(modelIds[0], std::string("deeplpf_fp16"));
-    NC_CHECK(aiFeatureCandidateModelIds(AiFeatureType::MotionCompensation, modelIds));
-    NC_CHECK_EQ(modelIds[0], std::string("neuflow_v2_fp16"));
-
-    // No approved local candidate: clear any previous result and fail closed.
+    // Legacy/out-of-scope feature IDs remain ABI-compatible but expose no model.
     const AiFeatureType unsupported[] = {
+        AiFeatureType::FrameInterpolation, AiFeatureType::StemSeparation,
+        AiFeatureType::ObjectSegmentation, AiFeatureType::ObjectDetection,
+        AiFeatureType::AiColorGrading, AiFeatureType::MotionCompensation,
         AiFeatureType::None, AiFeatureType::Matting, AiFeatureType::SubtitleTranslate,
         AiFeatureType::Tts, AiFeatureType::CameraTracking, AiFeatureType::ReferenceEdit};
     for (AiFeatureType feature : unsupported) {
@@ -173,19 +156,13 @@ NC_TEST(AiTask, CandidateMappingsResolveToPendingCatalogEntries) {
         ModelCapability capability;
     };
     const Mapping mappings[] = {
-        {AiFeatureType::FrameInterpolation, ModelCapability::FrameInterpolation},
         {AiFeatureType::SuperResolution, ModelCapability::SuperResolution},
-        {AiFeatureType::StemSeparation, ModelCapability::StemSeparation},
         {AiFeatureType::DepthMap, ModelCapability::Depth},
         {AiFeatureType::SpeechToSubtitle, ModelCapability::SpeechToText},
         {AiFeatureType::AudioDenoise, ModelCapability::AudioDenoise},
         {AiFeatureType::Ocr, ModelCapability::Ocr},
-        {AiFeatureType::ObjectSegmentation, ModelCapability::ObjectSegmentation},
         {AiFeatureType::PointTracking, ModelCapability::PointTracking},
-        {AiFeatureType::ObjectDetection, ModelCapability::ObjectDetection},
         {AiFeatureType::VideoSuperResolution, ModelCapability::VideoSuperResolution},
-        {AiFeatureType::AiColorGrading, ModelCapability::ColorGrading},
-        {AiFeatureType::MotionCompensation, ModelCapability::OpticalFlow},
     };
 
     for (const Mapping& mapping : mappings) {
@@ -193,13 +170,11 @@ NC_TEST(AiTask, CandidateMappingsResolveToPendingCatalogEntries) {
         NC_CHECK(aiFeatureCandidateModelIds(mapping.feature, modelIds));
         NC_CHECK_EQ(modelIds.size(), std::size_t(1));
         if (modelIds.size() != 1) continue;
-
         const ModelInfo* model = findBuiltinModel(modelIds.front());
         NC_CHECK(model != nullptr);
         if (model == nullptr) continue;
         NC_CHECK_EQ(static_cast<int>(model->capability),
                     static_cast<int>(mapping.capability));
-        // A candidate binding must not accidentally bypass the pending-artifact gate.
         NC_CHECK_EQ(model->sizeBytes, std::int64_t(0));
         NC_CHECK_EQ(model->version, std::string("pending-artifact-validation"));
         NC_CHECK(!model->sizeExact);
