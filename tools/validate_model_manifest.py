@@ -81,16 +81,17 @@ def validate(manifest: Any) -> list[str]:
         return errors
 
     seen: set[tuple[str, str]] = set()
+    gguf_roles: dict[str, list[str]] = {}
     total = 0
     for index, item in enumerate(artifacts):
         prefix = f"artifact[{index}]"
         if not isinstance(item, dict):
             errors.append(f"{prefix} must be an object")
             continue
-        allowed_artifact = {"model_id", "version", "upstream_revision", "upstream_repo_url", "model_card_url", "path", "url", "size_bytes", "sha256", "precision", "storage_precision", "license", "license_url", "attribution_text", "runtime_version", "opset", "input_signature", "output_signature", "platforms", "delivery", "depends_on", "commercial_use_approved", "weight_redistribution_approved", "training_data_rights"}
+        allowed_artifact = {"model_id", "version", "upstream_revision", "upstream_repo_url", "model_card_url", "path", "url", "size_bytes", "sha256", "format", "artifact_role", "precision", "storage_precision", "license", "license_url", "attribution_text", "runtime_version", "opset", "input_signature", "output_signature", "platforms", "delivery", "depends_on", "commercial_use_approved", "weight_redistribution_approved", "training_data_rights"}
         if set(item) - allowed_artifact:
             errors.append(f"{prefix} contains unknown properties")
-        required_artifact = allowed_artifact - {"storage_precision", "depends_on"}
+        required_artifact = allowed_artifact - {"format", "artifact_role", "storage_precision", "depends_on", "opset", "input_signature", "output_signature"}
         if required_artifact - set(item):
             errors.append(f"{prefix} is missing required properties: {sorted(required_artifact - set(item))}")
         if "depends_on" in item and (not isinstance(item["depends_on"], list) or any(not isinstance(dep, str) or not dep for dep in item["depends_on"])):
@@ -124,10 +125,53 @@ def validate(manifest: Any) -> list[str]:
             total += size
         if not isinstance(item.get("sha256"), str) or not SHA256_RE.fullmatch(item["sha256"]):
             errors.append(f"{prefix} sha256 must be 64 hexadecimal characters")
-        if item.get("precision") != "fp16":
-            errors.append(f"{prefix} precision must declare FP16 graph computation")
-        if item.get("storage_precision", "fp16") not in ("fp16", "fp32"):
-            errors.append(f"{prefix} storage_precision must be fp16 or fp32")
+        artifact_format = item.get("format", "onnx")
+        if artifact_format not in ("onnx", "gguf"):
+            errors.append(f"{prefix} format must be onnx or gguf")
+        if artifact_format == "onnx":
+            if item.get("precision") != "fp16":
+                errors.append(f"{prefix} ONNX precision must declare FP16 graph computation")
+            opset = item.get("opset")
+            if not isinstance(opset, int) or isinstance(opset, bool) or opset <= 0:
+                errors.append(f"{prefix} ONNX opset must be a positive integer")
+            for field in ("input_signature", "output_signature"):
+                signature = item.get(field)
+                if not isinstance(signature, list) or not signature:
+                    errors.append(f"{prefix} {field} must be a non-empty array for ONNX")
+                else:
+                    names: set[str] = set()
+                    for tensor_index, tensor in enumerate(signature):
+                        tp = f"{prefix} {field}[{tensor_index}]"
+                        if not isinstance(tensor, dict) or set(tensor) != {"name", "dtype", "shape"}:
+                            errors.append(f"{tp} must contain only name, dtype and shape")
+                            continue
+                        if not nonempty(tensor.get("name")) or not nonempty(tensor.get("dtype")):
+                            errors.append(f"{tp} name and dtype are required")
+                        elif tensor["name"] in names:
+                            errors.append(f"{tp} duplicates a tensor name")
+                        else:
+                            names.add(tensor["name"])
+                        shape = tensor.get("shape")
+                        if not isinstance(shape, list) or not shape:
+                            errors.append(f"{tp} shape must be a non-empty array")
+                        elif any(dim is not None and (not isinstance(dim, int) or isinstance(dim, bool) or dim <= 0) for dim in shape):
+                            errors.append(f"{tp} shape dimensions must be positive integers or null for dynamic dimensions")
+            if "artifact_role" in item:
+                errors.append(f"{prefix} artifact_role is only valid for GGUF multi-file artifacts")
+        else:
+            if item.get("precision") != "q8_0":
+                errors.append(f"{prefix} GGUF precision must be q8_0")
+            role = item.get("artifact_role")
+            if role not in ("weights", "audio_projector", "auxiliary"):
+                errors.append(f"{prefix} GGUF artifact_role must identify weights/audio_projector/auxiliary")
+            else:
+                gguf_roles.setdefault(model_id, []).append(role)
+            if any(field in item for field in ("opset", "input_signature", "output_signature")):
+                errors.append(f"{prefix} GGUF artifacts must not declare ONNX opset/tensor signatures")
+            if not item.get("runtime_version", "").startswith("llama.cpp-"):
+                errors.append(f"{prefix} GGUF runtime_version must pin llama.cpp")
+        if item.get("storage_precision", "fp16") not in ("fp16", "fp32", "q8_0"):
+            errors.append(f"{prefix} storage_precision must be fp16, fp32 or q8_0")
         if item.get("license") not in MODEL_LICENSES:
             errors.append(f"{prefix} model-weight license is not on the commercial-use allowlist")
         if not https(item.get("license_url")):
@@ -139,28 +183,6 @@ def validate(manifest: Any) -> list[str]:
         opset = item.get("opset")
         if not isinstance(opset, int) or isinstance(opset, bool) or opset <= 0:
             errors.append(f"{prefix} opset must be a positive integer")
-        for field in ("input_signature", "output_signature"):
-            signature = item.get(field)
-            if not isinstance(signature, list) or not signature:
-                errors.append(f"{prefix} {field} must be a non-empty array")
-            else:
-                names: set[str] = set()
-                for tensor_index, tensor in enumerate(signature):
-                    tp = f"{prefix} {field}[{tensor_index}]"
-                    if not isinstance(tensor, dict) or set(tensor) != {"name", "dtype", "shape"}:
-                        errors.append(f"{tp} must contain only name, dtype and shape")
-                        continue
-                    if not nonempty(tensor.get("name")) or not nonempty(tensor.get("dtype")):
-                        errors.append(f"{tp} name and dtype are required")
-                    elif tensor["name"] in names:
-                        errors.append(f"{tp} duplicates a tensor name")
-                    else:
-                        names.add(tensor["name"])
-                    shape = tensor.get("shape")
-                    if not isinstance(shape, list) or not shape:
-                        errors.append(f"{tp} shape must be a non-empty array")
-                    elif any(dim is not None and (not isinstance(dim, int) or isinstance(dim, bool) or dim <= 0) for dim in shape):
-                        errors.append(f"{tp} shape dimensions must be positive integers or null for dynamic dimensions")
         platforms = item.get("platforms")
         if not isinstance(platforms, list) or any(not isinstance(p, str) or p not in PLATFORMS for p in platforms) or len(platforms) != len(set(platforms)):
             errors.append(f"{prefix} platforms contains invalid or duplicate values")
@@ -211,6 +233,9 @@ def validate(manifest: Any) -> list[str]:
         if not isinstance(evidence, list) or not evidence or any(not https(url) for url in evidence):
             errors.append(f"{prefix} training-data evidence_urls must contain HTTPS URLs")
 
+    qwen_roles = gguf_roles.get("qwen3_asr_06b_q8_0")
+    if qwen_roles is not None and sorted(qwen_roles) != ["audio_projector", "weights"]:
+        errors.append("qwen3_asr_06b_q8_0 GGUF set must contain exactly one weights artifact and one audio_projector artifact")
     if total > budget:
         errors.append(f"manifest artifact total exceeds max_models_bytes: {total} > {budget}")
     return errors
