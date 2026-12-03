@@ -955,7 +955,7 @@ NC_TEST(Capi, ClipMaskSetGetAndClear) {
 NC_TEST(Capi, ModelCatalogAndInfo) {
     int32_t count = 0;
     NC_CHECK_EQ(nc_model_catalog(nullptr, 0, &count), NC_OK);
-    NC_CHECK_EQ(count, 14);
+    NC_CHECK_EQ(count, 8);
 
     char** ids = nullptr;
     int32_t got = 0;
@@ -964,10 +964,8 @@ NC_TEST(Capi, ModelCatalogAndInfo) {
     NC_CHECK_EQ(got, count);
     const char* expected[] = {
         "real_esrgan_x4plus_fp16", "hat_s_x4_fp16", "nanovsr_644k_fp16",
-        "practical_rife_426_fp16", "whisper_small_multilingual_fp16",
-        "mini_bs_roformer_v2_5_fp16", "gtcrn_fp16", "pp_ocrv6_small_fp16",
-        "depth_anything_3_small_fp16", "edgetam_fp16", "tapnextpp_512_fp16",
-        "rf_detr_nano_fp16", "deeplpf_fp16", "neuflow_v2_fp16"};
+        "x_asr_zh_en_zipformer2", "gtcrn_fp16", "pp_ocrv6_small_fp16",
+        "depth_anything_3_small_fp16", "tapnextpp_512_fp16"};
     for (const char* wanted : expected) {
         bool found = false;
         for (int32_t i = 0; i < got; ++i) {
@@ -984,12 +982,9 @@ NC_TEST(Capi, ModelCatalogAndInfo) {
         int32_t requiresPro;
     } catalogExpected[] = {
         {"real_esrgan_x4plus_fp16", 5, 1}, {"hat_s_x4_fp16", 5, 1},
-        {"nanovsr_644k_fp16", 12, 0}, {"practical_rife_426_fp16", 4, 1},
-        {"whisper_small_multilingual_fp16", 3, 0}, {"mini_bs_roformer_v2_5_fp16", 7, 1},
+        {"nanovsr_644k_fp16", 12, 0}, {"x_asr_zh_en_zipformer2", 3, 0},
         {"gtcrn_fp16", 10, 0}, {"pp_ocrv6_small_fp16", 11, 0},
-        {"depth_anything_3_small_fp16", 9, 1}, {"edgetam_fp16", 13, 0},
-        {"tapnextpp_512_fp16", 14, 1}, {"rf_detr_nano_fp16", 15, 0},
-        {"deeplpf_fp16", 17, 1}, {"neuflow_v2_fp16", 18, 1},
+        {"depth_anything_3_small_fp16", 9, 1}, {"tapnextpp_512_fp16", 14, 1},
     };
     for (const auto& entry : catalogExpected) {
         char* entryName = nullptr;
@@ -1019,7 +1014,7 @@ NC_TEST(Capi, ModelCatalogAndInfo) {
     int32_t sizeBytes = -1;
     int32_t requiresPro = -1;
     int32_t capability = -1;
-    NC_CHECK_EQ(nc_model_info("whisper_small_multilingual_fp16", &name, &description,
+    NC_CHECK_EQ(nc_model_info("x_asr_zh_en_zipformer2", &name, &description,
                               &sizeBytes, &version, &requiresPro, &capability), NC_OK);
     NC_CHECK(name != nullptr && std::strlen(name) > 0);
     NC_CHECK_EQ(sizeBytes, 0);  // 精确产物体积未验收，不得伪造
@@ -1043,15 +1038,13 @@ NC_TEST(Capi, ModelDownloadRejectsUnverifiedArtifacts) {
     NcEditor* editor = nc_editor_create();
     NC_CHECK(editor != nullptr);
     const std::int64_t now = 1700000000;
-    const char* modelId = "whisper_small_multilingual_fp16";
+    const char* modelId = "x_asr_zh_en_zipformer2";
     const char* pendingIds[] = {
         "real_esrgan_x4plus_fp16", "hat_s_x4_fp16", "nanovsr_644k_fp16",
-        "practical_rife_426_fp16", "whisper_small_multilingual_fp16",
-        "mini_bs_roformer_v2_5_fp16", "gtcrn_fp16", "pp_ocrv6_small_fp16",
-        "depth_anything_3_small_fp16", "edgetam_fp16", "tapnextpp_512_fp16",
-        "rf_detr_nano_fp16"};
+        "x_asr_zh_en_zipformer2", "gtcrn_fp16", "pp_ocrv6_small_fp16",
+        "depth_anything_3_small_fp16", "tapnextpp_512_fp16"};
 
-    // 所有 12 个候选均无真实 artifact：任何下载生命周期或安装入口都必须 fail closed。
+    // 当前 8 个目录条目均无真实 artifact：任何下载生命周期或安装入口都必须 fail closed。
     std::vector<std::uint8_t> payload(16, 0x5a);
     NC_CHECK_EQ(nc_model_status(editor, modelId), 0);
     for (const char* pendingId : pendingIds) {
@@ -1099,16 +1092,14 @@ NC_TEST(Capi, ModelDownloadRejectsUnverifiedArtifacts) {
 
 NC_TEST(Capi, ModelAccessGating) {
     NcEditor* editor = nc_editor_create();
-    NC_CHECK_EQ(nc_model_access_allowed(editor, "whisper_small_multilingual_fp16"), 0);
+    NC_CHECK_EQ(nc_model_access_allowed(editor, "x_asr_zh_en_zipformer2"), 0);
     authorizeForTest(editor);
     const char* proModelIds[] = {
         "real_esrgan_x4plus_fp16", "hat_s_x4_fp16",
-        "practical_rife_426_fp16", "mini_bs_roformer_v2_5_fp16",
         "depth_anything_3_small_fp16", "tapnextpp_512_fp16"};
     const char* freeModelIds[] = {
-        "nanovsr_644k_fp16", "whisper_small_multilingual_fp16",
-        "gtcrn_fp16", "pp_ocrv6_small_fp16", "edgetam_fp16",
-        "rf_detr_nano_fp16"};
+        "nanovsr_644k_fp16", "x_asr_zh_en_zipformer2",
+        "gtcrn_fp16", "pp_ocrv6_small_fp16"};
     // Free heartbeat: Pro model access is denied, free-tier models remain eligible.
     for (const char* id : proModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 0);
     for (const char* id : freeModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 1);
@@ -1119,7 +1110,7 @@ NC_TEST(Capi, ModelAccessGating) {
     for (const char* id : freeModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 0);
     // Reconnecting alone must not revive the previous heartbeat snapshot.
     NC_CHECK_EQ(nc_app_access_set_network_state(editor, 1), NC_OK);
-    NC_CHECK_EQ(nc_model_access_allowed(editor, "whisper_small_multilingual_fp16"), 0);
+    NC_CHECK_EQ(nc_model_access_allowed(editor, "x_asr_zh_en_zipformer2"), 0);
     authorizeForTest(editor);
     for (const char* id : proModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 0);
     for (const char* id : freeModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 1);
@@ -1137,22 +1128,22 @@ NC_TEST(Capi, ModelAccessGating) {
     for (const char* id : freeModelIds) NC_CHECK_EQ(nc_model_access_allowed(editor, id), 1);
 
     NC_CHECK_EQ(nc_model_access_allowed(editor, "nope"), -1);
-    NC_CHECK_EQ(nc_model_access_allowed(nullptr, "whisper_small_multilingual_fp16"), -1);
+    NC_CHECK_EQ(nc_model_access_allowed(nullptr, "x_asr_zh_en_zipformer2"), -1);
     nc_editor_destroy(editor);
 }
 
 NC_TEST(Capi, ModelResumePlanAndDecrypt) {
     NcEditor* editor = nc_editor_create();
     // Resume coordinates are unavailable until a verified model version/manifest is installed.
-    NC_CHECK_EQ(nc_model_resume_plan(editor, "whisper_small_multilingual_fp16", 33,
+    NC_CHECK_EQ(nc_model_resume_plan(editor, "x_asr_zh_en_zipformer2", 33,
                                      nullptr, nullptr, nullptr), NC_ERROR_UNSUPPORTED);
     NC_CHECK_EQ(nc_model_resume_plan(editor, "ghost", 0, nullptr, nullptr, nullptr),
                 NC_ERROR_NOT_FOUND);
-    NC_CHECK_EQ(nc_model_resume_plan(nullptr, "whisper_small_multilingual_fp16", 0,
+    NC_CHECK_EQ(nc_model_resume_plan(nullptr, "x_asr_zh_en_zipformer2", 0,
                                      nullptr, nullptr, nullptr), NC_ERROR_INVALID_ARGUMENT);
 
     // Decryption primitive remains independently testable and is keyed by model ID + version.
-    const std::string modelId = "whisper_small_multilingual_fp16";
+    const std::string modelId = "x_asr_zh_en_zipformer2";
     const std::string version = "pending-artifact-validation";
     uint8_t key[32];
     for (int i = 0; i < 32; ++i) key[i] = static_cast<uint8_t>(i);
