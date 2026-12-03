@@ -2,7 +2,7 @@
 // 超分辨率 AI 测试（真实推理 + 分块/回退语义）
 // =============================================================================
 // 说明：
-//   · 推理类用例需 ONNX Runtime + 模型文件（models/real_esrgan_x4plus_fp16/model.onnx）；
+//   · 推理类用例需 ONNX Runtime + 模型文件（models/nerve_2x4x_fp16/onnx/{2x,4x}_NERVE_1x3xHxW_fp16_op20.onnx）；
 //     缺任一自动跳过（CI 无模型时不失败）；
 //   · 双线性兜底与分块参数推导为纯函数，始终执行。
 #include "test_framework.h"
@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -34,9 +35,8 @@ std::vector<std::uint8_t> makeFrame(int w, int h) {
 }
 
 bool modelAvailable(const char* rel) {
-    (void)rel;
-    // Real-ESRGAN FP16 weights are not yet installed and the legacy adapter is not compatible.
-    return false;
+    std::ifstream file(rel, std::ios::binary);
+    return file.good();
 }
 
 }  // namespace
@@ -107,15 +107,16 @@ NC_TEST(SuperRes, SuggestedTileFromShape) {
 // ---------------------------------------------------------------------------
 
 NC_TEST(SuperRes, RealInferenceProducesUpscaledFrame) {
-    const char* model = "models/real_esrgan_x4plus_fp16/model.onnx";
-    if (!modelAvailable(model)) {
-        std::printf("    [skip] 模型缺失：%s\n", model);
+    const char* model2x = "models/nerve_2x4x_fp16/onnx/2x_NERVE_1x3xHxW_fp16_op20.onnx";
+    const char* model4x = "models/nerve_2x4x_fp16/onnx/4x_NERVE_1x3xHxW_fp16_op20.onnx";
+    if (!modelAvailable(model2x) || !modelAvailable(model4x)) {
+        std::printf("    [skip] NERVE 2x/4x 权重未安装\n");
         return;
     }
     SuperResEstimator est;
     std::string err;
-    if (!est.load(model, &err)) {
-        std::printf("    [skip] 加载失败（引擎不可用）：%s\n", err.c_str());
+    if (!est.load(model2x, model4x, &err)) {
+        std::printf("    [skip] NERVE 2x/4x 加载失败（引擎不可用）：%s\n", err.c_str());
         return;
     }
     NC_CHECK(est.loaded());
@@ -124,18 +125,34 @@ NC_TEST(SuperRes, RealInferenceProducesUpscaledFrame) {
     const auto src = makeFrame(w, h);
     std::vector<std::uint8_t> out;
     SuperResStats stats;
+
     NC_CHECK(est.upscale(src.data(), w, h, SuperResScale::X2, SuperResTiling{}, out, &stats, &err));
     NC_CHECK_EQ(stats.outputWidth, w * 2);
     NC_CHECK_EQ(stats.outputHeight, h * 2);
     NC_CHECK_EQ(static_cast<int>(out.size()), w * 2 * h * 2 * 4);
     NC_CHECK(stats.tilesTotal > 0);
-    NC_CHECK(stats.tilesFallback <= stats.tilesTotal);
-    // 全不透明
+    NC_CHECK_EQ(stats.tilesFallback, 0);
+
+    NC_CHECK(est.upscale(src.data(), w, h, SuperResScale::X4, SuperResTiling{}, out, &stats, &err));
+    NC_CHECK_EQ(stats.outputWidth, w * 4);
+    NC_CHECK_EQ(stats.outputHeight, h * 4);
+    NC_CHECK_EQ(static_cast<int>(out.size()), w * 4 * h * 4 * 4);
+    NC_CHECK(stats.tilesTotal > 0);
+    NC_CHECK_EQ(stats.tilesFallback, 0);
+
     bool opaque = true;
     for (std::size_t i = 3; i < out.size(); i += 4) {
         if (out[i] != 255) { opaque = false; break; }
     }
     NC_CHECK(opaque);
+}
+
+NC_TEST(SuperRes, RejectsMissingNervePair) {
+    SuperResEstimator est;
+    std::string err;
+    NC_CHECK(!est.load("missing/nerve_2x.onnx", "missing/nerve_4x.onnx", &err));
+    NC_CHECK(!est.loaded());
+    NC_CHECK(!err.empty());
 }
 
 NC_TEST(SuperRes, RejectsInvalidScaleAndUnloaded) {
