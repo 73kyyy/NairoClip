@@ -729,11 +729,15 @@ private data class NativeStorageSummary(
             }
             NcAction("重新统计本机占用") { storageRefreshKey++ }
             NcAction("诊断信息", onDiagnostics)
-            NcAction("应用权限管理") { NativeSupportActions.openAppSettings(context) }
+            NcAction("应用权限管理") {
+                if (!NativeSupportActions.openAppSettings(context)) NcNotice("无法打开 Android 应用权限设置")
+            }
         }
         NcAccordion("隐私与安全", expandedGroup == "privacy", { onToggleGroup("privacy") }) {
             NcMutedText("剪辑工程与素材默认保存在应用私有目录。应用权限由 Android 系统控制。")
-            NcAction("查看应用权限") { NativeSupportActions.openAppSettings(context) }
+            NcAction("查看应用权限") {
+                if (!NativeSupportActions.openAppSettings(context)) NcNotice("无法打开 Android 应用权限设置")
+            }
             NcAction("隐私政策", onPrivacy)
         }
         NcAccordion("帮助与反馈", expandedGroup == "help", { onToggleGroup("help") }) {
