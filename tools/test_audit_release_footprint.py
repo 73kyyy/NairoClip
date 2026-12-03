@@ -8,6 +8,9 @@ from audit_release_footprint import DEFAULT_APK_LIMIT, DEFAULT_LIMIT, inspect
 
 
 class ReleaseFootprintTests(unittest.TestCase):
+    def test_default_combined_budget_is_decimal_1_8_gb(self):
+        self.assertEqual(DEFAULT_LIMIT, 1_800_000_000)
+
     def make_apk(self, path: Path, payload=b"apk-entry"):
         with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             archive.writestr("classes.dex", payload)
