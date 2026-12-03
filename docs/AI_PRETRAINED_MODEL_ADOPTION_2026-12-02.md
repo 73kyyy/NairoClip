@@ -55,7 +55,7 @@ Every production artifact must have:
 8. Runtime compatibility evidence. The current ONNX Runtime contract requires true FP16 graph computation; a Q8 GGUF file is not an ONNX FP16 artifact and cannot be silently admitted.
 9. Identical model bytes and SHA-256 on Android and iOS.
 10. Measured latency, peak memory, thermal/long-session stability, task-quality benchmarks and real-device validation.
-11. Actual combined installed app plus all model files no greater than 1.8 GiB.
+11. The distributable APK itself no greater than 500,000,000 bytes (500 MB decimal).\n12. Actual combined installed app plus all model files no greater than 1.8 GiB.
 
 Until every gate is satisfied, the artifact must remain unavailable in the signed production manifest and must not be downloaded, installed or used for inference by release builds.
 
@@ -77,7 +77,7 @@ These are engineering gates, not final model selections:
 - Do not download or package a model until the exact artifact passes the admission gates above.
 - Keep signed-manifest verification, immutable revision pinning, SHA-256 validation and fail-closed behavior.
 - CC-BY-4.0 model attribution is mandatory in the manifest and distribution notices.
-- Keep the unified 1.8 GiB installed-app-plus-model budget.
+- Keep the APK at or below 500,000,000 bytes (500 MB decimal).\n- Keep the combined installed-app-plus-all-models budget at or below 1.8 GiB.
 - Keep the same model file bytes on Android and iOS wherever the selected runtime supports the format.
 - No production model binaries are added to Git. Model payloads remain outside the repository and are staged only from a reviewed signed manifest.
 
