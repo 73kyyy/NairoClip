@@ -38,13 +38,11 @@ std::uint8_t testKey[kAes256KeySize] = {
 
 NC_TEST(ModelManager, CatalogHasExpandedTargetCapabilities) {
     const auto& catalog = builtinModelCatalog();
-    NC_CHECK_EQ(catalog.size(), std::size_t(14));
+    NC_CHECK_EQ(catalog.size(), std::size_t(8));
     const char* expected[] = {
         "real_esrgan_x4plus_fp16", "hat_s_x4_fp16", "nanovsr_644k_fp16",
-        "practical_rife_426_fp16", "x_asr_zh_en_zipformer2", "mini_bs_roformer_v2_5_fp16",
-        "gtcrn_fp16", "pp_ocrv6_small_fp16", "depth_anything_3_small_fp16",
-        "edgetam_fp16", "tapnextpp_512_fp16", "rf_detr_nano_fp16",
-        "deeplpf_fp16", "neuflow_v2_fp16"};
+        "x_asr_zh_en_zipformer2", "gtcrn_fp16", "pp_ocrv6_small_fp16",
+        "depth_anything_3_small_fp16", "tapnextpp_512_fp16"};
     for (const char* id : expected) NC_CHECK(findBuiltinModel(id) != nullptr);
     NC_CHECK(findBuiltinModel("whisper_zh") == nullptr);
     NC_CHECK(findBuiltinModel("flow_interp") == nullptr);
@@ -56,6 +54,12 @@ NC_TEST(ModelManager, CatalogHasExpandedTargetCapabilities) {
     NC_CHECK(findBuiltinModel("translate_zh_en_m2m") == nullptr);
     NC_CHECK(findBuiltinModel("depth_midas") == nullptr);
     NC_CHECK(findBuiltinModel("not_exist") == nullptr);
+    NC_CHECK(findBuiltinModel("practical_rife_426_fp16") == nullptr);
+    NC_CHECK(findBuiltinModel("mini_bs_roformer_v2_5_fp16") == nullptr);
+    NC_CHECK(findBuiltinModel("edgetam_fp16") == nullptr);
+    NC_CHECK(findBuiltinModel("rf_detr_nano_fp16") == nullptr);
+    NC_CHECK(findBuiltinModel("deeplpf_fp16") == nullptr);
+    NC_CHECK(findBuiltinModel("neuflow_v2_fp16") == nullptr);
 }
 
 NC_TEST(ModelManager, CatalogEntriesAreGatedUntilVerifiedManifest) {
@@ -68,21 +72,24 @@ NC_TEST(ModelManager, CatalogEntriesAreGatedUntilVerifiedManifest) {
     }
 }
 
-NC_TEST(ModelManager, RestrictedUpstreamCheckpointsAreExplicitlyBlocked) {
-    const auto* deepLpf = findBuiltinModel("deeplpf_fp16");
-    const auto* neuFlow = findBuiltinModel("neuflow_v2_fp16");
-    NC_CHECK(deepLpf != nullptr);
-    NC_CHECK(neuFlow != nullptr);
-    if (deepLpf != nullptr) {
-        NC_CHECK(deepLpf->description.find("不得直接分发") != std::string::npos);
-        NC_CHECK(deepLpf->description.find("商业授权数据重训") != std::string::npos);
-        NC_CHECK(deepLpf->requiresPro);
+NC_TEST(ModelManager, UnapprovedAiCapabilitiesAreNotExposedInCatalog) {
+    const char* excludedIds[] = {
+        "practical_rife_426_fp16",
+        "mini_bs_roformer_v2_5_fp16",
+        "edgetam_fp16",
+        "rf_detr_nano_fp16",
+        "deeplpf_fp16",
+        "neuflow_v2_fp16"};
+    for (const char* id : excludedIds) {
+        NC_CHECK(findBuiltinModel(id) == nullptr);
     }
-    if (neuFlow != nullptr) {
-        NC_CHECK(neuFlow->description.find("不得直接分发") != std::string::npos);
-        NC_CHECK(neuFlow->description.find("商业授权光流数据自训") != std::string::npos);
-        NC_CHECK(neuFlow->requiresPro);
-    }
+    // Enum values remain available for old project/C-ABI compatibility.
+    NC_CHECK_EQ(static_cast<int>(ModelCapability::FrameInterpolation), 4);
+    NC_CHECK_EQ(static_cast<int>(ModelCapability::StemSeparation), 7);
+    NC_CHECK_EQ(static_cast<int>(ModelCapability::ObjectSegmentation), 13);
+    NC_CHECK_EQ(static_cast<int>(ModelCapability::ObjectDetection), 15);
+    NC_CHECK_EQ(static_cast<int>(ModelCapability::ColorGrading), 17);
+    NC_CHECK_EQ(static_cast<int>(ModelCapability::OpticalFlow), 18);
 }
 
 NC_TEST(ModelManager, ConditionalModelCheckpointsAreExplicitlyBlocked) {
@@ -133,7 +140,7 @@ NC_TEST(ModelManager, CapabilityNameRoundTrip) {
 // =============================================================================
 
 NC_TEST(ModelManager, ProModelRequiresEntitlement) {
-    const ModelInfo* info = findBuiltinModel("practical_rife_426_fp16");
+    const ModelInfo* info = findBuiltinModel("real_esrgan_x4plus_fp16");
     NC_CHECK(info != nullptr);
     if (info == nullptr) return;
     const std::int64_t now = 1000;
@@ -145,9 +152,7 @@ NC_TEST(ModelManager, ProModelRequiresEntitlement) {
 NC_TEST(ModelManager, ProFeatureModelsRequirePro) {
     const char* proIds[] = {
         "real_esrgan_x4plus_fp16", "hat_s_x4_fp16",
-        "practical_rife_426_fp16", "mini_bs_roformer_v2_5_fp16",
-        "depth_anything_3_small_fp16", "tapnextpp_512_fp16",
-        "deeplpf_fp16", "neuflow_v2_fp16"};
+        "depth_anything_3_small_fp16", "tapnextpp_512_fp16"};
     for (const char* id : proIds) {
         const ModelInfo* info = findBuiltinModel(id);
         NC_CHECK(info != nullptr);
@@ -162,8 +167,7 @@ NC_TEST(ModelManager, ProFeatureModelsRequirePro) {
 NC_TEST(ModelManager, FreeTierModelsDoNotRequirePro) {
     const char* freeIds[] = {
         "nanovsr_644k_fp16", "x_asr_zh_en_zipformer2",
-        "gtcrn_fp16", "pp_ocrv6_small_fp16", "edgetam_fp16",
-        "rf_detr_nano_fp16"};
+        "gtcrn_fp16", "pp_ocrv6_small_fp16"};
     for (const char* id : freeIds) {
         const ModelInfo* info = findBuiltinModel(id);
         NC_CHECK(info != nullptr);
