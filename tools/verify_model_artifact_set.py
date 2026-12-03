@@ -15,6 +15,8 @@ import sys
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from validate_model_manifest import validate as validate_manifest
+
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 MODEL_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{1,63}$")
 ALLOWED_MODEL_LICENSES = {"Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "CC-BY-4.0"}
@@ -72,7 +74,7 @@ def verify(manifest_path: Path, root: Path, delivery: str | None = None) -> dict
         and not isinstance(artifact.get("size_bytes"), bool)
         and artifact.get("size_bytes") > 0
     )
-    blockers: list[str] = []
+    blockers: list[str] = [f"manifest preflight: {error}" for error in validate_manifest(manifest)]
     if all_manifest_payload_bytes > budget:
         blockers.append(
             "all model artifact payloads exceed shared manifest budget: "
