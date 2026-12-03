@@ -456,7 +456,8 @@ fun NativeNonEditorUi(
             maxWidth < expandedWidth -> 3
             else -> 4
         }
-        val contentWidth = (maxWidth - horizontalPadding * 2).coerceAtLeast(1.dp)
+        val layoutWidth = maxWidth.coerceAtMost(960.dp)
+        val contentWidth = (layoutWidth - horizontalPadding * 2).coerceAtLeast(1.dp)
         val tileGap = 10.dp
         val tileWidthFraction = (
             (contentWidth - tileGap * (columns - 1)) / columns / contentWidth
