@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -246,13 +247,13 @@ private fun NativeFeatureGrid(items: List<String>, assetPaths: List<String>, mas
     val context = LocalContext.current
     items.chunked(5).forEach { rowItems ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            rowItems.forEachIndexed { rowIndex, item ->
+            rowItems.forEach { item ->
                 val itemIndex = (items.indexOf(item)).coerceAtLeast(0)
                 val assetPath = assetPaths.getOrNull(itemIndex)
                 val bitmap by produceState<Bitmap?>(initialValue = null, key1 = assetPath) {
                     value = assetPath?.let { path ->
                         withContext(Dispatchers.IO) {
-                            runCatching { context.assets.open(path).use(BitmapFactory::decodeStream) }.getOrNull()
+                            runCatching { context.assets.open(path).use { input -> BitmapFactory.decodeStream(input) } }.getOrNull()
                         }
                     }
                 }
@@ -275,6 +276,21 @@ private fun NativeFeatureGrid(items: List<String>, assetPaths: List<String>, mas
             repeat(5 - rowItems.size) { Spacer(Modifier.weight(1f)) }
         }
     }
+}
+
+
+@Composable
+private fun NativeMaskPresetGlyph(name: String) {
+    val resource = when (name) {
+        "线性" -> R.drawable.ic_mask_preset_linear
+        "镜面" -> R.drawable.ic_mask_preset_mirror
+        "圆形" -> R.drawable.ic_mask_preset_circle
+        "矩形" -> R.drawable.ic_mask_preset_rect
+        "星形" -> R.drawable.ic_mask_preset_star
+        "爱心" -> R.drawable.ic_mask_preset_heart
+        else -> R.drawable.ic_mask_preset_rect
+    }
+    Image(painterResource(resource), contentDescription = name, modifier = Modifier.size(38.dp))
 }
 
 @Composable
