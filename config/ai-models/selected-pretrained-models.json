@@ -61,6 +61,18 @@
         "Pin and hash the exact 51-shard training-data content manifest",
         "Audit the original PxHere uploader/license provenance",
         "Run temporal flicker tests before enabling video frame processing"
+      ],
+      "targetArtifacts": [
+        {
+          "role": "2x",
+          "path": "onnx/2x_NERVE_1x3xHxW_fp16_op20.onnx",
+          "sha256": null
+        },
+        {
+          "role": "4x",
+          "path": "onnx/4x_NERVE_1x3xHxW_fp16_op20.onnx",
+          "sha256": null
+        }
       ]
     },
     {
