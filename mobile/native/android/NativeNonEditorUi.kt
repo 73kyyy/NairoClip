@@ -508,7 +508,7 @@ fun NativeNonEditorUi(
 
 @Composable private fun FillScreen(
     assets: List<NativeMediaAsset>,
-    selectedFiles: Set<String>,
+    selectedFiles: List<String>,
     importStatus: String,
     onToggleAsset: (String) -> Unit,
     onImport: () -> Unit,
