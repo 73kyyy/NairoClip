@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1004,6 +1005,7 @@ private data class NativeTemplateSummary(
     val musicHint: String
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable private fun TemplatesScreen(
     engineBridge: NativeEngineBridge?,
     refreshKey: Int,
