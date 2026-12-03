@@ -96,7 +96,7 @@ fun NativeNonEditorUi(
     var faqExpanded by rememberSaveable { mutableStateOf(-1) }
     var drafts by remember { mutableStateOf(emptyList<NativeDraft>()) }
     var mediaAssets by remember { mutableStateOf(emptyList<NativeMediaAsset>()) }
-    var selectedMediaFiles by remember { mutableStateOf(setOf<String>()) }
+    var selectedMediaFiles by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var mediaImportStatus by remember { mutableStateOf("") }
     var draftSearch by rememberSaveable { mutableStateOf("") }
     var diagnosticLog by remember { mutableStateOf<NativeSupportActions.CrashLogReadResult?>(null) }
