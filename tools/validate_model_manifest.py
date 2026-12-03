@@ -174,8 +174,11 @@ def validate(manifest: Any) -> list[str]:
                 errors.append(f"{prefix} GGUF runtime_revision must be an immutable llama.cpp commit")
             if not isinstance(item.get("source_model_revision"), str) or not REVISION_RE.fullmatch(item["source_model_revision"]):
                 errors.append(f"{prefix} GGUF source_model_revision must pin the original model")
-        if item.get("storage_precision", "fp16") not in ("fp16", "fp32", "q8_0"):
-            errors.append(f"{prefix} storage_precision must be fp16, fp32 or q8_0")
+        storage_precision = item.get("storage_precision", "fp16" if artifact_format == "onnx" else None)
+        if artifact_format == "onnx" and storage_precision not in ("fp16", "fp32"):
+            errors.append(f"{prefix} ONNX storage_precision must be fp16 or fp32")
+        if artifact_format == "gguf" and storage_precision != "q8_0":
+            errors.append(f"{prefix} GGUF storage_precision must be q8_0")
         if item.get("license") not in MODEL_LICENSES:
             errors.append(f"{prefix} model-weight license is not on the commercial-use allowlist")
         if not https(item.get("license_url")):
