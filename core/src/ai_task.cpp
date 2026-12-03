@@ -27,6 +27,8 @@ const char* aiFeatureName(AiFeatureType feature) {
         case AiFeatureType::VideoSuperResolution: return "video_super_resolution";
         case AiFeatureType::AiColorGrading: return "ai_color_grading";
         case AiFeatureType::MotionCompensation: return "motion_compensation";
+        case AiFeatureType::ImageDenoise: return "image_denoise";
+        case AiFeatureType::VideoDenoise: return "video_denoise";
     }
     return "none";
 }
@@ -52,6 +54,8 @@ const char* aiFeatureDisplayName(AiFeatureType feature) {
         case AiFeatureType::VideoSuperResolution: return "视频时序超分";
         case AiFeatureType::AiColorGrading: return "AI 智能调色";
         case AiFeatureType::MotionCompensation: return "AI 运动补偿";
+        case AiFeatureType::ImageDenoise: return "图片降噪";
+        case AiFeatureType::VideoDenoise: return "视频降噪";
     }
     return "无";
 }
@@ -66,7 +70,7 @@ bool aiFeatureFromString(const char* text, AiFeatureType& out) {
             c = static_cast<char>(c - 'A' + 'a');
         }
     }
-    for (int i = 0; i <= 18; ++i) {
+    for (int i = 0; i <= 20; ++i) {
         const auto feature = static_cast<AiFeatureType>(i);
         if (s == aiFeatureName(feature)) {
             out = feature;
@@ -86,7 +90,7 @@ bool aiFeatureFromString(const char* text, AiFeatureType& out) {
 }
 
 bool aiFeatureFromInt(int value, AiFeatureType& out) {
-    if (value < 0 || value > 18) {
+    if (value < 0 || value > 20) {
         return false;
     }
     out = static_cast<AiFeatureType>(value);
@@ -97,71 +101,76 @@ bool aiFeatureCandidateModelIds(AiFeatureType feature,
                                 std::vector<std::string>& outputModelIds) {
     outputModelIds.clear();
     switch (feature) {
+        case AiFeatureType::SuperResolution:
+        case AiFeatureType::VideoSuperResolution:
+            outputModelIds.emplace_back("nerve_4x_fp16");
+            return true;
+        case AiFeatureType::ImageDenoise:
+        case AiFeatureType::VideoDenoise:
+            outputModelIds.emplace_back("gaterv3_restore_fp16");
+            return true;
+        case AiFeatureType::AudioDenoise:
+            outputModelIds.emplace_back("bsrnn_urgent25_commercial_fp16");
+            return true;
         case AiFeatureType::Ocr:
-            // PP-OCRv6 Small is selected but remains blocked until its full
-            // detector/recognizer/dictionary rights and artifact set are pinned.
             outputModelIds.emplace_back("pp_ocrv6_small_fp16");
             return true;
-        // The selected NERVE, GaterV3, BSRNN, DAViD and Qwen artifacts do not
-        // yet have final catalog IDs/runtime adapters. KLT and ORB-SfM-PnP are
-        // classical algorithms and must not be represented as model downloads.
-        // Old candidate IDs (Real-ESRGAN, NanoVSR, GTCRN, DA3, TAPNext, X-ASR)
-        // are not the selected model families and are deliberately not exposed.
-        case AiFeatureType::FrameInterpolation:
-        case AiFeatureType::SuperResolution:
-        case AiFeatureType::StemSeparation:
-        case AiFeatureType::DepthMap:
-        case AiFeatureType::SpeechToSubtitle:
-        case AiFeatureType::AudioDenoise:
-        case AiFeatureType::ObjectSegmentation:
-        case AiFeatureType::PointTracking:
-        case AiFeatureType::ObjectDetection:
-        case AiFeatureType::VideoSuperResolution:
-        case AiFeatureType::AiColorGrading:
-        case AiFeatureType::MotionCompensation:
-        case AiFeatureType::None:
         case AiFeatureType::Matting:
+            outputModelIds.emplace_back("david_base_soft_foreground_fp16");
+            return true;
+        case AiFeatureType::DepthMap:
+            outputModelIds.emplace_back("david_base_relative_depth_fp16");
+            return true;
+        case AiFeatureType::SpeechToSubtitle:
+            outputModelIds.emplace_back("qwen3_asr_06b_q8_0");
+            return true;
+        // Classical KLT and ORB-SfM-PnP are implemented without model files.
+        // Legacy/out-of-scope capabilities remain ABI-compatible but have no candidate.
+        case AiFeatureType::FrameInterpolation:
+        case AiFeatureType::StemSeparation:
         case AiFeatureType::SubtitleTranslate:
         case AiFeatureType::Tts:
         case AiFeatureType::CameraTracking:
         case AiFeatureType::ReferenceEdit:
+        case AiFeatureType::ObjectSegmentation:
+        case AiFeatureType::PointTracking:
+        case AiFeatureType::ObjectDetection:
+        case AiFeatureType::AiColorGrading:
+        case AiFeatureType::MotionCompensation:
+        case AiFeatureType::None:
             return false;
     }
     return false;
 }
 
 bool aiFeatureRequiresNetwork(AiFeatureType feature) {
-    // Feature-specific network dependency only; this is NOT the application-wide
-    // online access gate. NairoClip itself requires a live server-validated
-    // authorization session before any feature can be used, including local models.
-    // Keep this predicate narrow so callers can still distinguish local inference
-    // from cloud-backed AI services.
+    // This reports feature-specific cloud inference only. The app still requires
+    // a live server-validated authorization session for all features, including local models.
     switch (feature) {
-        case AiFeatureType::FrameInterpolation:
+        case AiFeatureType::Matting:
         case AiFeatureType::SuperResolution:
-        case AiFeatureType::StemSeparation:
         case AiFeatureType::DepthMap:
         case AiFeatureType::SpeechToSubtitle:
         case AiFeatureType::AudioDenoise:
         case AiFeatureType::Ocr:
-        case AiFeatureType::ObjectSegmentation:
         case AiFeatureType::PointTracking:
-        case AiFeatureType::ObjectDetection:
         case AiFeatureType::VideoSuperResolution:
-        case AiFeatureType::AiColorGrading:
-        case AiFeatureType::MotionCompensation:
+        case AiFeatureType::ImageDenoise:
+        case AiFeatureType::VideoDenoise:
+        case AiFeatureType::CameraTracking:
         case AiFeatureType::None:
-            return false;
-        // No approved on-device model binding: keep the existing network/login
-        // policy for matting, translation, TTS, camera tracking and reference edit.
-        case AiFeatureType::Matting:
+        case AiFeatureType::FrameInterpolation:
+        case AiFeatureType::StemSeparation:
         case AiFeatureType::SubtitleTranslate:
         case AiFeatureType::Tts:
-        case AiFeatureType::CameraTracking:
         case AiFeatureType::ReferenceEdit:
-            return true;
+        case AiFeatureType::ObjectSegmentation:
+        case AiFeatureType::ObjectDetection:
+        case AiFeatureType::AiColorGrading:
+        case AiFeatureType::MotionCompensation:
+            return false;
     }
-    return true;
+    return false;
 }
 
 bool aiFeatureCountsTowardUndo(AiFeatureType feature) {
