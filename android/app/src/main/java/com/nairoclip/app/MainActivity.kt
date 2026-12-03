@@ -400,6 +400,7 @@ class MainActivity : AppCompatActivity() {
                 setContent {
                     NativeNonEditorUi(
                         refreshKey = nativeUiRefreshKey,
+                        engineBridge = engine,
                         onOpenEditor = ::launchNativeEditor
                     )
                 }
