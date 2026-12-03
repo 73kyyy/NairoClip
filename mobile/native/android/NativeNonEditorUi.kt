@@ -655,16 +655,36 @@ fun NativeNonEditorUi(
                         TextButton(enabled = !deletingDrafts, onClick = {
                             deletingDrafts = true
                             scope.launch {
-                                val deleted = withContext(Dispatchers.IO) {
-                                    NativeProjectRepository.deleteDrafts(context, selectedDraftFiles)
+                                val requestedFiles = selectedDraftFiles.distinct()
+                                try {
+                                    val deleted = withContext(Dispatchers.IO) {
+                                        NativeProjectRepository.deleteDrafts(context, requestedFiles)
+                                    }
+                                    val failedFiles = requestedFiles.filterNot { it in deleted }
+                                    deletingDrafts = false
+                                    confirmDeleteDrafts = false
+                                    selectedDraftFiles = failedFiles
+                                    onDraftsDeleted(deleted)
+                                    when {
+                                        failedFiles.isEmpty() -> {
+                                            NcNotice("已删除 ${deleted.size} 个草稿")
+                                            manageDrafts = false
+                                        }
+                                        deleted.isNotEmpty() -> {
+                                            NcNotice("已删除 ${deleted.size} 个草稿，另有 ${failedFiles.size} 个失败；失败项仍保持选中")
+                                        }
+                                        else -> {
+                                            NcNotice("草稿删除失败，文件未发生变化；所选项目已保留")
+                                        }
+                                    }
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
+                                } catch (error: Exception) {
+                                    android.util.Log.e("NcHome", "Unable to delete selected drafts", error)
+                                    deletingDrafts = false
+                                    confirmDeleteDrafts = false
+                                    NcNotice("删除草稿时发生错误，所选项目已保留")
                                 }
-                                deletingDrafts = false
-                                confirmDeleteDrafts = false
-                                selectedDraftFiles = emptyList()
-                                onDraftsDeleted(deleted)
-                                NcNotice(if (deleted.isNotEmpty()) "已删除 ${deleted.size} 个草稿"
-                                    else "草稿删除失败，文件未发生变化")
-                                if (deleted.isNotEmpty()) manageDrafts = false
                             }
                         }) { Text(if (deletingDrafts) "正在删除…" else "确认删除") }
                     },
