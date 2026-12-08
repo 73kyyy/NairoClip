@@ -1,6 +1,6 @@
 # 第一阶段实施记录
 
-日期：2026-12-08。阶段：G1 开发验证中，未完成界面迁移或设备验收。
+日期：2026-12-08。阶段：G1 基础实现与分支验证已通过，未完成界面迁移或设备验收。
 
 ## 已实现
 
@@ -24,7 +24,9 @@
 - 独立 JVM：23 项测试通过，覆盖解析、命令序列化、错误返回、串行线程、释放与排队竞态、ViewModel 状态和逐层返回。
 - C++：57 项契约测试通过，包括重开后通过真实引擎删除片段并撤销恢复的回归。
 - 本地 C++ 验证不含 FFmpeg/ONNX，运行器提示缺少 FFmpeg 测试素材；所选契约用例不依赖媒体素材。
-- Android 模块 Kotlin 编译、Gradle 单测与 NDK JNI 语法检查：交由分支工作流验证，不能以独立 JVM 测试代替。
+- 分支提交 `83d7bec57caf3db2f997dcbab548f9cf9f0cfe7e` 的 `Native Editor Validation` 工作流运行 `48056465899`：`state-and-contract` 与 `android-compile` 均通过。
+- CI 实际通过 Android 模块 `:app:compileDebugKotlin`、`:app:testDebugUnitTest`、Android NDK r27d JNI 语法检查，以及独立 Kotlin 状态测试和 C++ 契约测试。
+- 本轮未构建或安装完整 APK，未验证 JNI 动态链接、真实媒体播放/预览、模型推理或设备交互；编译和单测通过不代表原生剪辑页已完成。
 
 ## 本阶段边界与后续
 
