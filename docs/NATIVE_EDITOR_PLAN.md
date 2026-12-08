@@ -5,6 +5,9 @@
 2026-12-08：G1 状态层、串行引擎访问和 ViewModel 已进入实现与测试；详见
 `docs/NATIVE_EDITOR_STAGE1.md`。未切换正式页面，未执行旧实现删除。
 
+2026-12-08：G2 原生 debug 入口、工作台和独立 Surface/工程读写/基础编辑进入实现与验证；
+详见 `docs/NATIVE_EDITOR_STAGE2.md`。三级面板、真实播放及设备媒体验收未完成，不标记 G2 全部完成。
+
 ## 1. 范围、来源与状态规则
 
 核心目标：将整个剪辑页面的 Web UI 转为 Kotlin + Jetpack Compose 原生 UI，

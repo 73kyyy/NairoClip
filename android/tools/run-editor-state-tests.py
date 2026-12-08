@@ -59,7 +59,9 @@ def main():
     classpath = os.pathsep.join(map(str, jars))
     source = repo / "android/app/src/main/java/com/nairoclip/app/editor"
     test = repo / "android/app/src/test/java/com/nairoclip/app/editor"
-    sources = sorted(path for path in source.glob("*.kt") if path.name != "NativeEditorSession.kt")
+    state_files = {"EditorSnapshot.kt", "EditorNavigation.kt", "EditorCommand.kt", "EditorSession.kt",
+                   "EditorViewModel.kt", "EditorTools.kt", "EditorTimelineGeometry.kt"}
+    sources = sorted(path for path in source.glob("*.kt") if path.name in state_files)
     sources += sorted(test.glob("*.kt"))
     output = cache / "editor-tests.jar"
     subprocess.run(["java", "-Xmx768m", "-cp", classpath,

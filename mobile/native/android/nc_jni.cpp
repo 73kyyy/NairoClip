@@ -27,6 +27,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -1917,6 +1918,95 @@ jbyteArray PngToJByteArray(JNIEnv* env, uint8_t* data, int32_t len) {
 }  // namespace
 
 extern "C" {
+
+// The Compose editor owns its handle and never changes the legacy globals.
+JNIEXPORT jlong JNICALL
+Java_com_nairoclip_app_editor_NativeEditorEngine_nativeCreate(JNIEnv*, jobject, jint budget) {
+    NcEditor* ed = nc_editor_create();
+    if (ed != nullptr && budget > 0) nc_preview_set_cache_budget(ed, budget);
+    return reinterpret_cast<jlong>(ed);
+}
+
+JNIEXPORT void JNICALL
+Java_com_nairoclip_app_editor_NativeEditorEngine_nativeDestroy(JNIEnv*, jobject, jlong handle) {
+    if (handle != 0) nc_editor_destroy(reinterpret_cast<NcEditor*>(handle));
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_nairoclip_app_editor_NativeEditorEngine_nativeState(JNIEnv* env, jobject, jlong handle) {
+    auto* ed = reinterpret_cast<NcEditor*>(handle);
+    return ToJStr(env, ed == nullptr ? Err("Editor is closed") : BuildState(ed));
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_nairoclip_app_editor_NativeEditorEngine_nativeApplyCommand(
+    JNIEnv* env, jobject, jlong handle, jstring request) {
+    auto* ed = reinterpret_cast<NcEditor*>(handle);
+    if (ed == nullptr) return nullptr;
+    char* raw = nc_apply_command(ed, JStr(env, request).c_str());
+    if (raw == nullptr) return nullptr;
+    const std::string result(raw);
+    nc_free_string(raw);
+    return ToJStr(env, result);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_nairoclip_app_editor_NativeEditorEngine_nativeOpen(
+    JNIEnv* env, jobject, jlong handle, jstring document) {
+    auto* ed = reinterpret_cast<NcEditor*>(handle);
+    if (ed == nullptr) return ToJStr(env, "Editor is closed");
+    char* detail = nullptr;
+    const int32_t rc = nc_project_load(ed, JStr(env, document).c_str(), &detail);
+    const std::string message = rc == NC_OK ? "" : (detail ? detail : "Project loading failed");
+    if (detail != nullptr) nc_free_string(detail);
+    return ToJStr(env, message);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_nairoclip_app_editor_NativeEditorEngine_nativeSave(JNIEnv* env, jobject, jlong handle) {
+    char* raw = nc_project_save(reinterpret_cast<NcEditor*>(handle));
+    if (raw == nullptr) return nullptr;
+    const std::string result(raw);
+    nc_free_string(raw);
+    return ToJStr(env, result);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_nairoclip_app_editor_NativeEditorEngine_nativeHistory(JNIEnv*, jobject, jlong handle, jboolean redo) {
+    auto* ed = reinterpret_cast<NcEditor*>(handle);
+    return redo == JNI_TRUE ? nc_redo(ed) : nc_undo(ed);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_nairoclip_app_editor_NativeEditorEngine_nativeRender(
+    JNIEnv* env, jobject, jlong handle, jobject surface, jlong timeUs) {
+    auto* ed = reinterpret_cast<NcEditor*>(handle);
+    if (ed == nullptr || surface == nullptr || timeUs < 0) return NC_ERROR_INVALID_ARGUMENT;
+    uint8_t* pixels = nullptr;
+    int32_t width = 0, height = 0;
+    const int32_t rc = nc_preview_render(ed, timeUs, &width, &height, &pixels,
+        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
+    const std::unique_ptr<uint8_t, decltype(&nc_free_buffer)> frame(pixels, nc_free_buffer);
+    if (rc != NC_OK) return rc;
+    if (pixels == nullptr || width <= 0 || height <= 0) return NC_ERROR_INTERNAL;
+    const std::unique_ptr<ANativeWindow, decltype(&ANativeWindow_release)> window(
+        ANativeWindow_fromSurface(env, surface), ANativeWindow_release);
+    if (!window) return NC_ERROR_INTERNAL;
+    // Match the decoded frame geometry; SurfaceView scales to its measured canvas aspect ratio.
+    if (ANativeWindow_setBuffersGeometry(window.get(), width, height, WINDOW_FORMAT_RGBA_8888) != 0)
+        return NC_ERROR_INTERNAL;
+    ANativeWindow_Buffer buffer{};
+    if (ANativeWindow_lock(window.get(), &buffer, nullptr) != 0) return NC_ERROR_INTERNAL;
+    if (buffer.width != width || buffer.height != height || buffer.stride < width || buffer.bits == nullptr) {
+        ANativeWindow_unlockAndPost(window.get());
+        return NC_ERROR_INTERNAL;
+    }
+    for (int32_t row = 0; row < height; ++row) {
+        std::memcpy(static_cast<uint8_t*>(buffer.bits) + static_cast<std::size_t>(row) * buffer.stride * 4,
+            pixels + static_cast<std::size_t>(row) * width * 4, static_cast<std::size_t>(width) * 4);
+    }
+    return ANativeWindow_unlockAndPost(window.get()) == 0 ? NC_OK : NC_ERROR_INTERNAL;
+}
 
 /* 全局引擎句柄。
    ------------------------------------------------------------------------

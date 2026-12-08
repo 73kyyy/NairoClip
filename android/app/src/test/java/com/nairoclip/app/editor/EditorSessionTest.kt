@@ -19,6 +19,8 @@ class EditorSessionTest {
         val closed = CountDownLatch(1)
         var readEntered: CountDownLatch? = null
         var allowRead: CountDownLatch? = null
+        var previewEntered: CountDownLatch? = null
+        var allowPreview: CountDownLatch? = null
         override fun state(): String {
             calls.add("state")
             threads.add(Thread.currentThread().id)
@@ -31,6 +33,15 @@ class EditorSessionTest {
             threads.add(Thread.currentThread().id)
             if (!reject) revision++
             return if (malformed) "{}" else reply(request, if (reject) "rejected" else "accepted", if (reject) 0 else revision)
+        }
+        override fun open(document: String) { calls.add("open"); threads.add(Thread.currentThread().id); projectId++ }
+        override fun save(): String { calls.add("save"); threads.add(Thread.currentThread().id); return "saved-document" }
+        override fun history(redo: Boolean) { calls.add(if (redo) "redo" else "undo"); threads.add(Thread.currentThread().id); revision++ }
+        override fun render(target: EditorRenderTarget, timeUs: Long) {
+            calls.add("render:$timeUs")
+            threads.add(Thread.currentThread().id)
+            previewEntered?.countDown()
+            check(allowPreview?.await(5, TimeUnit.SECONDS) != false)
         }
         override fun close() {
             calls.add("close")
@@ -126,5 +137,62 @@ class EditorSessionTest {
         assertTrue(engine.closed.await(5, TimeUnit.SECONDS))
         assertFalse(engine.calls.contains("command"))
         assertEquals(1, engine.calls.count { it == "close" })
+    }
+
+    @Test fun openSaveHistoryAndPreviewShareTheOwnedWorker() = runBlocking {
+        val engine = Engine()
+        val session = SerialEditorSession { engine }
+        val target = object : EditorRenderTarget { override val available = true }
+        try {
+            val opened = session.open("document")
+            assertEquals(8L, opened.projectId)
+            assertEquals("saved-document", session.save())
+            val updated = session.history(opened, false)
+            assertEquals(3L, updated.revision)
+            assertTrue(session.render(updated, target, 1234))
+            try { session.history(opened, false); fail("Stale history must fail") } catch (_: IllegalStateException) { }
+            try { session.history(updated, true); fail("Empty redo must fail") } catch (_: IllegalStateException) { }
+            assertEquals(1, engine.calls.count { it == "undo" })
+            assertFalse(engine.calls.contains("redo"))
+        } finally { session.close() }
+        assertTrue(engine.closed.await(5, TimeUnit.SECONDS))
+        assertEquals(1, engine.threads.size)
+        assertFalse(engine.threads.contains(Thread.currentThread().id))
+    }
+
+    @Test fun staleOrDetachedPreviewDoesNotRender() = runBlocking {
+        val engine = Engine()
+        val session = SerialEditorSession { engine }
+        var active = true
+        val target = object : EditorRenderTarget { override val available get() = active }
+        try {
+            val expected = session.refresh()
+            assertFalse(session.render(expected.copy(projectId = 77), target, 0))
+            assertFalse(session.render(expected.copy(sequenceId = 77), target, 0))
+            assertFalse(session.render(expected.copy(revision = 0), target, 0))
+            active = false
+            assertFalse(session.render(expected, target, 0))
+            assertFalse(engine.calls.any { it.startsWith("render:") })
+        } finally { session.close() }
+        assertTrue(engine.closed.await(5, TimeUnit.SECONDS))
+    }
+
+    @Test fun closeWaitsForActiveRenderAndInvalidationDiscardsItsResult() = runBlocking {
+        val engine = Engine()
+        val session = SerialEditorSession { engine }
+        val active = java.util.concurrent.atomic.AtomicBoolean(true)
+        val target = object : EditorRenderTarget { override val available get() = active.get() }
+        val expected = session.refresh()
+        engine.previewEntered = CountDownLatch(1)
+        engine.allowPreview = CountDownLatch(1)
+        val render = async(Dispatchers.Default) { session.render(expected, target, 0) }
+        assertTrue(engine.previewEntered!!.await(5, TimeUnit.SECONDS))
+        active.set(false)
+        session.close()
+        assertEquals(1L, engine.closed.count)
+        engine.allowPreview!!.countDown()
+        assertFalse(render.await())
+        assertTrue(engine.closed.await(5, TimeUnit.SECONDS))
+        assertEquals(listOf("render:0", "close"), engine.calls.takeLast(2))
     }
 }

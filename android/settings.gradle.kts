@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "NairoClip"
 include(":app")
+if (providers.gradleProperty("editorUiQa").orNull == "true") include(":editor-ui-qa")

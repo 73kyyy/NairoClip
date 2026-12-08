@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -15,6 +16,11 @@ data class EditorUiState(
     val navigation: EditorNavigation = EditorNavigation(),
     val playheadUs: Long = 0,
     val timelineScrollPx: Int = 0,
+    val pixelsPerSecond: Float = 52f,
+    val previewTimeUs: Long? = null,
+    val previewFailure: String? = null,
+    val previewExpanded: Boolean = false,
+    val dirty: Boolean = false,
     val busy: Boolean = false,
     val requiresRefresh: Boolean = true,
     val failure: EditorFailure? = null
@@ -24,10 +30,83 @@ class EditorViewModel(private val session: EditorSession) : ViewModel() {
     private val mutableState = MutableStateFlow(EditorUiState())
     val state = mutableState.asStateFlow()
 
-    init { refresh() }
+    private data class PreviewRequest(val snapshot: EditorSnapshot, val target: EditorRenderTarget, val timeUs: Long)
+    private val previewRequests = Channel<PreviewRequest>(Channel.CONFLATED)
+    private var previewTarget: EditorRenderTarget? = null
+    private var savedRevision: Long? = null
+
+    init {
+        viewModelScope.launch {
+            for (request in previewRequests) {
+                try {
+                    val rendered = session.render(request.snapshot, request.target, request.timeUs)
+                    if (rendered && request.target === previewTarget && request.target.available &&
+                        state.value.snapshot == request.snapshot && state.value.playheadUs == request.timeUs) {
+                        mutableState.update { it.copy(previewTimeUs = request.timeUs, previewFailure = null) }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    if (request.target === previewTarget && request.target.available &&
+                        state.value.snapshot == request.snapshot && state.value.playheadUs == request.timeUs) {
+                        mutableState.update { it.copy(previewTimeUs = null, previewFailure = error.message ?: "Preview failed") }
+                    }
+                }
+            }
+        }
+        refresh()
+    }
 
     fun refresh() = runOperation {
         publish(session.refresh())
+    }
+
+    fun open(readDocument: suspend () -> String) = runOperation {
+        publish(session.open(readDocument()), opened = true)
+    }
+
+    fun save(writeDocument: suspend (String) -> Unit) = runOperation {
+        writeDocument(session.save())
+        savedRevision = state.value.snapshot?.revision
+        mutableState.update { it.copy(dirty = false) }
+    }
+
+    fun reportFailure(message: String) {
+        mutableState.update { it.copy(failure = EditorFailure("DOCUMENT_ACCESS_FAILED", message)) }
+    }
+
+    fun history(redo: Boolean) {
+        val current = state.value
+        val snapshot = current.snapshot ?: return
+        if (current.requiresRefresh || (if (redo) !snapshot.canRedo else !snapshot.canUndo)) return
+        runOperation { publish(session.history(snapshot, redo)) }
+    }
+
+    fun attachPreview(target: EditorRenderTarget?) {
+        previewTarget = target
+        mutableState.update { it.copy(previewTimeUs = null, previewFailure = null) }
+        requestPreview()
+    }
+
+    fun seek(timeUs: Long) {
+        val duration = state.value.snapshot?.durationUs ?: return
+        mutableState.update { it.copy(playheadUs = timeUs.coerceIn(0, duration), previewTimeUs = null) }
+        requestPreview()
+    }
+
+    fun zoom(scale: Float) {
+        if (!scale.isFinite() || scale <= 0) return
+        mutableState.update { it.copy(pixelsPerSecond = (it.pixelsPerSecond * scale).coerceIn(12f, 300f)) }
+    }
+
+    fun expandPreview() { mutableState.update { it.copy(previewExpanded = !it.previewExpanded) } }
+
+    private fun requestPreview() {
+        val current = state.value
+        val snapshot = current.snapshot ?: return
+        val target = previewTarget ?: return
+        if (!target.available || current.requiresRefresh) return
+        previewRequests.trySend(PreviewRequest(snapshot, target, current.playheadUs))
     }
 
     fun edit(edit: ClipEdit) {
@@ -60,27 +139,31 @@ class EditorViewModel(private val session: EditorSession) : ViewModel() {
         return true
     }
 
-    /** Timeline viewport state only; actual preview seeking is wired with the Surface in G2/G4. */
+    /** Scroll bookkeeping does not itself seek the engine. */
     fun setTimelineViewport(playheadUs: Long, scrollPx: Int) {
         require(playheadUs >= 0 && scrollPx >= 0)
         val duration = state.value.snapshot?.durationUs ?: 0
         mutableState.update { it.copy(playheadUs = playheadUs.coerceAtMost(duration), timelineScrollPx = scrollPx) }
     }
 
-    private fun publish(snapshot: EditorSnapshot) {
+    private fun publish(snapshot: EditorSnapshot, opened: Boolean = false) {
         mutableState.update { previous ->
-            val sameScope = previous.snapshot?.let {
+            val sameScope = !opened && previous.snapshot?.let {
                 it.projectId == snapshot.projectId && it.sequenceId == snapshot.sequenceId
             } == true
+            if (!sameScope) savedRevision = snapshot.revision
             previous.copy(
                 snapshot = snapshot,
                 selection = previous.selection?.takeIf { sameScope && snapshot.contains(it) },
                 navigation = if (sameScope) previous.navigation else EditorNavigation(),
                 playheadUs = if (sameScope) previous.playheadUs.coerceAtMost(snapshot.durationUs) else 0,
                 timelineScrollPx = if (sameScope) previous.timelineScrollPx else 0,
+                previewTimeUs = null,
+                dirty = snapshot.revision != savedRevision,
                 requiresRefresh = false
             )
         }
+        requestPreview()
     }
 
     private fun runOperation(block: suspend () -> Unit) {
@@ -101,7 +184,11 @@ class EditorViewModel(private val session: EditorSession) : ViewModel() {
         }
     }
 
-    override fun onCleared() { session.close() }
+    override fun onCleared() {
+        previewTarget = null
+        previewRequests.close()
+        session.close()
+    }
 
     class Factory(private val sessionFactory: () -> EditorSession) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {

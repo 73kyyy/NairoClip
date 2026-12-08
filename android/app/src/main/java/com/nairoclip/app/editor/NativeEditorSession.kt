@@ -1,22 +1,63 @@
 package com.nairoclip.app.editor
 
 import android.content.Context
-import com.nairoclip.app.NativeEngineBridge
+import android.view.Surface
+import java.util.concurrent.atomic.AtomicBoolean
 
-/** New native editor ownership; never wraps the Activity's existing Web editor handle. */
-fun nativeEditorSession(context: Context): EditorSession {
-    val appContext = context.applicationContext
-    return SerialEditorSession {
+class SurfaceRenderTarget(val surface: Surface) : EditorRenderTarget {
+    private val active = AtomicBoolean(true)
+    override val available: Boolean get() = active.get() && surface.isValid
+    fun invalidate() { active.set(false) }
+}
+
+/** All methods, including construction and destruction, run on the session worker. */
+internal class NativeEditorEngine(cacheBudgetBytes: Int) : EditorTransport {
+    private var handle: Long
+
+    init {
         try {
-            NativeEngineBridge.loadLibrary()
+            System.loadLibrary("nc_jni")
         } catch (error: LinkageError) {
             throw IllegalStateException("Native editor library is unavailable", error)
         }
-        val bridge = NativeEngineBridge(appContext)
-        object : EditorTransport {
-            override fun state(): String = bridge.state()
-            override fun applyCommand(request: String): String = bridge.applyCommand(request)
-            override fun close() = bridge.release()
+        handle = nativeCreate(cacheBudgetBytes)
+        check(handle != 0L) { "Could not create native editor" }
+    }
+
+    override fun state(): String = nativeState(handle)
+    override fun applyCommand(request: String): String = nativeApplyCommand(handle, request)
+    override fun open(document: String) {
+        val error = nativeOpen(handle, document)
+        check(error.isEmpty()) { error }
+    }
+    override fun save(): String = checkNotNull(nativeSave(handle)) { "Could not save project" }
+    override fun history(redo: Boolean) {
+        check(nativeHistory(handle, redo) == 0) { "History operation failed" }
+    }
+    override fun render(target: EditorRenderTarget, timeUs: Long) {
+        require(target is SurfaceRenderTarget)
+        check(nativeRender(handle, target.surface, timeUs) == 0) { "Preview rendering failed" }
+    }
+    override fun close() {
+        if (handle != 0L) {
+            nativeDestroy(handle)
+            handle = 0
         }
     }
+
+    private external fun nativeCreate(cacheBudgetBytes: Int): Long
+    private external fun nativeDestroy(handle: Long)
+    private external fun nativeState(handle: Long): String
+    private external fun nativeApplyCommand(handle: Long, request: String): String
+    private external fun nativeOpen(handle: Long, document: String): String
+    private external fun nativeSave(handle: Long): String?
+    private external fun nativeHistory(handle: Long, redo: Boolean): Int
+    private external fun nativeRender(handle: Long, surface: Surface, timeUs: Long): Int
+}
+
+fun nativeEditorSession(context: Context): EditorSession {
+    val manager = context.applicationContext.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+    val budget = (manager.memoryClass.toLong() * 1024 * 1024 / 4)
+        .coerceIn(24L * 1024 * 1024, 96L * 1024 * 1024).toInt()
+    return SerialEditorSession { NativeEditorEngine(budget) }
 }

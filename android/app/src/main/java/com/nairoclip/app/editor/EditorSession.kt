@@ -11,13 +11,23 @@ import kotlinx.coroutines.withContext
 interface EditorTransport : Closeable {
     fun state(): String
     fun applyCommand(request: String): String
+    fun open(document: String): Unit = error("Project loading is unavailable")
+    fun save(): String = error("Project saving is unavailable")
+    fun history(redo: Boolean): Unit = error("History is unavailable")
+    fun render(target: EditorRenderTarget, timeUs: Long): Unit = error("Preview is unavailable")
 }
+
+interface EditorRenderTarget { val available: Boolean }
 
 data class EditOutcome(val snapshot: EditorSnapshot, val failure: EditorFailure? = null)
 
 interface EditorSession : Closeable {
     suspend fun refresh(): EditorSnapshot
     suspend fun edit(expected: EditorSnapshot, selection: ClipSelection, edit: ClipEdit): EditOutcome
+    suspend fun open(document: String): EditorSnapshot = error("Project loading is unavailable")
+    suspend fun save(): String = error("Project saving is unavailable")
+    suspend fun history(expected: EditorSnapshot, redo: Boolean): EditorSnapshot = error("History is unavailable")
+    suspend fun render(expected: EditorSnapshot, target: EditorRenderTarget, timeUs: Long): Boolean = false
 }
 
 /** Creation, preflight, mutation, readback and destruction share one worker. */
@@ -39,6 +49,33 @@ class SerialEditorSession(private val factory: () -> EditorTransport) : EditorSe
     }
 
     override suspend fun refresh(): EditorSnapshot = access { EditorSnapshot.parse(it.state()) }
+
+    override suspend fun open(document: String): EditorSnapshot = access {
+        require(document.isNotBlank())
+        it.open(document)
+        EditorSnapshot.parse(it.state())
+    }
+
+    override suspend fun save(): String = access { it.save() }
+
+    override suspend fun history(expected: EditorSnapshot, redo: Boolean): EditorSnapshot = access {
+        val current = EditorSnapshot.parse(it.state())
+        check(current.projectId == expected.projectId && current.sequenceId == expected.sequenceId &&
+            current.revision == expected.revision) { "Project changed; refresh before changing history" }
+        check(if (redo) current.canRedo else current.canUndo) { "History is empty" }
+        it.history(redo)
+        EditorSnapshot.parse(it.state())
+    }
+
+    override suspend fun render(expected: EditorSnapshot, target: EditorRenderTarget, timeUs: Long): Boolean = access {
+        require(timeUs >= 0)
+        if (!target.available) return@access false
+        val current = EditorSnapshot.parse(it.state())
+        if (current.projectId != expected.projectId || current.sequenceId != expected.sequenceId ||
+            current.revision != expected.revision) return@access false
+        it.render(target, timeUs)
+        target.available
+    }
 
     override suspend fun edit(
         expected: EditorSnapshot,
