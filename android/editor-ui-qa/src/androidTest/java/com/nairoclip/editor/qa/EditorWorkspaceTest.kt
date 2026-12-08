@@ -2,6 +2,7 @@ package com.nairoclip.editor.qa
 
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -67,5 +68,31 @@ class EditorWorkspaceTest {
         compose.onNodeWithContentDescription("视频轨道，1 个片段").assertIsDisplayed()
         compose.onNodeWithContentDescription("分割").assertIsDisplayed()
         screenshot("editor-landscape")
+    }
+
+    @Test fun timelinePanPinchAndLongPressMoveUseDifferentGesturePaths() {
+        ready()
+        val row = compose.onNodeWithContentDescription("视频轨道，1 个片段")
+        row.performTouchInput {
+            down(Offset(width * .55f, height * .5f))
+            advanceEventTime(700)
+            moveBy(Offset(70f, 0f), delayMillis = 100)
+            up()
+        }
+        compose.runOnIdle {
+            assertEquals(1, compose.activity.session.edits.size)
+            assertTrue((compose.activity.session.edits.single() as ClipEdit.Move).startUs > 0)
+        }
+        row.performTouchInput { swipeLeft() }
+        compose.runOnIdle { assertTrue(compose.activity.model.state.value.timelineScrollPx > 0) }
+        val previousScale = compose.activity.model.state.value.pixelsPerSecond
+        row.performTouchInput {
+            pinch(Offset(width * .4f, height * .5f), Offset(width * .6f, height * .5f),
+                Offset(width * .15f, height * .5f), Offset(width * .85f, height * .5f), durationMillis = 500)
+        }
+        compose.runOnIdle {
+            assertTrue(compose.activity.model.state.value.pixelsPerSecond > previousScale)
+            assertEquals(1, compose.activity.session.edits.size)
+        }
     }
 }

@@ -197,7 +197,7 @@ private fun EditorToolbars(model: EditorViewModel, state: EditorUiState) {
 @Composable
 private fun ToolButton(label: String, icon: String, enabled: Boolean, onClick: () -> Unit) {
     TextButton(onClick, Modifier.widthIn(min = 64.dp).heightIn(min = 76.dp), enabled = enabled,
-        shape = androidx.compose.foundation.shape.RectangleShape, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
+        shape = androidx.compose.ui.graphics.RectangleShape, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(editorIcon(icon), null, Modifier.size(22.dp).then(if (icon == "cut") Modifier.rotate(90f) else Modifier))
             Spacer(Modifier.height(6.dp))
