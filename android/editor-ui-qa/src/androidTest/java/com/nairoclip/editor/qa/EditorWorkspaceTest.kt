@@ -35,9 +35,9 @@ class EditorWorkspaceTest {
         ready()
         compose.onNodeWithContentDescription("播放").assertIsNotEnabled()
         compose.onNodeWithContentDescription("分割").assertIsNotEnabled()
-        compose.onNodeWithContentDescription("视频轨道，1 个片段").performSemanticsAction(SemanticsActions.CustomActions) { actions ->
-            assertTrue(actions.single().action())
-        }
+        val select = compose.onNodeWithContentDescription("视频轨道，1 个片段")
+            .fetchSemanticsNode().config[SemanticsActions.CustomActions].single()
+        compose.runOnIdle { assertTrue(select.action()) }
         compose.onNodeWithContentDescription("时间刻度，当前 00:00").performSemanticsAction(SemanticsActions.SetProgress) { it(2_000_000f) }
         compose.onNodeWithContentDescription("分割").assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(listOf(ClipEdit.Split(2_000_000)), compose.activity.session.edits) }

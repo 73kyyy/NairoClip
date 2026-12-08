@@ -110,9 +110,9 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                                     if (track.muted) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp, Modifier.weight(1f))
                             }
                         }
-                        var draggingClip by remember(track.id) { mutableStateOf<EditorClip?>(null) }
-                        var dragPx by remember(track.id) { mutableFloatStateOf(0f) }
-                        var dragRevision by remember(track.id) { mutableStateOf<Long?>(null) }
+                        var draggingClip by remember(snapshot.projectId, snapshot.sequenceId, track.id) { mutableStateOf<EditorClip?>(null) }
+                        var dragPx by remember(snapshot.projectId, snapshot.sequenceId, track.id) { mutableFloatStateOf(0f) }
+                        var dragSnapshot by remember(snapshot.projectId, snapshot.sequenceId, track.id) { mutableStateOf<EditorSnapshot?>(null) }
                         val currentGeometry by rememberUpdatedState(geometry)
                         fun hit(x: Float): EditorClip? = track.clips.lastOrNull {
                             val time = currentGeometry.time(x)
@@ -127,21 +127,21 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                                     }
                                 }
                             }
-                            .pointerInput(track, state.busy, state.requiresRefresh) {
+                            .pointerInput(snapshot.projectId, snapshot.sequenceId, track, state.busy, state.requiresRefresh) {
                                 detectTapGestures { point ->
                                     val clip = hit(point.x)
                                     model.select(clip?.let { ClipSelection(track.id, it.id) })
                                     model.seek(currentGeometry.time(point.x))
                                 }
                             }
-                            .pointerInput(track, state.busy, state.requiresRefresh) {
+                            .pointerInput(snapshot.projectId, snapshot.sequenceId, track, state.busy, state.requiresRefresh) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = { point ->
                                         val current = latest
                                         draggingClip = hit(point.x)?.takeUnless { track.locked || current.busy || current.requiresRefresh }
                                         draggingClip?.let { model.select(ClipSelection(track.id, it.id)) }
                                         dragPx = 0f
-                                        dragRevision = current.snapshot?.revision
+                                        dragSnapshot = current.snapshot
                                     },
                                     onDrag = { change, delta ->
                                         if (draggingClip != null) { change.consume(); dragPx += delta.x }
@@ -149,11 +149,14 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                                     onDragCancel = { draggingClip = null; dragPx = 0f },
                                     onDragEnd = {
                                         val clip = draggingClip
-                                        val revision = dragRevision
+                                        val expected = dragSnapshot
+                                        val current = latest.snapshot
                                         val delta = dragPx
                                         draggingClip = null
                                         dragPx = 0f
-                                        if (clip != null && latest.snapshot?.revision == revision &&
+                                        if (clip != null && expected != null && current != null &&
+                                            current.projectId == expected.projectId && current.sequenceId == expected.sequenceId &&
+                                            current.revision == expected.revision &&
                                             latest.selection == ClipSelection(track.id, clip.id)) {
                                             val start = currentGeometry.movedStart(clip.startUs, delta)
                                                 .coerceAtMost(Long.MAX_VALUE - clip.durationUs)
@@ -162,7 +165,7 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                                     }
                                 )
                             }
-                            .pointerInput(track.id, origin, density.density) {
+                            .pointerInput(snapshot.projectId, snapshot.sequenceId, track.id, origin, density.density) {
                                 timelineGestures { center, pan, zoom -> transform(center, pan, zoom) }
                             }) {
                             clipRect {
