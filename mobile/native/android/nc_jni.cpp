@@ -151,7 +151,9 @@ std::string Num(double v) {
 //   nc_track_count / nc_track_get / nc_clip_count / nc_clip_info
 //   nc_asset_count / nc_asset_get
 std::string BuildState(NcEditor* ed) {
-    std::string j = "{\"project\":{";
+    std::string j = "{\"revision\":" + std::to_string(nc_contract_revision(ed));
+    j += ",\"project\":{\"id\":" + std::to_string(nc_project_id(ed));
+    j += ",\"sequence_id\":" + std::to_string(nc_main_sequence_id(ed)) + ",";
 
     int32_t w = 0, h = 0;
     nc_project_canvas(ed, &w, &h);
@@ -268,7 +270,7 @@ std::string BuildState(NcEditor* ed) {
                 j += ",\"enabled\":" + std::to_string(een) + "}";
                 ++enWritten;
             }
-            j += "]}";
+            j += "]";
             // 几何变换 8 槽：前端靠 enabled 决定宫格「已添加」小圆点。
             // 只下发启用的槽（未启用的用默认值也没意义，省带宽）。
             j += ",\"xforms\":[";
@@ -298,7 +300,7 @@ std::string BuildState(NcEditor* ed) {
                     ++xfWritten;
                 }
             }
-            j += "]";
+            j += "]}";
         }
         j += "]}";
     }

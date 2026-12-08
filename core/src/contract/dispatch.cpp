@@ -81,6 +81,11 @@ CommandResult CommandDispatcher::apply(const CommandRequest& request) {
     const ErrorDetail envelopeError = validateCommandRequest(request);
     if (!envelopeError.isOk()) return rejected(request, envelopeError);
 
+    if (request.projectId != editor_.project().id.value) {
+        return rejected(request, makeError(ErrorDomain::Project, "INVALID_PROJECT_ID",
+                                           "Command targets another project", "projectId"));
+    }
+
     // 2) revision 乐观并发。expectedRevision == 0 表示调用方显式放弃校验
     //    （仅用于初始化/只读场景），由信封校验层保证不会误用。
     const std::uint64_t current = currentRevision();

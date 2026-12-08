@@ -91,6 +91,11 @@ char* nc_apply_command(NcEditor* editor, const char* request_json);
 /// revision 单调递增，任何改变工程内容的操作都会让它变化。
 uint64_t nc_contract_revision(const NcEditor* editor);
 
+/// Project ID is stable for this loaded document; each successful load changes it.
+/// Main-sequence ID comes from the document. 0 means NULL editor or missing sequence.
+uint64_t nc_project_id(const NcEditor* editor);
+uint64_t nc_main_sequence_id(const NcEditor* editor);
+
 // ---- 工程序列化 ----
 
 /// 保存工程为 .nclip 文本；返回字符串需 nc_free_string 释放。

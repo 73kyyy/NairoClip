@@ -32,6 +32,96 @@ NC_TEST(CapiContract, NullArgsReturnNull) {
     nc_editor_destroy(ed);
 }
 
+NC_TEST(CapiContract, SnapshotScopeUsesRealStableIds) {
+    NC_CHECK_EQ(nc_project_id(nullptr), std::uint64_t(0));
+    NC_CHECK_EQ(nc_main_sequence_id(nullptr), std::uint64_t(0));
+    NcEditor* ed = nc_editor_create();
+    NC_CHECK(ed != nullptr);
+    NC_CHECK(nc_project_id(ed) != 0);
+    NC_CHECK(nc_main_sequence_id(ed) != 0);
+    char* saved = nc_project_save(ed);
+    NC_CHECK(saved != nullptr);
+    JsonValue project;
+    JsonParseError error;
+    NC_CHECK(parseJson(saved, project, error));
+    nc_free_string(saved);
+    NC_CHECK_EQ(static_cast<std::uint64_t>(project.get("sequences").at(0).get("id").asInteger()), nc_main_sequence_id(ed));
+    nc_editor_destroy(ed);
+}
+
+NC_TEST(CapiContract, ReloadRebindsDispatcherAndRejectsPreviousDocumentScope) {
+    NcEditor* ed = nc_editor_create();
+    NC_CHECK(ed != nullptr);
+    const auto previousId = nc_project_id(ed);
+    const auto sequence = nc_main_sequence_id(ed);
+    char* saved = nc_project_save(ed);
+    NC_CHECK(saved != nullptr);
+    NC_CHECK_EQ(nc_project_load(ed, saved, nullptr), NC_OK);
+    nc_free_string(saved);
+    const auto loadedId = nc_project_id(ed);
+    NC_CHECK(loadedId != 0 && loadedId != previousId);
+    NC_CHECK_EQ(nc_main_sequence_id(ed), sequence);
+    NC_CHECK_EQ(nc_contract_revision(ed), std::uint64_t(0));
+    const auto request = [](std::uint64_t projectId) {
+        return "{\"schemaVersion\":1,\"commandId\":\"after-load\",\"projectId\":" +
+            std::to_string(projectId) + ",\"expectedRevision\":0,\"commandType\":\"clip.remove\","
+            "\"origin\":\"user\",\"payload\":{\"sequenceId\":1,\"trackId\":999,\"clipId\":999}}";
+    };
+    JsonValue result;
+    NC_CHECK(callApply(ed, request(previousId), &result));
+    NC_CHECK_EQ(result.get("error").get("code").asString(), std::string("NC-PROJECT-INVALID_PROJECT_ID"));
+    NC_CHECK(callApply(ed, request(loadedId), &result));
+    NC_CHECK_EQ(result.get("error").get("code").asString(), std::string("NC-TIMELINE-NOT_FOUND"));
+    NC_CHECK_EQ(nc_set_project_name(ed, "Loaded document"), NC_OK);
+    NC_CHECK(nc_contract_revision(ed) > 0);
+    nc_editor_destroy(ed);
+}
+
+NC_TEST(CapiContract, FailedLoadPreservesScopeAndDispatcher) {
+    NcEditor* ed = nc_editor_create();
+    NC_CHECK(ed != nullptr);
+    const auto id = nc_project_id(ed);
+    NC_CHECK(nc_project_load(ed, "invalid", nullptr) != NC_OK);
+    NC_CHECK_EQ(nc_project_id(ed), id);
+    NC_CHECK_EQ(nc_set_project_name(ed, "Still editable"), NC_OK);
+    NC_CHECK(nc_contract_revision(ed) > 0);
+    nc_editor_destroy(ed);
+}
+
+NC_TEST(CapiContract, ReloadedClipCanBeRemovedAndUndoneThroughRealEngine) {
+    NcEditor* ed = nc_editor_create();
+    NC_CHECK(ed != nullptr);
+    const auto asset = nc_import_asset(ed, "sample.mp4", "/sample.mp4", 0, 6000000);
+    const auto track = nc_add_track(ed, "V1", 0);
+    const auto clip = nc_insert_clip(ed, 0, asset, 1000000, 4000000);
+    NC_CHECK(asset != 0 && track != 0 && clip != 0);
+    char* saved = nc_project_save(ed);
+    NC_CHECK(saved != nullptr);
+    NC_CHECK_EQ(nc_project_load(ed, saved, nullptr), NC_OK);
+    nc_free_string(saved);
+    const auto revision = nc_contract_revision(ed);
+    const auto request = "{\"schemaVersion\":1,\"commandId\":\"remove-loaded-clip\",\"projectId\":" +
+        std::to_string(nc_project_id(ed)) + ",\"expectedRevision\":" + std::to_string(revision) +
+        ",\"commandType\":\"clip.remove\",\"origin\":\"user\",\"payload\":{\"sequenceId\":" +
+        std::to_string(nc_main_sequence_id(ed)) + ",\"trackId\":" + std::to_string(track) +
+        ",\"clipId\":" + std::to_string(clip) + "}}";
+    JsonValue result;
+    NC_CHECK(callApply(ed, request, &result));
+    NC_CHECK_EQ(result.get("status").asString(), std::string("accepted"));
+    NC_CHECK(nc_contract_revision(ed) > revision);
+    NC_CHECK_EQ(nc_clip_count(ed, 0), 0);
+    NC_CHECK_EQ(nc_undo(ed), NC_OK);
+    NC_CHECK_EQ(nc_clip_count(ed, 0), 1);
+    std::uint64_t restoredId = 0;
+    std::int64_t start = 0, duration = 0;
+    NC_CHECK_EQ(nc_clip_info(ed, 0, 0, &restoredId, &start, &duration,
+                            nullptr, nullptr, nullptr, nullptr), NC_OK);
+    NC_CHECK_EQ(restoredId, clip);
+    NC_CHECK_EQ(start, std::int64_t(1000000));
+    NC_CHECK_EQ(duration, std::int64_t(4000000));
+    nc_editor_destroy(ed);
+}
+
 NC_TEST(CapiContract, MalformedJsonReturnsStructuredError) {
     NcEditor* ed = nc_editor_create();
     NC_CHECK(ed != nullptr);

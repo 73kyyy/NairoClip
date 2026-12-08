@@ -97,6 +97,19 @@ NC_TEST(ContractDispatch, MoveClipAccepted) {
     NC_CHECK_EQ(f.findClip()->start.toDouble(), 3.0);
 }
 
+NC_TEST(ContractDispatch, WrongProjectCannotMutateMatchingClipIds) {
+    Fixture f;
+    CommandRequest r = f.request("clip.remove", "wrong-project");
+    r.projectId = 99;
+    const auto revision = f.dispatcher.currentRevision();
+    const CommandResult result = f.dispatcher.apply(r);
+    NC_CHECK(!result.isAccepted());
+    NC_CHECK_EQ(result.error.code, std::string("NC-PROJECT-INVALID_PROJECT_ID"));
+    NC_CHECK(f.findClip() != nullptr);
+    NC_CHECK_EQ(f.dispatcher.currentRevision(), revision);
+    NC_CHECK_EQ(f.eventCount, 0);
+}
+
 NC_TEST(ContractDispatch, MovePublishesTimelineChanged) {
     Fixture f;
     CommandRequest r = f.request("clip.move", "cmd-move-2");

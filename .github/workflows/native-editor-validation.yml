@@ -1,0 +1,78 @@
+name: Native Editor Validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/native-editor]
+    paths:
+      - 'android/**'
+      - 'core/**'
+      - 'mobile/native/android/**'
+      - 'tests/**'
+      - '.github/workflows/native-editor-validation.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-editor-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  state-and-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Run Kotlin state and lifecycle tests
+        run: python3 android/tools/run-editor-state-tests.py --cache "$RUNNER_TEMP/editor-jvm"
+      - name: Configure core without optional media backends
+        run: >-
+          cmake -S . -B build-editor-contract
+          -DNAIROCLIP_BUILD_DESIGN_HARNESS=OFF
+          -DNAIROCLIP_ORT_ROOT=OFF
+          -DCMAKE_DISABLE_FIND_PACKAGE_PkgConfig=ON
+      - name: Build and run focused core contracts
+        env:
+          NC_TEST_INCLUDE: ContractDispatch.,CapiContract.,ContractCommand.,ContractEvent.,CapiOwnership.
+        run: |
+          cmake --build build-editor-contract --parallel 4 --target nairoclip_tests
+          ./build-editor-contract/tests/nairoclip_tests
+
+  android-compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r27d
+          add-to-path: false
+      - name: Compile JNI against Android headers
+        env:
+          NDK_ROOT: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          "$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++" \
+            -std=c++17 -fsyntax-only -Icore/include mobile/native/android/nc_jni.cpp
+      - name: Compile Android Kotlin and run unit tests
+        working-directory: android
+        run: gradle :app:compileDebugKotlin :app:testDebugUnitTest --no-daemon --stacktrace
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-editor-unit-reports
+          path: android/app/build/reports/tests/
+          if-no-files-found: ignore

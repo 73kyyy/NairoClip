@@ -1,0 +1,74 @@
+package com.nairoclip.app.editor
+
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+
+class EditorContractTest {
+    @Test fun snapshotUsesEngineScopeAndMicroseconds() {
+        val state = EditorSnapshot.parse(stateJson())
+        assertEquals(7L, state.projectId)
+        assertEquals(11L, state.sequenceId)
+        assertEquals(2L, state.revision)
+        assertEquals(4_000_000L, state.tracks.single().clips.single().durationUs)
+    }
+
+    @Test fun numericCoercionAndPartialSlotsAreRejected() {
+        for (bad in listOf(
+            stateJson().replace("\"id\":13", "\"id\":\"13\""),
+            stateJson().replace("\"id\":13", "\"id\":13.1"),
+            stateJson().replace("\"id\":13", "\"id\":9223372036854775808"),
+            stateJson().replace("\"speed_den\":1", "\"speed_den\":0"),
+            stateJson().replace("\"locked\":0", "\"locked\":2"),
+            stateJson().replace("\"revision\":2,", ""),
+            stateJson().replace("\"name\":\"Test\"", "\"name\":null"),
+            "{\"ok\":false,\"message\":\"failed\"}",
+            stateJson().replace(Regex("\\{\\\"id\\\":13[^}]+}"), "{}")
+        )) {
+            assertThrows(Exception::class.java) { EditorSnapshot.parse(bad) }
+        }
+    }
+
+    @Test fun duplicateStableIdsAndClipEndOverflowAreRejected() {
+        val json = JSONObject(stateJson())
+        val clips = json.getJSONObject("result").getJSONArray("tracks").getJSONObject(0).getJSONArray("clips")
+        clips.put(clips.getJSONObject(0))
+        assertThrows(Exception::class.java) { EditorSnapshot.parse(json.toString()) }
+        assertThrows(Exception::class.java) {
+            EditorSnapshot.parse(stateJson().replace("\"start_us\":0", "\"start_us\":9223372036854775807"))
+        }
+    }
+
+    @Test fun moveBuildsExactNativeEnvelope() {
+        val request = JSONObject(ClipEdit.Move(1_234_567).request(EditorSnapshot.parse(stateJson()), selection, "move-1"))
+        assertEquals(7L, request.getLong("projectId"))
+        assertEquals(2L, request.getLong("expectedRevision"))
+        assertEquals("clip.move", request.getString("commandType"))
+        val payload = request.getJSONObject("payload")
+        assertEquals(11L, payload.getLong("sequenceId"))
+        assertEquals(12L, payload.getLong("trackId"))
+        assertEquals(13L, payload.getLong("clipId"))
+        assertEquals(1_234_567L, payload.getJSONObject("targetStart").getLong("ticks"))
+        assertEquals(1_000_000L, payload.getJSONObject("targetStart").getJSONObject("timebase").getLong("den"))
+    }
+
+    @Test fun staleSelectionLockedTrackAndBoundarySplitsFailBeforeMutation() {
+        val snapshot = EditorSnapshot.parse(stateJson())
+        for (edit in listOf(ClipEdit.Split(0), ClipEdit.Split(4_000_000), ClipEdit.Move(-1))) {
+            assertThrows(Exception::class.java) { edit.request(snapshot, selection, "test") }
+        }
+        assertThrows(Exception::class.java) { ClipEdit.Remove.request(snapshot, ClipSelection(12, 99), "test") }
+        val locked = EditorSnapshot.parse(stateJson().replace("\"locked\":0", "\"locked\":1"))
+        assertThrows(Exception::class.java) { ClipEdit.Remove.request(locked, selection, "test") }
+    }
+
+    @Test fun commandRepliesFailClosed() {
+        val request = ClipEdit.Remove.request(EditorSnapshot.parse(stateJson()), selection, "remove-1")
+        assertTrue(CommandReply.parse(reply(request), "remove-1").accepted)
+        assertFalse(CommandReply.parse(reply(request, "rejected", 0), "remove-1").accepted)
+        for (bad in listOf("{}", "{\"ok\":false}", reply(request).replace("accepted", "unknown"),
+            reply(request).replace("remove-1", "other"), reply(request, "rejected").replace("\"error\"", "\"missing\""))) {
+            assertThrows(Exception::class.java) { CommandReply.parse(bad, "remove-1") }
+        }
+    }
+}

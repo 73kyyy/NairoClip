@@ -1,0 +1,130 @@
+package com.nairoclip.app.editor
+
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class EditorSessionTest {
+    private class Engine : EditorTransport {
+        var revision = 2L
+        var projectId = 7L
+        var reject = false
+        var malformed = false
+        val calls = Collections.synchronizedList(mutableListOf<String>())
+        val threads = Collections.synchronizedSet(mutableSetOf<Long>())
+        val closed = CountDownLatch(1)
+        var readEntered: CountDownLatch? = null
+        var allowRead: CountDownLatch? = null
+        override fun state(): String {
+            calls.add("state")
+            threads.add(Thread.currentThread().id)
+            readEntered?.countDown()
+            check(allowRead?.await(5, TimeUnit.SECONDS) != false)
+            return stateJson(revision, projectId)
+        }
+        override fun applyCommand(request: String): String {
+            calls.add("command")
+            threads.add(Thread.currentThread().id)
+            if (!reject) revision++
+            return if (malformed) "{}" else reply(request, if (reject) "rejected" else "accepted", if (reject) 0 else revision)
+        }
+        override fun close() {
+            calls.add("close")
+            threads.add(Thread.currentThread().id)
+            closed.countDown()
+        }
+    }
+
+    @Test fun createReadCommandReadbackAndCloseUseOneWorker() = runBlocking {
+        val engine = Engine()
+        var creationThread = 0L
+        val session = SerialEditorSession { creationThread = Thread.currentThread().id; engine }
+        try {
+            val result = session.edit(session.refresh(), selection, ClipEdit.Split(2_000_000))
+            assertEquals(3L, result.snapshot.revision)
+            assertNull(result.failure)
+        } finally { session.close() }
+        assertTrue(engine.closed.await(5, TimeUnit.SECONDS))
+        assertEquals(listOf("state", "state", "command", "state", "close"), engine.calls)
+        assertEquals(setOf(creationThread), engine.threads)
+        assertNotEquals(Thread.currentThread().id, creationThread)
+    }
+
+    @Test fun staleRevisionIncludingZeroAndWrongScopeNeverSendMutation() = runBlocking {
+        val engine = Engine()
+        val session = SerialEditorSession { engine }
+        try {
+            val initial = session.refresh()
+            engine.revision++
+            assertEquals("NC-PROJECT-REVISION_CONFLICT", session.edit(initial, selection, ClipEdit.Remove).failure?.code)
+            assertEquals("NC-PROJECT-REVISION_CONFLICT", session.edit(initial.copy(revision = 0), selection, ClipEdit.Remove).failure?.code)
+            engine.projectId++
+            assertEquals("SCOPE_CHANGED", session.edit(initial, selection, ClipEdit.Remove).failure?.code)
+            assertFalse(engine.calls.contains("command"))
+        } finally { session.close() }
+        assertTrue(engine.closed.await(5, TimeUnit.SECONDS))
+    }
+
+    @Test fun rejectionRefreshesStateWithoutAdoptingRejectedRevisionZero() = runBlocking {
+        val engine = Engine().apply { reject = true }
+        val session = SerialEditorSession { engine }
+        try {
+            val result = session.edit(session.refresh(), selection, ClipEdit.Remove)
+            assertEquals(2L, result.snapshot.revision)
+            assertNotNull(result.failure)
+            assertEquals(1, engine.calls.count { it == "command" })
+        } finally { session.close() }
+        assertTrue(engine.closed.await(5, TimeUnit.SECONDS))
+    }
+
+    @Test fun malformedResultIsNotSuccessOrAutomaticallyReplayed() = runBlocking {
+        val engine = Engine().apply { malformed = true }
+        val session = SerialEditorSession { engine }
+        try {
+            val expected = session.refresh()
+            try {
+                session.edit(expected, selection, ClipEdit.Remove)
+                fail("Malformed result must fail")
+            } catch (_: IllegalArgumentException) { }
+            catch (_: org.json.JSONException) { }
+            assertEquals(3L, session.refresh().revision)
+            assertEquals(1, engine.calls.count { it == "command" })
+        } finally { session.close() }
+        assertTrue(engine.closed.await(5, TimeUnit.SECONDS))
+    }
+
+    @Test fun closeBeforeFirstUseDoesNotCreateEngine() = runBlocking {
+        val creations = AtomicInteger()
+        val session = SerialEditorSession { creations.incrementAndGet(); Engine() }
+        session.close()
+        session.close()
+        try { session.refresh(); fail("Closed session must reject access") } catch (_: IllegalStateException) { }
+        assertEquals(0, creations.get())
+    }
+
+    @Test fun closeWaitsForRunningReadAndRejectsQueuedMutation() = runBlocking {
+        val engine = Engine()
+        val session = SerialEditorSession { engine }
+        val expected = session.refresh()
+        engine.readEntered = CountDownLatch(1)
+        engine.allowRead = CountDownLatch(1)
+        val read = async(Dispatchers.Default) { session.refresh() }
+        assertTrue(engine.readEntered!!.await(5, TimeUnit.SECONDS))
+        val queued = async(Dispatchers.Default) {
+            try { session.edit(expected, selection, ClipEdit.Remove); false }
+            catch (_: IllegalStateException) { true }
+        }
+        session.close()
+        assertEquals(1L, engine.closed.count)
+        engine.allowRead!!.countDown()
+        read.await()
+        assertTrue(queued.await())
+        assertTrue(engine.closed.await(5, TimeUnit.SECONDS))
+        assertFalse(engine.calls.contains("command"))
+        assertEquals(1, engine.calls.count { it == "close" })
+    }
+}

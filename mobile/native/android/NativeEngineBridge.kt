@@ -38,6 +38,7 @@ class NativeEngineBridge(
 
     /** C ABI 句柄。0 表示尚未创建。 */
     private var editor: Long = 0L
+    private var released = false
 
     /**
      * 面板层级。0 = 无面板；>0 = 面板开着。
@@ -84,6 +85,8 @@ class NativeEngineBridge(
     /** 由 Activity.onDestroy 调用。 */
     @Synchronized
     fun release() {
+        if (released) return
+        released = true
         taskWatchdog.shutdownNow()
         if (editor != 0L) {
             nativeDestroy(editor)
@@ -93,7 +96,9 @@ class NativeEngineBridge(
 
     @Synchronized
     private fun ensure(): Long {
+        check(!released) { "Editor has been released" }
         if (editor == 0L) editor = nativeCreate()
+        check(editor != 0L) { "Could not create editor" }
         return editor
     }
 

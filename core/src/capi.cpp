@@ -76,6 +76,7 @@ extern "C" {
 #include <algorithm>
 #include <fstream>
 #include <new>
+#include <limits>
 #include <vector>
 
 #ifdef NAIROCLIP_HAS_FFMPEG
@@ -326,6 +327,16 @@ uint64_t nc_contract_revision(const NcEditor* editor) {
     return editor->dispatcher->currentRevision();
 }
 
+uint64_t nc_project_id(const NcEditor* editor) {
+    return editor == nullptr ? 0 : editor->project.id.value;
+}
+
+uint64_t nc_main_sequence_id(const NcEditor* editor) {
+    if (editor == nullptr) return 0;
+    const Sequence* sequence = editor->project.mainSequence();
+    return sequence == nullptr ? 0 : sequence->id.value;
+}
+
 char* nc_project_save(const NcEditor* editor) {
     if (editor == nullptr) {
         return nullptr;
@@ -437,14 +448,31 @@ int32_t nc_project_load(NcEditor* editor, const char* nclip_text, char** detail)
         setDetail(detail, result.result.message);
         return failResult(result.result);
     }
-    // 替换工程后必须重建编辑器（引用失效）。
-    editor->project = std::move(loaded);
-    delete editor->editor;
-    editor->editor = new (std::nothrow) TimelineEditor(editor->project);
-    if (editor->editor == nullptr) {
+    // Allocate both owners before changing the live document. The dispatcher
+    // holds a reference to TimelineEditor and must be replaced together with it.
+    auto replacement = std::unique_ptr<TimelineEditor>(
+        new (std::nothrow) TimelineEditor(editor->project));
+    auto dispatcher = replacement ? std::unique_ptr<contract::CommandDispatcher>(
+        new (std::nothrow) contract::CommandDispatcher(*replacement, editor->eventBus)) : nullptr;
+    if (!replacement || !dispatcher) {
         setDetail(detail, "内存分配失败");
         return failNc(NC_ERROR_INTERNAL, "参数或状态非法");
     }
+    if (editor->project.id.value == std::numeric_limits<std::int64_t>::max()) {
+        setDetail(detail, "Project identity exhausted");
+        return failNc(NC_ERROR_INTERNAL, "Project identity exhausted");
+    }
+    // Legacy .nclip files do not persist ProjectId. Issue a new runtime scope
+    // so queued commands for the previous document cannot target reused IDs.
+    loaded.id = ProjectId{editor->project.id.value + 1};
+    replacement->setEventBus(&editor->eventBus);
+    editor->previewRenderer.reset();
+    delete editor->dispatcher;
+    delete editor->editor;
+    editor->project = std::move(loaded);
+    editor->editor = replacement.release();
+    editor->dispatcher = dispatcher.release();
+    ++editor->loadCount;
     /* 加载后预热开头几帧（P2）。
        失败不影响加载结果 —— 预热只是「让首屏更快」，不是功能本身。 */
     (void)nc_preview_prewarm(editor, 6);
