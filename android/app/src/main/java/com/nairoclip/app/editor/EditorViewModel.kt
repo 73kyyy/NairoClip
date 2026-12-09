@@ -16,7 +16,7 @@ data class EditorUiState(
     val navigation: EditorNavigation = EditorNavigation(),
     val playheadUs: Long = 0,
     val timelineScrollPx: Int = 0,
-    val pixelsPerSecond: Float = 16.5f,
+    val pixelsPerSecond: Float = 16.55f,
     val previewTimeUs: Long? = null,
     val previewFailure: String? = null,
     val previewExpanded: Boolean = false,

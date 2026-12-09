@@ -37,11 +37,11 @@ class EditorReferenceTestActivity : EditorUiTestActivity() {
     override fun createSession() = UiTestSession(
         listOf(
             EditorTrack(10, 0, "视频轨道", 0, false, false, false, listOf(
-                EditorClip(20, 30, 1_550_000, 2_400_000, 1, 1, true),
-                EditorClip(22, 32, 4_250_000, 3_000_000, 1, 1, true)
+                EditorClip(20, 30, 1_520_000, 2_470_000, 1, 1, true),
+                EditorClip(22, 32, 4_230_000, 3_020_000, 1, 1, true)
             ), listOf(EditorTransition(40, 20, 22, 0, 250_000))),
             EditorTrack(11, 1, "音乐轨道", 1, false, false, false, listOf(
-                EditorClip(21, 31, 0, 11_000_000, 1, 1, true, waveform = List(100) { i -> .75f + (i % 7) * .025f })
+                EditorClip(21, 31, 0, 11_000_000, 1, 1, true, waveform = List(91) { 1f })
             ))
         ),
         mapOf(30L to "IMG_2235.MOV", 31L to "IMG_2235.MOV", 32L to "IMG_2240.MOV")

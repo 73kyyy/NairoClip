@@ -55,6 +55,13 @@
 - 同尺寸运行 `48298716704`：撤销/工程、拖动/缩放、滤镜逐级返回三项通过；预览展开键位置断言失败，
   未取得该版的主屏截图。已查看同尺寸滤镜截图，时间线不重排；顶栏偏高、刻度偏宽、图标和真实媒体展示仍有差异。
   展开键锚点、页头高度及刻度已调整，待新截图复核。该运行的 Android 编译通过，单独的 Kotlin 测试下载遇到 HTTP 429。
+- 运行 `48303423518`（`8f82ff3`）的状态/引擎契约、Android 编译和 5 项模拟器用例通过；
+  其中转场用例验证参考状态可打开编辑、替换、移除。该版参考场景截图逐像素差异
+  为 2,441,203 / 3,392,820，视觉不通过。
+- 参考场景的原生图标路径参考原剪辑页 SVG，按高清图修正轮廓、描边、朝向、配色和位置；
+  不复用通用 Material 图标近似参考图中可见的按键。轨道、波形和转场标记均由 Canvas/Compose
+  根据项目数据绘制。用 `compare-editor-reference.py` 校验原图哈希并逐像素比较同画布截图，
+  不裁切、不缩放、不跳过区域；有任意差异即失败，交互结果不能替代这个验收。
 - 新增可选 `editor-ui-qa` 模块，`-PeditorUiQa=true` 才启用；直接编译产品 Editor 源码。
   模拟器测试使用仅测试模块存在的会话替身，检查 UI -> 实际 ViewModel 的选择、分割、历史、
   未保存提醒、两级导航、预览展开、字体放大和横竖屏，保存截图和报告。
@@ -80,5 +87,6 @@
 - Android 编译：在 `android/` 运行 `gradle :app:compileDebugKotlin :app:testDebugUnitTest`。
 - 界面测试：Android SDK/模拟器就绪后，在 `android/` 运行
   `gradle -PeditorUiQa=true :editor-ui-qa:connectedDebugAndroidTest`。
+- 视觉验收：安装 Pillow 后运行 `python3 android/tools/compare-editor-reference.py "<用户原图>" "<实际 editor-reference-portrait.png>" --diff "<差异图输出路径>"`；非零退出码表示未通过。
 - debug 产品 APK 安装后可用 `adb shell am start -a android.intent.action.VIEW -d nairoclip-dev://editor`；
   APK 仍需正常 FFmpeg 与 core 预构建，界面测试模块不替代产品构建。

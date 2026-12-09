@@ -3,6 +3,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val copyEditorFonts = tasks.register<Sync>("copyEditorFonts") {
+    from(rootProject.file("../mobile/assets/fonts")) { into("assets/fonts") }
+    into(layout.buildDirectory.dir("editor-font-assets"))
+}
+
 // Compiles the actual editor UI without the app's FFmpeg/prebuilt-core packaging.
 // The test host and its in-memory session never become part of the product APK.
 android {
@@ -15,6 +20,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     sourceSets.getByName("main").java.srcDir("../app/src/main/java/com/nairoclip/app/editor")
+    sourceSets.getByName("main").assets.srcDir(copyEditorFonts)
     buildFeatures { compose = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
     compileOptions {
@@ -39,3 +45,5 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.5.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
 }
+
+tasks.named("preBuild") { dependsOn(copyEditorFonts) }
