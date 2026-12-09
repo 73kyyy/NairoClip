@@ -2,9 +2,12 @@ package com.nairoclip.app.editor
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
@@ -19,28 +22,43 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 
 private val editorColors = darkColorScheme(
     primary = Color(0xFFE4E4E4), onPrimary = Color(0xFF161616),
-    background = Color(0xFF101010), surface = Color(0xFF202020),
+    background = Color(0xFF121413), surface = Color(0xFF121413),
     onBackground = Color(0xFFE8E8E8), onSurface = Color(0xFFE8E8E8),
     surfaceVariant = Color(0xFF303030), onSurfaceVariant = Color(0xFFBDBDBD)
 )
+
+// Vertical regions from the portrait reference, normalized to the usable content height.
+private const val HeaderFraction = .039f
+private const val ShortcutFraction = .047f
+private const val TransportFraction = .055f
+private const val ToolFraction = .103f
+private const val PreviewToTimeline = 1.76f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EditorIconButton(
     label: String, icon: ImageVector, onClick: () -> Unit,
     modifier: Modifier = Modifier, enabled: Boolean = true, rotation: Float = 0f,
-    tint: Color = LocalContentColor.current
+    tint: Color = LocalContentColor.current, iconSize: Dp = 22.dp,
+    disc: Color? = null, discSize: Dp = 36.dp, discOutline: Color? = null, glyph: String? = null
 ) {
-    TooltipBox(positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+    TooltipBox(modifier = modifier, positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
         tooltip = { PlainTooltip { Text(label) } }, state = rememberTooltipState()) {
-        IconButton(onClick, modifier.size(48.dp), enabled = enabled) {
-            Icon(icon, label, Modifier.size(22.dp).rotate(rotation),
-                tint = if (enabled) tint else tint.copy(alpha = .32f))
+        IconButton(onClick, Modifier.size(48.dp), enabled = enabled) {
+            Box(Modifier.size(discSize).then(if (disc != null) Modifier.background(disc, CircleShape) else Modifier)
+                .then(if (discOutline != null) Modifier.border(1.dp, discOutline, CircleShape) else Modifier),
+                contentAlignment = Alignment.Center) {
+                val foreground = if (enabled || glyph != null) tint else tint.copy(alpha = .42f)
+                if (glyph == null) Icon(icon, label, Modifier.size(iconSize).rotate(rotation), tint = foreground)
+                else Text(glyph, Modifier.semantics { contentDescription = label },
+                    color = foreground, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            }
         }
     }
 }
@@ -49,6 +67,7 @@ internal fun EditorIconButton(
 fun EditorWorkspace(model: EditorViewModel, state: EditorUiState, onOpen: () -> Unit, onSave: () -> Unit, onExit: () -> Unit) {
     var pendingLeave by remember { mutableStateOf<String?>(null) }
     var grid by rememberSaveable { mutableStateOf(false) }
+    var projectMenu by remember { mutableStateOf(false) }
     fun requestLeave(action: String) {
         if (state.busy) return
         if (state.dirty || state.requiresRefresh && state.snapshot != null) pendingLeave = action
@@ -63,17 +82,34 @@ fun EditorWorkspace(model: EditorViewModel, state: EditorUiState, onOpen: () -> 
     }
     MaterialTheme(colorScheme = editorColors) {
         Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    EditorIconButton("返回", Icons.AutoMirrored.Outlined.ArrowBack, { requestLeave("exit") }, enabled = !state.busy)
-                    Text(state.snapshot?.name ?: "NairoClip", Modifier.weight(1f), maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                    if (state.dirty) Text("●", Modifier.semantics { contentDescription = "工程有未保存的修改" },
-                        style = MaterialTheme.typography.labelSmall)
-                    EditorIconButton("打开工程", Icons.Outlined.FolderOpen, { requestLeave("open") }, enabled = !state.busy)
-                    EditorIconButton("保存工程", Icons.Outlined.Save, onSave,
-                        enabled = state.snapshot != null && !state.busy && !state.requiresRefresh)
-                    EditorIconButton("导出", Icons.Outlined.IosShare, {}, enabled = false)
+            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                val landscape = maxWidth > maxHeight * 1.3f
+                val headerHeight = if (landscape) 40.dp else (maxHeight * HeaderFraction).coerceAtLeast(40.dp)
+                val shortcutsHeight = if (landscape) 48.dp else (maxHeight * ShortcutFraction).coerceAtLeast(40.dp)
+                val transportHeight = if (landscape) 48.dp else (maxHeight * TransportFraction).coerceAtLeast(48.dp)
+                val toolHeight = if (landscape) 64.dp else (maxHeight * ToolFraction).coerceAtLeast(76.dp)
+                Column(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxWidth().height(headerHeight).background(Color(0xFF18191A)).padding(end = 10.dp),
+                    horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    Box {
+                        EditorIconButton("工程操作", Icons.Outlined.IosShare, { projectMenu = true })
+                        DropdownMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }) {
+                            Text(state.snapshot?.name ?: "NairoClip", Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                            DropdownMenuItem(text = { Text("打开工程") }, enabled = !state.busy,
+                                onClick = { projectMenu = false; requestLeave("open") })
+                            DropdownMenuItem(text = { Text("保存工程") },
+                                enabled = state.snapshot != null && !state.busy && !state.requiresRefresh,
+                                onClick = { projectMenu = false; onSave() })
+                            DropdownMenuItem(text = { Text("返回") }, enabled = !state.busy,
+                                onClick = { projectMenu = false; requestLeave("exit") })
+                        }
+                    }
+                    OutlinedButton(onClick = {}, enabled = false,
+                        modifier = Modifier.height((headerHeight - 6.dp).coerceAtLeast(32.dp)),
+                        border = BorderStroke(1.dp, Color(0xFFEDEDED)), contentPadding = PaddingValues(horizontal = 14.dp)) {
+                        Text("导出", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
                 state.failure?.let { failure ->
                     Row(Modifier.fillMaxWidth().background(Color(0xFF38272A)).padding(start = 12.dp),
@@ -83,31 +119,29 @@ fun EditorWorkspace(model: EditorViewModel, state: EditorUiState, onOpen: () -> 
                         EditorIconButton("刷新工程状态", Icons.Outlined.Refresh, model::refresh, enabled = !state.busy)
                     }
                 }
-                Box(Modifier.fillMaxWidth().height(2.dp)) {
-                    if (state.busy) LinearProgressIndicator(Modifier.fillMaxSize())
-                }
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                    val landscape = maxWidth > maxHeight * 1.3f
+                Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (state.previewExpanded) {
                         EditorPreview(model, state, grid, Modifier.fillMaxSize())
                     } else if (landscape) {
                         Row(Modifier.fillMaxSize()) {
                             EditorPreviewWithTools(model, state, grid, Modifier.weight(1f).fillMaxHeight())
                             Column(Modifier.weight(1f).fillMaxHeight()) {
-                                QuickActions(model, state, grid, { grid = !grid }, { requestLeave("exit") })
+                                QuickActions(model, state, grid, shortcutsHeight, { grid = !grid }, { requestLeave("exit") })
                                 EditorTimeline(model, state, Modifier.weight(1f).fillMaxWidth())
                             }
                         }
                     } else {
                         Column(Modifier.fillMaxSize()) {
-                            EditorPreviewWithTools(model, state, grid, Modifier.weight(1.55f).fillMaxWidth())
-                            QuickActions(model, state, grid, { grid = !grid }, { requestLeave("exit") })
+                            EditorPreviewWithTools(model, state, grid, Modifier.weight(PreviewToTimeline).fillMaxWidth())
+                            QuickActions(model, state, grid, shortcutsHeight, { grid = !grid }, { requestLeave("exit") })
                             EditorTimeline(model, state, Modifier.weight(1f).fillMaxWidth())
                         }
                     }
+                    if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter))
                 }
-                TransportControls(model, state)
-                EditorToolbars(model, state)
+                TransportControls(model, state, transportHeight)
+                EditorToolbars(model, state, toolHeight)
+                }
             }
             if (pendingLeave != null) AlertDialog(
                 onDismissRequest = { pendingLeave = null },
@@ -125,24 +159,31 @@ fun EditorWorkspace(model: EditorViewModel, state: EditorUiState, onOpen: () -> 
 }
 
 @Composable
-private fun QuickActions(model: EditorViewModel, state: EditorUiState, grid: Boolean, toggleGrid: () -> Unit,
+private fun QuickActions(model: EditorViewModel, state: EditorUiState, grid: Boolean, height: Dp, toggleGrid: () -> Unit,
                          onHome: () -> Unit) {
-    Row(Modifier.fillMaxWidth().background(Color(0xFF222222)).horizontalScroll(rememberScrollState()),
+    val disc = Color(0xFF191B1C)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(height).background(Color(0xFF222222))) {
+    val slot = (maxWidth / 11).coerceIn(37.dp, 48.dp)
+    val size = (slot * .82f).coerceAtMost(36.dp)
+    val item = Modifier.width(slot)
+    Row(Modifier.fillMaxWidth().fillMaxHeight().horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically) {
-        EditorIconButton("导入素材", Icons.Outlined.Add, {}, enabled = false)
-        EditorIconButton("返回首页", Icons.Outlined.Home, onHome, enabled = !state.busy)
-        EditorIconButton("回到起点", Icons.Outlined.SkipPrevious, { model.seek(0) }, enabled = state.snapshot != null)
-        EditorIconButton("标记", Icons.Outlined.OutlinedFlag, {}, enabled = false)
-        EditorIconButton("预渲染", Icons.Outlined.Movie, {}, enabled = false)
-        EditorIconButton("关键帧", Icons.Outlined.Key, {}, enabled = false)
+        EditorIconButton("导入素材", Icons.Outlined.Add, {}, item, enabled = false, disc = disc, discSize = size)
+        EditorIconButton("返回首页", Icons.Outlined.Home, onHome, item, enabled = !state.busy, disc = disc, discSize = size)
+        EditorIconButton("回到起点", Icons.Outlined.SkipPrevious, { model.seek(0) }, item, enabled = state.snapshot != null, disc = disc, discSize = size)
+        EditorIconButton("标记", Icons.Outlined.OutlinedFlag, {}, item, enabled = false, disc = disc, discSize = size,
+            tint = Color(0xFFE45157), discOutline = Color(0xFFF0F0F0))
+        EditorIconButton("预渲染", Icons.Outlined.Movie, {}, item, enabled = false, disc = disc, discSize = size, glyph = "渲染")
+        EditorIconButton("关键帧", Icons.Outlined.Key, {}, item, enabled = false, disc = disc, discSize = size, tint = Color(0xFFD5AA67))
         EditorIconButton(if (grid) "关闭网格" else "显示网格", Icons.Outlined.GridOn, toggleGrid,
-            tint = if (grid) Color.White else Color.LightGray)
-        EditorIconButton("素材库", Icons.Outlined.Image, {}, enabled = false, tint = Color(0xFFD9789A))
-        EditorIconButton("AI", Icons.Outlined.AutoAwesome, {}, enabled = false, tint = Color(0xFF8AB8D3))
-        EditorIconButton("撤销", Icons.Outlined.Undo, { model.history(false) },
-            enabled = state.snapshot?.canUndo == true && !state.busy && !state.requiresRefresh)
-        EditorIconButton("重做", Icons.Outlined.Redo, { model.history(true) },
-            enabled = state.snapshot?.canRedo == true && !state.busy && !state.requiresRefresh)
+            item, tint = if (grid) Color.White else Color.LightGray, disc = disc, discSize = size)
+        EditorIconButton("素材库", Icons.Outlined.Image, {}, item, enabled = false, disc = Color(0xFFC459A8), discSize = size)
+        EditorIconButton("AI", Icons.Outlined.AutoAwesome, {}, item, enabled = false, disc = Color(0xFF4974C9), discSize = size, glyph = "AI")
+        EditorIconButton("撤销", Icons.Outlined.Undo, { model.history(false) }, item,
+            enabled = state.snapshot?.canUndo == true && !state.busy && !state.requiresRefresh, disc = disc, discSize = size)
+        EditorIconButton("重做", Icons.Outlined.Redo, { model.history(true) }, item,
+            enabled = state.snapshot?.canRedo == true && !state.busy && !state.requiresRefresh, disc = disc, discSize = size)
+    }
     }
 }
 
@@ -165,35 +206,42 @@ private fun EditorPreviewWithTools(model: EditorViewModel, state: EditorUiState,
 }
 
 @Composable
-private fun TransportControls(model: EditorViewModel, state: EditorUiState) {
+private fun TransportControls(model: EditorViewModel, state: EditorUiState, height: Dp) {
     val clip = state.editableClip()
-    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(editorTime(state.playheadUs), Modifier.weight(1f).padding(start = 12.dp),
-            style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(height).background(Color(0xFF121413))
+        .semantics { contentDescription = "当前 ${editorTime(state.playheadUs)}，总时长 ${editorTime(state.snapshot?.durationUs ?: 0)}" }) {
+    val gap = (maxWidth * .183f - 48.dp).coerceAtLeast(0.dp)
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         EditorIconButton("分割", Icons.Outlined.ContentCut, { model.edit(ClipEdit.Split(state.playheadUs)) },
             enabled = clip != null && state.playheadUs > clip.startUs && state.playheadUs < clip.startUs + clip.durationUs,
             rotation = 90f)
+        Spacer(Modifier.width(gap))
         EditorIconButton("播放", Icons.Outlined.PlayArrow, {}, enabled = false)
-        EditorIconButton("删除", Icons.Outlined.DeleteOutline, { model.edit(ClipEdit.Remove) }, enabled = clip != null)
-        Text(editorTime(state.snapshot?.durationUs ?: 0), Modifier.weight(1f).padding(end = 12.dp),
-            style = MaterialTheme.typography.labelSmall, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        Spacer(Modifier.width(gap))
+        EditorIconButton("删除", Icons.Outlined.DeleteOutline, { model.edit(ClipEdit.Remove) }, enabled = clip != null,
+            tint = Color(0xFFD97960))
+    }
     }
 }
 
 @Composable
-private fun EditorToolbars(model: EditorViewModel, state: EditorUiState) {
+private fun EditorToolbars(model: EditorViewModel, state: EditorUiState, height: Dp) {
     val category = editorCategories.find { it.id == state.navigation.category }
     val clip = state.editableClip()
-    Row(Modifier.fillMaxWidth().background(Color(0xFF202020)), verticalAlignment = Alignment.CenterVertically) {
+    val primaryScroll = rememberScrollState()
+    BoxWithConstraints(Modifier.fillMaxWidth().height(height).background(Color(0xFF121413))) {
+    val slot = (maxWidth * .136f).coerceIn(56.dp, 88.dp)
+    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         if (category != null) EditorIconButton(when {
             state.navigation.panel != null -> "返回滤镜列表"
             state.navigation.effectList != null -> "返回二级工具栏"
             else -> "返回主工具栏"
         }, Icons.AutoMirrored.Outlined.ArrowBack, { model.back() })
         key(category?.id) {
-            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            val scroll = if (category == null) primaryScroll else rememberScrollState()
+            Row(Modifier.weight(1f).horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) {
                 if (category == null) editorCategories.forEach { item ->
-                    ToolButton(item.label, item.icon, true) { model.navigate { it.toggleCategory(item.id) } }
+                    ToolButton(item.label, item.icon, true, Modifier.width(slot).height(height)) { model.navigate { it.toggleCategory(item.id) } }
                 } else category.tools.forEach { item ->
                     val enabled = when (item.id) {
                         "split" -> clip != null && state.playheadUs > clip.startUs && state.playheadUs < clip.startUs + clip.durationUs
@@ -203,7 +251,7 @@ private fun EditorToolbars(model: EditorViewModel, state: EditorUiState) {
                         } == true
                         else -> false
                     }
-                    ToolButton(item.label, item.icon, enabled) {
+                    ToolButton(item.label, item.icon, enabled, Modifier.widthIn(min = slot).height(height)) {
                         when (item.id) {
                             "split" -> model.edit(ClipEdit.Split(state.playheadUs))
                             "delete" -> model.edit(ClipEdit.Remove)
@@ -214,14 +262,16 @@ private fun EditorToolbars(model: EditorViewModel, state: EditorUiState) {
             }
         }
     }
+    }
 }
 
 @Composable
-private fun ToolButton(label: String, icon: String, enabled: Boolean, onClick: () -> Unit) {
-    TextButton(onClick, Modifier.widthIn(min = 64.dp).heightIn(min = 76.dp), enabled = enabled,
+private fun ToolButton(label: String, icon: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    TextButton(onClick, modifier, enabled = enabled,
         shape = androidx.compose.ui.graphics.RectangleShape, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(editorIcon(icon), null, Modifier.size(22.dp).then(if (icon == "cut") Modifier.rotate(90f) else Modifier))
+            Icon(editorIcon(icon), null, Modifier.size(20.dp).then(if (icon == "cut") Modifier.rotate(90f) else Modifier),
+                tint = if (enabled) Color(0xFFA6AAA8) else Color(0xFF555857))
             Spacer(Modifier.height(6.dp))
             Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 2)
         }

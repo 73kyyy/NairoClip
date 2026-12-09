@@ -13,6 +13,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -76,12 +78,12 @@ internal fun EditorPreview(model: EditorViewModel, state: EditorUiState, grid: B
             binding.release()
         }
     }
-    BoxWithConstraints(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier.background(Color(0xFF222322)).padding(vertical = 2.dp), contentAlignment = Alignment.Center) {
         val snapshot = state.snapshot
         val ratio = snapshot?.let { it.width.toFloat() / it.height } ?: (9f / 16f)
-        val frameWidth = minOf(maxWidth, maxHeight * ratio)
+        val frameWidth = minOf((maxWidth - 16.dp).coerceAtLeast(0.dp), maxHeight * ratio)
         val frameHeight = frameWidth / ratio
-        Box(Modifier.size(frameWidth, frameHeight)) {
+        Box(Modifier.size(frameWidth, frameHeight).clip(RoundedCornerShape(6.dp)).background(Color.Black)) {
             AndroidView(
                 factory = { context -> SurfaceView(context).apply { holder.addCallback(binding) } },
                 modifier = Modifier.fillMaxSize()
@@ -108,8 +110,9 @@ internal fun EditorPreview(model: EditorViewModel, state: EditorUiState, grid: B
             if (state.previewExpanded) "收起预览" else "展开预览",
             if (state.previewExpanded) Icons.Outlined.CloseFullscreen else Icons.Outlined.OpenInFull,
             onClick = model::expandPreview,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)
-                .background(Color(0xFF252525), androidx.compose.foundation.shape.CircleShape)
+            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+            iconSize = 20.dp,
+            disc = Color(0xFF222322)
         )
     }
 }

@@ -47,15 +47,26 @@ class EditorWorkspaceTest {
         compose.onNodeWithContentDescription("撤销").performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
         compose.waitUntil { compose.activity.model.state.value.snapshot?.canRedo == true }
         compose.onNodeWithContentDescription("重做").performScrollTo().assertIsDisplayed().assertIsEnabled()
-        compose.onNodeWithContentDescription("返回").performClick()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("工程尚未保存").assertIsDisplayed()
         compose.onNodeWithText("留在工程").performClick()
-        compose.onNodeWithContentDescription("保存工程").performClick()
+        compose.onNodeWithContentDescription("工程操作").performClick()
+        compose.onNodeWithText("保存工程").performClick()
         compose.runOnIdle { assertFalse(compose.activity.model.state.value.dirty) }
     }
 
     @Test fun categoryBackExpandAndAdaptiveLayoutsKeepControlsReachable() {
         ready()
+        val expand = compose.onNodeWithContentDescription("展开预览").fetchSemanticsNode().boundsInRoot
+        val project = compose.onNodeWithContentDescription("工程操作").fetchSemanticsNode().boundsInRoot
+        val grid = compose.onNodeWithContentDescription("显示网格").fetchSemanticsNode().boundsInRoot
+        val split = compose.onNodeWithContentDescription("分割").fetchSemanticsNode().boundsInRoot.center.x
+        val play = compose.onNodeWithContentDescription("播放").fetchSemanticsNode().boundsInRoot.center.x
+        val delete = compose.onNodeWithContentDescription("删除").fetchSemanticsNode().boundsInRoot.center.x
+        assertTrue(expand.center.x > project.center.x)
+        assertTrue(project.bottom < expand.top && expand.bottom <= grid.top)
+        assertTrue(split < play && play < delete)
+        assertEquals(play - split, delete - play, 2f)
         screenshot("editor-portrait")
         compose.onNodeWithText("剪辑").performClick()
         compose.onNodeWithText("变速").assertIsNotEnabled()
@@ -111,6 +122,7 @@ class EditorWorkspaceTest {
         compose.onNodeWithText("滤镜").performScrollTo().performClick()
         compose.onNodeWithText("滤镜库").assertIsEnabled().performClick()
         compose.onNodeWithText("负片").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("强度 100%").assertIsDisplayed()
         assertEquals(bounds, row.fetchSemanticsNode().boundsInRoot)
         screenshot("editor-filter-panel")
         compose.onNodeWithText("应用滤镜").performScrollTo().performClick()

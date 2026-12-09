@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -38,17 +39,18 @@ import kotlin.math.abs
 @Composable
 internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifier: Modifier) {
     val density = LocalDensity.current
-    val labelWidth = 112.dp
+    val labelWidth = 100.dp
     val labelPx = with(density) { labelWidth.toPx() }
-    val pps = state.pixelsPerSecond * density.density
+    val scale = density.density
+    val pps = state.pixelsPerSecond * scale
     val latest by rememberUpdatedState(state)
     val textPaint = remember(density) { Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.LTGRAY
         textSize = with(density) { 10.dp.toPx() } * density.fontScale
     } }
-    BoxWithConstraints(modifier.background(Color(0xFF0B0B0B))) {
+    BoxWithConstraints(modifier.background(Color(0xFF131514))) {
         val viewportWidth = with(density) { (maxWidth - labelWidth).toPx() }.coerceAtLeast(1f)
-        val origin = viewportWidth * .35f
+        val origin = (with(density) { maxWidth.toPx() } / 2f - labelPx).coerceAtLeast(0f)
         val geometry = EditorTimelineGeometry(pps, origin, state.timelineScrollPx)
         fun transform(centroid: Offset, pan: Offset, zoom: Float) {
             val current = latest
@@ -59,9 +61,11 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
             model.setTimelineViewport(current.playheadUs, scroll)
         }
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().height(32.dp)) {
-                Text("轨道", Modifier.width(labelWidth).align(Alignment.CenterVertically).padding(start = 8.dp),
-                    style = MaterialTheme.typography.labelSmall)
+            Row(Modifier.fillMaxWidth().height(28.dp)) {
+                Box(Modifier.width(labelWidth).fillMaxHeight().padding(start = 4.dp), contentAlignment = Alignment.CenterStart) {
+                    EditorIconButton("时间轴回到起点", Icons.Outlined.SkipPrevious, { model.seek(0) },
+                        tint = Color(0xFFD29E61), iconSize = 16.dp)
+                }
                 Canvas(Modifier.weight(1f).fillMaxHeight()
                     .semantics {
                         contentDescription = "时间刻度，当前 ${editorTime(state.playheadUs)}"
@@ -74,8 +78,8 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                         model.seek(geometry.time(change.position.x))
                     } }) {
                     val stepSeconds = when {
-                        pps >= 120 -> 1L
-                        pps >= 40 -> 5L
+                        pps >= 95 * scale -> 1L
+                        pps >= 14 * scale -> 5L
                         else -> 10L
                     }
                     val first = geometry.time(0f) / 1_000_000 / stepSeconds * stepSeconds
@@ -83,9 +87,12 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                     repeat(count) { index ->
                         val seconds = first + index * stepSeconds
                         val x = geometry.x(seconds * 1_000_000)
-                        drawLine(Color(0xFF777777), Offset(x, size.height - 4.dp.toPx()), Offset(x, size.height))
-                        drawContext.canvas.nativeCanvas.drawText(editorTime(seconds * 1_000_000), x + 3.dp.toPx(),
-                            size.height - 9.dp.toPx(), textPaint)
+                        drawLine(Color(0xFF777777), Offset(x, size.height - 3.dp.toPx()), Offset(x, size.height))
+                        if (seconds > 0) {
+                            val label = "${seconds}s"
+                            drawContext.canvas.nativeCanvas.drawText(label, x - textPaint.measureText(label) / 2,
+                                size.height - 10.dp.toPx(), textPaint)
+                        }
                     }
                 }
             }
@@ -97,8 +104,8 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                 }
             } else LazyColumn(Modifier.fillMaxSize()) {
                 items(snapshot.tracks, key = { it.id }) { track ->
-                    Row(Modifier.fillMaxWidth().height(80.dp)) {
-                        Column(Modifier.width(labelWidth).fillMaxHeight().background(Color(0xFF191919)).padding(horizontal = 4.dp)) {
+                    Row(Modifier.fillMaxWidth().height(62.dp)) {
+                        Column(Modifier.width(labelWidth).fillMaxHeight().padding(horizontal = 4.dp)) {
                             Text(track.name, Modifier.padding(start = 4.dp, top = 4.dp), maxLines = 1,
                                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
                             Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
@@ -150,14 +157,15 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                                     onDragEnd = {
                                         val clip = draggingClip
                                         val expected = dragSnapshot
-                                        val current = latest.snapshot
+                                        val live = model.state.value
+                                        val current = live.snapshot
                                         val delta = dragPx
                                         draggingClip = null
                                         dragPx = 0f
                                         if (clip != null && expected != null && current != null &&
                                             current.projectId == expected.projectId && current.sequenceId == expected.sequenceId &&
                                             current.revision == expected.revision &&
-                                            latest.selection == ClipSelection(track.id, clip.id)) {
+                                            live.selection == ClipSelection(track.id, clip.id)) {
                                             val start = currentGeometry.movedStart(clip.startUs, delta)
                                                 .coerceAtMost(Long.MAX_VALUE - clip.durationUs)
                                             if (start != clip.startUs) model.edit(ClipEdit.Move(start))
@@ -166,7 +174,9 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                                 )
                             }
                             .pointerInput(snapshot.projectId, snapshot.sequenceId, track.id, origin, density.density) {
-                                timelineGestures { center, pan, zoom -> transform(center, pan, zoom) }
+                                timelineGestures(clipDragActive = { draggingClip != null }) { center, pan, zoom ->
+                                    transform(center, pan, zoom)
+                                }
                             }) {
                             clipRect {
                                 track.clips.forEach { clip ->
@@ -179,15 +189,13 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                                     val top = 8.dp.toPx()
                                     val height = size.height - 16.dp.toPx()
                                     val selected = state.selection == ClipSelection(track.id, clip.id)
-                                    val fill = when (track.type) {
-                                        1 -> Color(0xFF293A33)
-                                        2 -> Color(0xFF3D3039)
-                                        else -> Color(0xFF303030)
-                                    }
-                                    drawRect(fill.copy(alpha = if (clip.enabled) 1f else .4f), Offset(visibleLeft, top),
-                                        Size((visibleRight - visibleLeft).coerceAtLeast(1f), height))
-                                    drawRect(if (selected) Color(0xFFE9E9E9) else Color(0xFF656565),
-                                        Offset(visibleLeft, top), Size((visibleRight - visibleLeft).coerceAtLeast(1f), height),
+                                    val fill = if (track.type == 1) Color(0xFF232726) else Color(0xFF202223)
+                                    val radius = CornerRadius(5.dp.toPx())
+                                    val clipSize = Size((visibleRight - visibleLeft).coerceAtLeast(1f), height)
+                                    drawRoundRect(fill.copy(alpha = if (clip.enabled) 1f else .4f), Offset(visibleLeft, top),
+                                        clipSize, radius)
+                                    drawRoundRect(if (selected) Color(0xFFE9E9E9) else Color(0xFF777978),
+                                        Offset(visibleLeft, top), clipSize, radius,
                                         style = Stroke(if (selected) 2.dp.toPx() else 1.dp.toPx()))
                                     clipRect(visibleLeft.coerceAtLeast(0f), top, visibleRight.coerceAtLeast(0f), top + height) {
                                         drawContext.canvas.nativeCanvas.drawText("#${clip.id} · ${clip.assetId}",
@@ -202,13 +210,27 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
         }
         Canvas(Modifier.fillMaxSize()) {
             val x = labelPx + geometry.x(state.playheadUs)
-            if (x in labelPx..size.width) drawLine(Color.White, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+            if (x in labelPx..size.width) {
+                val time = editorTime(state.playheadUs)
+                val w = textPaint.measureText(time) + 8.dp.toPx()
+                val badgeX = (x - w / 2).coerceIn(0f, (size.width - w).coerceAtLeast(0f))
+                val badgeY = 3.dp.toPx()
+                drawLine(Color.White, Offset(x, badgeY), Offset(x, size.height), 1.5.dp.toPx())
+                drawRoundRect(Color(0xFFF3F3F3), Offset(badgeX, badgeY), Size(w, 15.dp.toPx()), CornerRadius(2.dp.toPx()))
+                val color = textPaint.color
+                textPaint.color = android.graphics.Color.BLACK
+                drawContext.canvas.nativeCanvas.drawText(time, badgeX + 4.dp.toPx(), badgeY + 11.dp.toPx(), textPaint)
+                textPaint.color = color
+            }
         }
     }
 }
 
 /** Horizontal pan and pinch consume motion; vertical drags remain available to LazyColumn. */
-private suspend fun PointerInputScope.timelineGestures(onTransform: (Offset, Offset, Float) -> Unit) {
+private suspend fun PointerInputScope.timelineGestures(
+    clipDragActive: () -> Boolean,
+    onTransform: (Offset, Offset, Float) -> Unit
+) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
         var accumulated = Offset.Zero
@@ -216,7 +238,7 @@ private suspend fun PointerInputScope.timelineGestures(onTransform: (Offset, Off
         var active = false
         do {
             val event = awaitPointerEvent()
-            if (event.changes.any { it.isConsumed }) break
+            if (clipDragActive() || event.changes.any { it.isConsumed }) break
             if (event.changes.none { it.pressed }) break
             if (event.changes.none { it.pressed && it.previousPressed }) continue
             val pan = event.calculatePan()
