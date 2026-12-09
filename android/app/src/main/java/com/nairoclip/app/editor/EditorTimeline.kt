@@ -102,24 +102,31 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                         change.consume()
                         model.seek(geometry.time(change.position.x))
                     } }) {
-                    val stepSeconds = when {
-                        pps >= 95 * scale -> 1L
-                        pps >= 14 * scale -> 5L
-                        else -> 10L
+                    val fine = fineRulerStepUs(state.pixelsPerSecond)
+                    val majorUs = fine ?: when {
+                        pps >= 95 * scale -> 1_000_000L
+                        pps >= 14 * scale -> 5_000_000L
+                        else -> 10_000_000L
                     }
-                    val first = geometry.time(0f) / 1_000_000 / stepSeconds * stepSeconds
-                    val count = ceil(size.width / pps).toInt() + stepSeconds.toInt() + 1
+                    val minorUs = if (fine == null) 1_000_000L else majorUs / 5
+                    val first = geometry.time(0f) / minorUs * minorUs
+                    val count = ceil(size.width / pps * 1_000_000 / minorUs).toInt() + 2
+                    var lastLabelEnd = Float.NEGATIVE_INFINITY
                     repeat(count) { index ->
-                        val seconds = first + index
-                        val x = geometry.x(seconds * 1_000_000)
-                        val major = seconds % stepSeconds == 0L
+                        val time = first + index * minorUs
+                        val x = geometry.x(time)
+                        val major = time % majorUs == 0L
                         val tick = if (major) Color(0xFF878D90) else Color(0xFF494F50)
                         drawLine(tick, Offset(x, size.height - if (major) 5.dp.toPx() else 3.dp.toPx()),
                             Offset(x, size.height), strokeWidth = 1.dp.toPx())
-                        if (seconds > 0 && major) {
-                            val label = "${seconds}s"
-                            drawContext.canvas.nativeCanvas.drawText(label, x - rulerPaint.measureText(label) / 2,
-                                10.dp.toPx(), rulerPaint)
+                        if (time > 0 && major) {
+                            val label = if (time % 1_000_000 == 0L) "${time / 1_000_000}s"
+                                else "${time / 1_000_000}.${(time % 1_000_000 / 1000).toString().padStart(3, '0')}s"
+                            val halfWidth = rulerPaint.measureText(label) / 2
+                            if (x - halfWidth >= lastLabelEnd) {
+                                drawContext.canvas.nativeCanvas.drawText(label, x - halfWidth, 10.dp.toPx(), rulerPaint)
+                                lastLabelEnd = x + halfWidth + 4.dp.toPx()
+                            }
                         }
                     }
                 }

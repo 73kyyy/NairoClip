@@ -3,6 +3,15 @@ package com.nairoclip.app.editor
 import kotlin.math.roundToLong
 import kotlin.math.roundToInt
 
+internal const val MaxTimelineDpPerSecond = 7680f // A 64 dp cell spans 1/120 s at normal speed.
+
+internal fun fineRulerStepUs(dpPerSecond: Float): Long? = when {
+    dpPerSecond >= 5000f -> 10_000L
+    dpPerSecond >= 1500f -> 50_000L
+    dpPerSecond >= 500f -> 100_000L
+    else -> null
+}
+
 /** Coordinates stay local to the viewport, so a long project never allocates a huge Canvas. */
 data class EditorTimelineGeometry(val pixelsPerSecond: Float, val originPx: Float, val scrollPx: Int) {
     init { require(pixelsPerSecond.isFinite() && pixelsPerSecond > 0 && originPx.isFinite() && scrollPx >= 0) }

@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class EditorTimelineGeometryTest {
+    @Test fun frameScaleCanResolveAdjacentFramesWithoutChangingTheDefaultRuler() {
+        assertNull(fineRulerStepUs(16.55f))
+        assertEquals(10_000L, fineRulerStepUs(MaxTimelineDpPerSecond))
+        val geometry = EditorTimelineGeometry(MaxTimelineDpPerSecond, 0f, 0)
+        assertTrue(geometry.x(33_333) - geometry.x(16_667) > 64f)
+        assertEquals(500_000L, geometry.time(geometry.x(500_000)))
+    }
+
     @Test fun mediaTilesAreClipLocalStableAcrossPanAndDenserAtHigherZoom() {
         val track = EditorTrack(1, 0, "V", 0, false, false, false,
             listOf(EditorClip(3, 4, 10_000, 1550, 1, 1, true)))

@@ -100,7 +100,7 @@ class EditorViewModel(private val session: EditorSession) : ViewModel() {
 
     fun zoom(scale: Float) {
         if (!scale.isFinite() || scale <= 0) return
-        mutableState.update { it.copy(pixelsPerSecond = (it.pixelsPerSecond * scale).coerceIn(12f, 300f)) }
+        mutableState.update { it.copy(pixelsPerSecond = (it.pixelsPerSecond * scale).coerceIn(12f, MaxTimelineDpPerSecond)) }
     }
 
     fun expandPreview() { mutableState.update { it.copy(previewExpanded = !it.previewExpanded) } }
