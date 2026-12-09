@@ -12,6 +12,7 @@
 //
 // 当前支持的命令（第一切片，按需扩展）：
 //   clip.move    {sequenceId, trackId, clipId, targetStart{ticks,timebase{num,den}}}
+//   clip.filter  {sequenceId, trackId, clipId, style, intensity}
 //   clip.split   {sequenceId, trackId, clipId, at{...}}
 //   clip.remove  {sequenceId, trackId, clipId}
 // 其余类型返回 NC-TIMELINE-UNSUPPORTED_COMMAND（**不静默成功**）。

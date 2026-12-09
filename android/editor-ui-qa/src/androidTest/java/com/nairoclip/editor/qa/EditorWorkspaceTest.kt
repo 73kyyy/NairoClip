@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nairoclip.app.editor.ClipEdit
+import com.nairoclip.app.editor.ClipFilter
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -77,8 +78,10 @@ class EditorWorkspaceTest {
         ready()
         val row = compose.onNodeWithContentDescription("视频轨道，1 个片段")
         row.performTouchInput {
-            down(Offset(width * .55f, height * .5f))
-            advanceEventTime(700)
+            down(Offset(width * .40f, height * .5f))
+        }
+        compose.waitUntil(5_000) { compose.activity.model.state.value.selection?.clipId == 20L }
+        row.performTouchInput {
             moveBy(Offset(70f, 0f), delayMillis = 100)
             up()
         }
@@ -97,5 +100,30 @@ class EditorWorkspaceTest {
             assertTrue(compose.activity.model.state.value.pixelsPerSecond > previousScale)
             assertEquals(1, compose.activity.session.edits.size)
         }
+    }
+
+    @Test fun filterPanelReturnsToSameListWithoutReflowingTimeline() {
+        ready()
+        val row = compose.onNodeWithContentDescription("视频轨道，1 个片段")
+        val select = row.fetchSemanticsNode().config[SemanticsActions.CustomActions].single()
+        compose.runOnIdle { assertTrue(select.action()) }
+        val bounds = row.fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithText("滤镜").performScrollTo().performClick()
+        compose.onNodeWithText("滤镜库").assertIsEnabled().performClick()
+        compose.onNodeWithText("负片").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(bounds, row.fetchSemanticsNode().boundsInRoot)
+        screenshot("editor-filter-panel")
+        compose.onNodeWithText("应用滤镜").performScrollTo().performClick()
+        compose.waitUntil {
+            compose.activity.model.state.value.snapshot?.tracks?.first()?.clips?.first()?.filter == ClipFilter(13, 100.0)
+        }
+        compose.onNodeWithContentDescription("返回原滤镜列表").performClick()
+        compose.onNodeWithText("负片").assertIsDisplayed()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.onNodeWithText("滤镜库").assertIsDisplayed()
+        compose.onNodeWithContentDescription("返回主工具栏").performClick()
+        compose.onNodeWithText("滤镜").assertIsDisplayed()
+        assertEquals(bounds, row.fetchSemanticsNode().boundsInRoot)
+        compose.runOnIdle { assertEquals(listOf(ClipEdit.SetFilter(13, 100.0)), compose.activity.session.edits) }
     }
 }

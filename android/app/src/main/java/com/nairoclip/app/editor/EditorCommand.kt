@@ -7,6 +7,7 @@ data class ClipSelection(val trackId: Long, val clipId: Long)
 sealed interface ClipEdit {
     data class Move(val startUs: Long) : ClipEdit
     data class Split(val atUs: Long) : ClipEdit
+    data class SetFilter(val style: Int, val intensity: Double) : ClipEdit
     data object Remove : ClipEdit
 }
 
@@ -37,6 +38,11 @@ internal fun ClipEdit.request(snapshot: EditorSnapshot, selection: ClipSelection
             "clip.split"
         }
         ClipEdit.Remove -> "clip.remove"
+        is ClipEdit.SetFilter -> {
+            require(track.type == 0 && style in 0..13 && intensity in 0.0..100.0) { "Invalid clip filter" }
+            payload.put("style", style).put("intensity", intensity)
+            "clip.filter"
+        }
     }
     return JSONObject().put("schemaVersion", 1).put("commandId", id)
         .put("projectId", snapshot.projectId).put("expectedRevision", snapshot.revision)

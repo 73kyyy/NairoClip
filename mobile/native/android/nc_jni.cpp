@@ -53,6 +53,45 @@ jstring ToJStr(JNIEnv* env, const std::string& s) {
     return env->NewStringUTF(s.c_str());
 }
 
+// The native editor documents use standard UTF-8, including supplementary characters.
+// JNI's GetStringUTFChars/NewStringUTF use Modified UTF-8 instead.
+std::string EditorUtf8(JNIEnv* env, jstring value) {
+    if (value == nullptr) return {};
+    jclass type = env->GetObjectClass(value);
+    if (type == nullptr) return {};
+    jmethodID method = env->GetMethodID(type, "getBytes", "(Ljava/lang/String;)[B");
+    env->DeleteLocalRef(type);
+    if (method == nullptr) return {};
+    jstring charset = env->NewStringUTF("UTF-8");
+    if (charset == nullptr) return {};
+    auto bytes = static_cast<jbyteArray>(env->CallObjectMethod(value, method, charset));
+    env->DeleteLocalRef(charset);
+    if (bytes == nullptr) return {};
+    const jsize size = env->GetArrayLength(bytes);
+    std::string result(static_cast<std::size_t>(size), '\0');
+    if (size > 0) env->GetByteArrayRegion(bytes, 0, size, reinterpret_cast<jbyte*>(result.data()));
+    env->DeleteLocalRef(bytes);
+    return result;
+}
+
+jstring EditorString(JNIEnv* env, const std::string& value) {
+    if (value.size() > static_cast<std::size_t>(std::numeric_limits<jsize>::max())) return nullptr;
+    jclass type = env->FindClass("java/lang/String");
+    if (type == nullptr) return nullptr;
+    jmethodID constructor = env->GetMethodID(type, "<init>", "([BLjava/lang/String;)V");
+    if (constructor == nullptr) { env->DeleteLocalRef(type); return nullptr; }
+    const auto size = static_cast<jsize>(value.size());
+    jbyteArray bytes = env->NewByteArray(size);
+    if (bytes == nullptr) { env->DeleteLocalRef(type); return nullptr; }
+    if (size > 0) env->SetByteArrayRegion(bytes, 0, size, reinterpret_cast<const jbyte*>(value.data()));
+    jstring charset = env->NewStringUTF("UTF-8");
+    auto result = charset == nullptr ? nullptr : static_cast<jstring>(env->NewObject(type, constructor, bytes, charset));
+    if (charset != nullptr) env->DeleteLocalRef(charset);
+    env->DeleteLocalRef(bytes);
+    env->DeleteLocalRef(type);
+    return result;
+}
+
 // ---- JSON 参数读取（结构感知，P0 修复 NC-P0-FINDKEY-REPAIR）----------------
 //
 // 修复前：`json.find("\"" + key + "\"")` 做子串搜索，不理解 JSON 结构 →
@@ -151,7 +190,7 @@ std::string Num(double v) {
 //   nc_project_name / nc_project_canvas / nc_project_duration_us
 //   nc_track_count / nc_track_get / nc_clip_count / nc_clip_info
 //   nc_asset_count / nc_asset_get
-std::string BuildState(NcEditor* ed) {
+std::string BuildState(NcEditor* ed, bool nativeEditor = false) {
     std::string j = "{\"revision\":" + std::to_string(nc_contract_revision(ed));
     j += ",\"project\":{\"id\":" + std::to_string(nc_project_id(ed));
     j += ",\"sequence_id\":" + std::to_string(nc_main_sequence_id(ed)) + ",";
@@ -248,6 +287,12 @@ std::string BuildState(NcEditor* ed) {
             j += ",\"speed_num\":" + std::to_string(sn);
             j += ",\"speed_den\":" + std::to_string(sd);
             j += ",\"enabled\":" + std::to_string(enabled);
+            int32_t filterStyle = 0;
+            double filterIntensity = 0.0;
+            if (nativeEditor && nc_get_clip_filter(ed, ti, cid, &filterStyle, &filterIntensity) >= 0) {
+                j += ",\"filter_style\":" + std::to_string(filterStyle);
+                j += ",\"filter_intensity\":" + Num(filterIntensity);
+            }
             // 特效栈：前端要靠这份数据渲染「已添加效果列表」。
             // 只给 id/type/value/enabled —— 名称由前端按 type 映射，
             // 协议里不传中文字符串（省字节，改名也不必动后端）。
@@ -1935,7 +1980,7 @@ Java_com_nairoclip_app_editor_NativeEditorEngine_nativeDestroy(JNIEnv*, jobject,
 JNIEXPORT jstring JNICALL
 Java_com_nairoclip_app_editor_NativeEditorEngine_nativeState(JNIEnv* env, jobject, jlong handle) {
     auto* ed = reinterpret_cast<NcEditor*>(handle);
-    return ToJStr(env, ed == nullptr ? Err("Editor is closed") : BuildState(ed));
+    return EditorString(env, ed == nullptr ? Err("Editor is closed") : BuildState(ed, true));
 }
 
 JNIEXPORT jstring JNICALL
@@ -1943,23 +1988,27 @@ Java_com_nairoclip_app_editor_NativeEditorEngine_nativeApplyCommand(
     JNIEnv* env, jobject, jlong handle, jstring request) {
     auto* ed = reinterpret_cast<NcEditor*>(handle);
     if (ed == nullptr) return nullptr;
-    char* raw = nc_apply_command(ed, JStr(env, request).c_str());
+    const auto document = EditorUtf8(env, request);
+    if (env->ExceptionCheck()) return nullptr;
+    char* raw = nc_apply_command(ed, document.c_str());
     if (raw == nullptr) return nullptr;
     const std::string result(raw);
     nc_free_string(raw);
-    return ToJStr(env, result);
+    return EditorString(env, result);
 }
 
 JNIEXPORT jstring JNICALL
 Java_com_nairoclip_app_editor_NativeEditorEngine_nativeOpen(
     JNIEnv* env, jobject, jlong handle, jstring document) {
     auto* ed = reinterpret_cast<NcEditor*>(handle);
-    if (ed == nullptr) return ToJStr(env, "Editor is closed");
+    if (ed == nullptr) return EditorString(env, "Editor is closed");
     char* detail = nullptr;
-    const int32_t rc = nc_project_load(ed, JStr(env, document).c_str(), &detail);
+    const auto text = EditorUtf8(env, document);
+    if (env->ExceptionCheck()) return nullptr;
+    const int32_t rc = nc_project_load(ed, text.c_str(), &detail);
     const std::string message = rc == NC_OK ? "" : (detail ? detail : "Project loading failed");
     if (detail != nullptr) nc_free_string(detail);
-    return ToJStr(env, message);
+    return EditorString(env, message);
 }
 
 JNIEXPORT jstring JNICALL
@@ -1968,7 +2017,7 @@ Java_com_nairoclip_app_editor_NativeEditorEngine_nativeSave(JNIEnv* env, jobject
     if (raw == nullptr) return nullptr;
     const std::string result(raw);
     nc_free_string(raw);
-    return ToJStr(env, result);
+    return EditorString(env, result);
 }
 
 JNIEXPORT jint JNICALL

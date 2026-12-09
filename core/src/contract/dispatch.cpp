@@ -15,6 +15,7 @@ const SupportedCommand kSupported[] = {
     {"clip.move"},
     {"clip.split"},
     {"clip.remove"},
+    {"clip.filter"},
 };
 
 constexpr std::size_t kSupportedCount = sizeof(kSupported) / sizeof(kSupported[0]);
@@ -133,6 +134,27 @@ CommandResult CommandDispatcher::apply(const CommandRequest& request) {
         editResult = editor_.splitClip(seq, trk, clp, at);
     } else if (request.commandType == "clip.remove") {
         editResult = editor_.removeClip(seq, trk, clp);
+    } else if (request.commandType == "clip.filter") {
+        const auto& style = p.get("style");
+        const auto& intensity = p.get("intensity");
+        const auto id = style.asInteger(-1);
+        const double amount = intensity.asNumber(-1.0);
+        FilterStyle filter;
+        if (!style.isInteger() || id < 0 || id > 13 ||
+            !filterStyleFromInt(static_cast<int>(id), filter) ||
+            !intensity.isNumber() || !(amount >= 0.0 && amount <= 100.0)) {
+            editor_.setCorrelationId("");
+            return rejected(request, makeError(ErrorDomain::Timeline, "INVALID_ARGUMENT",
+                                               "Invalid filter style or intensity", "payload"));
+        }
+        const Sequence* sequence = editor_.project().findSequence(seq);
+        const Track* track = sequence ? sequence->findTrack(trk) : nullptr;
+        if (!track || track->locked || track->type != TrackType::Video) {
+            editor_.setCorrelationId("");
+            return rejected(request, makeError(ErrorDomain::Timeline, "INVALID_ARGUMENT",
+                                               "Filter requires an unlocked video track", "payload.trackId"));
+        }
+        editResult = editor_.setClipFilter(seq, trk, clp, filter, amount);
     } else {
         // 明确拒绝未实现类型：不做"假装成功"，也不做模糊匹配（03 §6）。
         return rejected(request, makeError(ErrorDomain::Timeline, "UNSUPPORTED_COMMAND",

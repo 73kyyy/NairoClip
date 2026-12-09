@@ -62,6 +62,19 @@ class EditorContractTest {
         assertThrows(Exception::class.java) { ClipEdit.Remove.request(locked, selection, "test") }
     }
 
+    @Test fun filterRoundTripsSnapshotAndValidatesCommand() {
+        val json = stateJson().replace("\"speed_den\":1", "\"speed_den\":1,\"filter_style\":2,\"filter_intensity\":42.5")
+        val snapshot = EditorSnapshot.parse(json)
+        assertEquals(ClipFilter(2, 42.5), snapshot.tracks.single().clips.single().filter)
+        val request = JSONObject(ClipEdit.SetFilter(3, 25.0).request(snapshot, selection, "filter-1"))
+        assertEquals("clip.filter", request.getString("commandType"))
+        assertEquals(25.0, request.getJSONObject("payload").getDouble("intensity"), 0.0)
+        assertThrows(IllegalArgumentException::class.java) {
+            ClipEdit.SetFilter(3, Double.NaN).request(snapshot, selection, "bad-filter")
+        }
+        assertThrows(IllegalArgumentException::class.java) { EditorSnapshot.parse(json.replace("42.5", "\"42.5\"")) }
+    }
+
     @Test fun commandRepliesFailClosed() {
         val request = ClipEdit.Remove.request(EditorSnapshot.parse(stateJson()), selection, "remove-1")
         assertTrue(CommandReply.parse(reply(request), "remove-1").accepted)

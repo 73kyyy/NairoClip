@@ -124,7 +124,12 @@ class EditorViewModel(private val session: EditorSession) : ViewModel() {
     fun select(selection: ClipSelection?) {
         val snapshot = state.value.snapshot ?: return
         require(selection == null || snapshot.contains(selection)) { "Selection is not in this project" }
-        mutableState.update { it.copy(selection = selection) }
+        mutableState.update {
+            val navigation = it.navigation
+            it.copy(selection = selection, navigation = if (it.selection != selection && navigation.effectList == "filterall") {
+                navigation.copy(effectList = null, panel = null)
+            } else navigation)
+        }
     }
 
     fun navigate(transform: (EditorNavigation) -> EditorNavigation) {
@@ -152,10 +157,16 @@ class EditorViewModel(private val session: EditorSession) : ViewModel() {
                 it.projectId == snapshot.projectId && it.sequenceId == snapshot.sequenceId
             } == true
             if (!sameScope) savedRevision = snapshot.revision
+            val selection = previous.selection?.takeIf { sameScope && snapshot.contains(it) }
             previous.copy(
                 snapshot = snapshot,
-                selection = previous.selection?.takeIf { sameScope && snapshot.contains(it) },
-                navigation = if (sameScope) previous.navigation else EditorNavigation(),
+                selection = selection,
+                navigation = when {
+                    !sameScope -> EditorNavigation()
+                    selection == null && previous.navigation.effectList == "filterall" ->
+                        previous.navigation.copy(effectList = null, panel = null)
+                    else -> previous.navigation
+                },
                 playheadUs = if (sameScope) previous.playheadUs.coerceAtMost(snapshot.durationUs) else 0,
                 timelineScrollPx = if (sameScope) previous.timelineScrollPx else 0,
                 previewTimeUs = null,

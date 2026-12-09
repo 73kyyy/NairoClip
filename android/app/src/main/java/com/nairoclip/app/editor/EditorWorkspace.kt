@@ -83,14 +83,16 @@ fun EditorWorkspace(model: EditorViewModel, state: EditorUiState, onOpen: () -> 
                         EditorIconButton("刷新工程状态", Icons.Outlined.Refresh, model::refresh, enabled = !state.busy)
                     }
                 }
-                if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
+                Box(Modifier.fillMaxWidth().height(2.dp)) {
+                    if (state.busy) LinearProgressIndicator(Modifier.fillMaxSize())
+                }
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     val landscape = maxWidth > maxHeight * 1.3f
                     if (state.previewExpanded) {
                         EditorPreview(model, state, grid, Modifier.fillMaxSize())
                     } else if (landscape) {
                         Row(Modifier.fillMaxSize()) {
-                            EditorPreview(model, state, grid, Modifier.weight(1f).fillMaxHeight())
+                            EditorPreviewWithTools(model, state, grid, Modifier.weight(1f).fillMaxHeight())
                             Column(Modifier.weight(1f).fillMaxHeight()) {
                                 QuickActions(model, state, grid, { grid = !grid }, { requestLeave("exit") })
                                 EditorTimeline(model, state, Modifier.weight(1f).fillMaxWidth())
@@ -98,7 +100,7 @@ fun EditorWorkspace(model: EditorViewModel, state: EditorUiState, onOpen: () -> 
                         }
                     } else {
                         Column(Modifier.fillMaxSize()) {
-                            EditorPreview(model, state, grid, Modifier.weight(1.55f).fillMaxWidth())
+                            EditorPreviewWithTools(model, state, grid, Modifier.weight(1.55f).fillMaxWidth())
                             QuickActions(model, state, grid, { grid = !grid }, { requestLeave("exit") })
                             EditorTimeline(model, state, Modifier.weight(1f).fillMaxWidth())
                         }
@@ -151,6 +153,18 @@ private fun EditorUiState.editableClip(): EditorClip? {
 }
 
 @Composable
+private fun EditorPreviewWithTools(model: EditorViewModel, state: EditorUiState, grid: Boolean, modifier: Modifier) {
+    Box(modifier) {
+        EditorPreview(model, state, grid, Modifier.matchParentSize())
+        if (state.navigation.effectList == "filterall") {
+            key(state.snapshot?.projectId, state.snapshot?.sequenceId, state.selection) {
+                EditorFilterOverlay(model, state, Modifier.align(Alignment.BottomCenter))
+            }
+        }
+    }
+}
+
+@Composable
 private fun TransportControls(model: EditorViewModel, state: EditorUiState) {
     val clip = state.editableClip()
     Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -171,7 +185,11 @@ private fun EditorToolbars(model: EditorViewModel, state: EditorUiState) {
     val category = editorCategories.find { it.id == state.navigation.category }
     val clip = state.editableClip()
     Row(Modifier.fillMaxWidth().background(Color(0xFF202020)), verticalAlignment = Alignment.CenterVertically) {
-        if (category != null) EditorIconButton("返回主工具栏", Icons.AutoMirrored.Outlined.ArrowBack, { model.back() })
+        if (category != null) EditorIconButton(when {
+            state.navigation.panel != null -> "返回滤镜列表"
+            state.navigation.effectList != null -> "返回二级工具栏"
+            else -> "返回主工具栏"
+        }, Icons.AutoMirrored.Outlined.ArrowBack, { model.back() })
         key(category?.id) {
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 if (category == null) editorCategories.forEach { item ->
@@ -180,12 +198,16 @@ private fun EditorToolbars(model: EditorViewModel, state: EditorUiState) {
                     val enabled = when (item.id) {
                         "split" -> clip != null && state.playheadUs > clip.startUs && state.playheadUs < clip.startUs + clip.durationUs
                         "delete" -> clip != null
+                        "filterall" -> !state.previewExpanded && clip?.filter != null && state.snapshot?.tracks?.any {
+                            it.id == state.selection?.trackId && it.type == 0
+                        } == true
                         else -> false
                     }
                     ToolButton(item.label, item.icon, enabled) {
                         when (item.id) {
                             "split" -> model.edit(ClipEdit.Split(state.playheadUs))
                             "delete" -> model.edit(ClipEdit.Remove)
+                            "filterall" -> model.navigate { it.openEffectList("filterall") }
                         }
                     }
                 }

@@ -9,8 +9,11 @@ data class EditorClip(
     val durationUs: Long,
     val speedNumerator: Long,
     val speedDenominator: Long,
-    val enabled: Boolean
+    val enabled: Boolean,
+    val filter: ClipFilter? = null
 )
+
+data class ClipFilter(val style: Int, val intensity: Double)
 
 data class EditorTrack(
     val id: Long,
@@ -68,7 +71,12 @@ data class EditorSnapshot(
                         durationUs = clip.integer("duration_us"),
                         speedNumerator = clip.integer("speed_num", 1),
                         speedDenominator = clip.integer("speed_den", 1),
-                        enabled = clip.flag("enabled")
+                        enabled = clip.flag("enabled"),
+                        filter = if (clip.has("filter_style") || clip.has("filter_intensity")) {
+                            val intensity = clip.get("filter_intensity")
+                            require(intensity is Number && intensity.toDouble() in 0.0..100.0)
+                            ClipFilter(clip.integer("filter_style", 0, Int.MAX_VALUE.toLong()).toInt(), intensity.toDouble())
+                        } else null
                     ).also {
                         require(clipIds.add(it.id)) { "Duplicate clip ID" }
                         require(it.startUs <= Long.MAX_VALUE - it.durationUs) { "Clip end overflow" }

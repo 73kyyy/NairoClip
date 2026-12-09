@@ -32,11 +32,13 @@ internal class NativeEditorEngine(cacheBudgetBytes: Int) : EditorTransport {
     }
     override fun save(): String = checkNotNull(nativeSave(handle)) { "Could not save project" }
     override fun history(redo: Boolean) {
-        check(nativeHistory(handle, redo) == 0) { "History operation failed" }
+        val code = nativeHistory(handle, redo)
+        check(code == 0) { "History operation failed (nc=$code)" }
     }
     override fun render(target: EditorRenderTarget, timeUs: Long) {
         require(target is SurfaceRenderTarget)
-        check(nativeRender(handle, target.surface, timeUs) == 0) { "Preview rendering failed" }
+        val code = nativeRender(handle, target.surface, timeUs)
+        check(code == 0) { "Preview rendering failed (nc=$code)" }
     }
     override fun close() {
         if (handle != 0L) {

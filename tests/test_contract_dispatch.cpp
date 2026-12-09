@@ -236,6 +236,27 @@ NC_TEST(ContractDispatch, SupportedTypeTable) {
     NC_CHECK(isSupportedCommandType("clip.move"));
     NC_CHECK(isSupportedCommandType("clip.split"));
     NC_CHECK(isSupportedCommandType("clip.remove"));
+    NC_CHECK(isSupportedCommandType("clip.filter"));
     NC_CHECK(!isSupportedCommandType("clip.teleport"));
-    NC_CHECK_EQ(supportedCommandTypeCount(), std::size_t(3));
+    NC_CHECK_EQ(supportedCommandTypeCount(), std::size_t(4));
+}
+
+NC_TEST(ContractDispatch, ClipFilterRejectsInvalidStyleAndSupportsUndo) {
+    Fixture f;
+    auto request = f.request("clip.filter", "filter-invalid");
+    const auto before = f.dispatcher.currentRevision();
+    request.payload.set("style", JsonValue::integer(14));
+    request.payload.set("intensity", JsonValue::integer(42));
+    NC_CHECK(f.dispatcher.apply(request).status == CommandStatus::Rejected);
+    NC_CHECK_EQ(f.dispatcher.currentRevision(), before);
+    request.commandId = "filter-valid";
+    request.payload.set("style", JsonValue::integer(1));
+    NC_CHECK(f.dispatcher.apply(request).status == CommandStatus::Accepted);
+    NC_CHECK(f.findClip()->filterStyle == FilterStyle::Movie);
+    NC_CHECK_EQ(f.findClip()->filterIntensity, 42.0);
+    NC_CHECK_EQ(f.eventCount, 1);
+    NC_CHECK(f.editor.undo().isOk());
+    NC_CHECK(f.findClip()->filterStyle == FilterStyle::None);
+    NC_CHECK(f.editor.redo().isOk());
+    NC_CHECK(f.findClip()->filterStyle == FilterStyle::Movie);
 }

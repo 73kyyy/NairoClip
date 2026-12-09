@@ -36,7 +36,7 @@ class UiTestSession : EditorSession {
         durationUs = 20_000_000, canUndo = false, canRedo = false,
         tracks = listOf(
             EditorTrack(10, 0, "视频轨道", 0, false, false, false,
-                listOf(EditorClip(20, 30, 0, 10_000_000, 1, 1, true))),
+                listOf(EditorClip(20, 30, 0, 10_000_000, 1, 1, true, ClipFilter(0, 100.0)))),
             EditorTrack(11, 1, "音乐轨道", 1, true, false, false,
                 listOf(EditorClip(21, 31, 0, 20_000_000, 1, 1, true)))
         )
@@ -44,7 +44,12 @@ class UiTestSession : EditorSession {
     override suspend fun refresh() = snapshot
     override suspend fun edit(expected: EditorSnapshot, selection: ClipSelection, edit: ClipEdit): EditOutcome {
         edits += edit
-        snapshot = snapshot.copy(revision = snapshot.revision + 1, canUndo = true)
+        val tracks = if (edit is ClipEdit.SetFilter) snapshot.tracks.map { track ->
+            if (track.id != selection.trackId) track else track.copy(clips = track.clips.map { clip ->
+                if (clip.id == selection.clipId) clip.copy(filter = ClipFilter(edit.style, edit.intensity)) else clip
+            })
+        } else snapshot.tracks
+        snapshot = snapshot.copy(revision = snapshot.revision + 1, canUndo = true, tracks = tracks)
         return EditOutcome(snapshot)
     }
     override suspend fun history(expected: EditorSnapshot, redo: Boolean): EditorSnapshot {
