@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nairoclip.app.editor.*
@@ -17,6 +19,8 @@ class EditorUiTestActivity : ComponentActivity() {
     lateinit var model: EditorViewModel
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.systemBars())
         model = ViewModelProvider(this, EditorViewModel.Factory { session })[EditorViewModel::class.java]
         setContent {
             val state by model.state.collectAsStateWithLifecycle()

@@ -105,7 +105,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           working-directory: android
-          script: bash tools/run-editor-ui-qa.sh
+          script: EDITOR_QA_REFERENCE_VIEWPORT=1 bash tools/run-editor-ui-qa.sh
       - name: Upload UI reports and screenshots
         if: always()
         uses: actions/upload-artifact@v4
