@@ -348,7 +348,25 @@ std::string BuildState(NcEditor* ed, bool nativeEditor = false) {
             }
             j += "]}";
         }
-        j += "]}";
+        j += "]";
+        if (nativeEditor) {
+            j += ",\"transitions\":[";
+            bool written = false;
+            for (int32_t index = 0, count = nc_transition_count(ed, ti); index < count; ++index) {
+                uint64_t id = 0, from = 0, to = 0;
+                int32_t type = 0;
+                int64_t duration = 0;
+                if (nc_transition_get_id(ed, ti, index, &id) != NC_OK ||
+                    nc_transition_get(ed, ti, index, &type, &duration, &from, &to, nullptr) != NC_OK) continue;
+                if (written) j += ",";
+                j += "{\"id\":" + std::to_string(id) + ",\"from\":" + std::to_string(from)
+                    + ",\"to\":" + std::to_string(to) + ",\"type\":" + std::to_string(type)
+                    + ",\"duration_us\":" + std::to_string(duration) + "}";
+                written = true;
+            }
+            j += "]";
+        }
+        j += "}";
     }
     j += "],";
 

@@ -1336,6 +1336,56 @@ Result RemoveTransitionCommand::revert(Project& project) {
 }
 
 
+SetAdjacentTransitionCommand::SetAdjacentTransitionCommand(SequenceId sequenceId, TrackId trackId,
+                                                           Transition transition, bool remove)
+    : sequenceId_(sequenceId), trackId_(trackId), transition_(std::move(transition)), remove_(remove) {}
+
+Result SetAdjacentTransitionCommand::apply(Project& project) {
+    auto* track = findTrack(project, sequenceId_, trackId_);
+    if (!track || track->type != TrackType::Video)
+        return Result::fail(ErrorCode::InvalidArgument, "Transition requires a video track");
+    if (track->locked) return Result::fail(ErrorCode::Locked, "Track is locked");
+    const auto from = std::find_if(track->clips.begin(), track->clips.end(),
+        [this](const Clip& clip) { return clip.id == transition_.fromClip; });
+    if (from == track->clips.end() || from + 1 == track->clips.end() || (from + 1)->id != transition_.toClip)
+        return Result::fail(ErrorCode::InvalidArgument, "Transition clips are not adjacent");
+    auto existing = std::find_if(track->transitions.begin(), track->transitions.end(), [this](const Transition& t) {
+        return t.fromClip == transition_.fromClip && t.toClip == transition_.toClip;
+    });
+    if (existing != track->transitions.end()) transition_.id = existing->id;
+    if (!remove_) {
+        if (transition_.duration > from->duration || transition_.duration > (from + 1)->duration)
+            return Result::fail(ErrorCode::OutOfRange, "Transition exceeds clip duration");
+        const auto validation = validateTransition(*track, transition_, track->transitions);
+        if (!validation.isOk()) return validation;
+    }
+    if (existing != track->transitions.end()) {
+        before_ = *existing;
+        if (remove_) track->transitions.erase(existing);
+        else *existing = transition_;
+    } else {
+        if (remove_) return Result::fail(ErrorCode::NotFound, "Transition does not exist");
+        if (transition_.id.value == 0) transition_.id = TransitionId{project.ids.next()};
+        track->transitions.push_back(transition_);
+    }
+    return Result::ok();
+}
+
+Result SetAdjacentTransitionCommand::revert(Project& project) {
+    auto* track = findTrack(project, sequenceId_, trackId_);
+    if (!track) return Result::fail(ErrorCode::NotFound, "Track does not exist");
+    const auto existing = std::find_if(track->transitions.begin(), track->transitions.end(),
+        [this](const Transition& t) { return t.id == transition_.id; });
+    if (remove_ && before_ && existing == track->transitions.end()) {
+        track->transitions.push_back(*before_);
+        return Result::ok();
+    }
+    if (existing == track->transitions.end()) return Result::fail(ErrorCode::NotFound, "Transition does not exist");
+    if (before_) *existing = *before_;
+    else track->transitions.erase(existing);
+    return Result::ok();
+}
+
 // ---------------- 关键帧命令 ----------------
 
 InsertKeyframeCommand::InsertKeyframeCommand(SequenceId sequenceId, TrackId trackId,

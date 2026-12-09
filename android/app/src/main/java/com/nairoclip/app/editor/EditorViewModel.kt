@@ -23,7 +23,8 @@ data class EditorUiState(
     val dirty: Boolean = false,
     val busy: Boolean = false,
     val requiresRefresh: Boolean = true,
-    val failure: EditorFailure? = null
+    val failure: EditorFailure? = null,
+    val transitionTarget: TransitionTarget? = null
 )
 
 class EditorViewModel(private val session: EditorSession) : ViewModel() {
@@ -109,16 +110,36 @@ class EditorViewModel(private val session: EditorSession) : ViewModel() {
         previewRequests.trySend(PreviewRequest(snapshot, target, current.playheadUs))
     }
 
-    fun edit(edit: ClipEdit) {
+    fun edit(edit: ClipEdit) = editSelection(edit, state.value.selection)
+
+    private fun editSelection(edit: ClipEdit, selection: ClipSelection?) {
         val current = state.value
         if (current.busy || current.requiresRefresh) return
         val snapshot = current.snapshot ?: return
-        val selection = current.selection ?: return
+        if (selection == null) return
         runOperation {
             val outcome = session.edit(snapshot, selection, edit)
             publish(outcome.snapshot)
             mutableState.update { it.copy(failure = outcome.failure) }
         }
+    }
+
+    fun openTransition(target: TransitionTarget) {
+        val current = state.value
+        if (current.busy || current.requiresRefresh || current.previewExpanded) return
+        val track = current.snapshot?.tracks?.find { it.id == target.trackId } ?: return
+        if (track.transitionLimit(target) <= 0) return
+        mutableState.update {
+            val category = if (it.navigation.category == "trans") it.navigation else it.navigation.toggleCategory("trans")
+            it.copy(transitionTarget = target, navigation = category.openEffectList("transpreset"))
+        }
+    }
+
+    fun setTransition(expected: EditorSnapshot, target: TransitionTarget, type: Int, durationUs: Long) {
+        val current = state.value
+        if (current.snapshot != expected || current.transitionTarget != target ||
+            current.navigation.effectList != "transpreset") return
+        editSelection(ClipEdit.SetTransition(target.toClipId, type, durationUs), ClipSelection(target.trackId, target.fromClipId))
     }
 
     fun select(selection: ClipSelection?) {
@@ -133,14 +154,17 @@ class EditorViewModel(private val session: EditorSession) : ViewModel() {
     }
 
     fun navigate(transform: (EditorNavigation) -> EditorNavigation) {
-        mutableState.update { it.copy(navigation = transform(it.navigation)) }
+        mutableState.update {
+            val navigation = transform(it.navigation)
+            it.copy(navigation = navigation, transitionTarget = it.transitionTarget.takeIf { navigation.category == "trans" })
+        }
     }
 
     fun back(): Boolean {
         val previous = state.value.navigation
         val next = previous.back()
         if (next == previous) return false
-        mutableState.update { it.copy(navigation = next) }
+        mutableState.update { it.copy(navigation = next, transitionTarget = it.transitionTarget.takeIf { next.category == "trans" }) }
         return true
     }
 
@@ -158,11 +182,17 @@ class EditorViewModel(private val session: EditorSession) : ViewModel() {
             } == true
             if (!sameScope) savedRevision = snapshot.revision
             val selection = previous.selection?.takeIf { sameScope && snapshot.contains(it) }
+            val transitionTarget = previous.transitionTarget?.takeIf { target ->
+                sameScope && snapshot.tracks.any { it.id == target.trackId && it.transitionLimit(target) > 0L }
+            }
             previous.copy(
                 snapshot = snapshot,
                 selection = selection,
+                transitionTarget = transitionTarget,
                 navigation = when {
                     !sameScope -> EditorNavigation()
+                    transitionTarget == null && previous.navigation.effectList == "transpreset" ->
+                        previous.navigation.copy(effectList = null, panel = null)
                     selection == null && previous.navigation.effectList == "filterall" ->
                         previous.navigation.copy(effectList = null, panel = null)
                     else -> previous.navigation

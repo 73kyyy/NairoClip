@@ -10,10 +10,13 @@ data class EditorClip(
     val speedNumerator: Long,
     val speedDenominator: Long,
     val enabled: Boolean,
-    val filter: ClipFilter? = null
+    val filter: ClipFilter? = null,
+    val waveform: List<Float> = emptyList()
 )
 
 data class ClipFilter(val style: Int, val intensity: Double)
+data class EditorTransition(val id: Long, val fromClipId: Long, val toClipId: Long, val type: Int, val durationUs: Long)
+data class TransitionTarget(val trackId: Long, val fromClipId: Long, val toClipId: Long)
 
 data class EditorTrack(
     val id: Long,
@@ -23,8 +26,18 @@ data class EditorTrack(
     val locked: Boolean,
     val muted: Boolean,
     val hidden: Boolean,
-    val clips: List<EditorClip>
-)
+    val clips: List<EditorClip>,
+    val transitions: List<EditorTransition> = emptyList()
+) {
+    fun transitionLimit(target: TransitionTarget): Long {
+        if (id != target.trackId || type != 0 || locked) return 0
+        val index = clips.indexOfFirst { it.id == target.fromClipId }
+        val from = clips.getOrNull(index)?.takeIf { it.enabled } ?: return 0
+        val to = clips.getOrNull(index + 1)?.takeIf { it.id == target.toClipId && it.enabled } ?: return 0
+        val gap = to.startUs - (from.startUs + from.durationUs)
+        return if (gap < 0) 0 else minOf(from.durationUs, to.durationUs, if (gap == 0L) Long.MAX_VALUE else gap)
+    }
+}
 
 data class EditorSnapshot(
     val projectId: Long,
@@ -36,7 +49,8 @@ data class EditorSnapshot(
     val durationUs: Long,
     val tracks: List<EditorTrack>,
     val canUndo: Boolean,
-    val canRedo: Boolean
+    val canRedo: Boolean,
+    val assetNames: Map<Long, String> = emptyMap()
 ) {
     companion object {
         /** JNI state() returns an envelope, not the project object itself. */
@@ -96,7 +110,14 @@ data class EditorSnapshot(
                     locked = track.flag("locked"),
                     muted = track.flag("muted"),
                     hidden = track.flag("hidden"),
-                    clips = clips
+                    clips = clips,
+                    transitions = track.optJSONArray("transitions")?.let { entries ->
+                        List(entries.length()) { index ->
+                            val entry = entries.getJSONObject(index)
+                            EditorTransition(entry.integer("id", 1), entry.integer("from", 1), entry.integer("to", 1),
+                                entry.integer("type", 0, Int.MAX_VALUE.toLong()).toInt(), entry.integer("duration_us", 1))
+                        }
+                    } ?: emptyList()
                 ).also {
                     require(trackIds.add(it.id)) { "Duplicate track ID" }
                     require(it.id > 0 && it.index == row) { "Invalid track at slot $row" }
@@ -112,7 +133,15 @@ data class EditorSnapshot(
                 durationUs = duration,
                 tracks = tracks,
                 canUndo = state.flag("can_undo"),
-                canRedo = state.flag("can_redo")
+                canRedo = state.flag("can_redo"),
+                assetNames = buildMap {
+                    state.optJSONArray("assets")?.let { assets ->
+                        repeat(assets.length()) { index ->
+                            val asset = assets.getJSONObject(index)
+                            if (asset.has("id") && asset.has("name")) put(asset.integer("id", 1), asset.text("name"))
+                        }
+                    }
+                }
             )
         }
     }

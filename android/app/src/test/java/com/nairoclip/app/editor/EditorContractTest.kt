@@ -75,6 +75,23 @@ class EditorContractTest {
         assertThrows(IllegalArgumentException::class.java) { EditorSnapshot.parse(json.replace("42.5", "\"42.5\"")) }
     }
 
+    @Test fun transitionCommandTargetsTheExactAdjacentClips() {
+        val snapshot = EditorSnapshot.parse(stateJson())
+        val track = snapshot.tracks.single()
+        val first = track.clips.single()
+        val second = first.copy(id = 14, startUs = first.startUs + first.durationUs + 250_000)
+        val withNeighbor = snapshot.copy(tracks = listOf(track.copy(clips = listOf(first, second))))
+        val request = JSONObject(ClipEdit.SetTransition(second.id, 0, 200_000).request(withNeighbor, selection, "trans-1"))
+        assertEquals("transition.set", request.getString("commandType"))
+        assertEquals(second.id, request.getJSONObject("payload").getLong("toClipId"))
+        assertThrows(IllegalArgumentException::class.java) {
+            ClipEdit.SetTransition(second.id, 0, 300_000).request(withNeighbor, selection, "too-long")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ClipEdit.SetTransition(99, 0, 100_000).request(withNeighbor, selection, "no-neighbor")
+        }
+    }
+
     @Test fun commandRepliesFailClosed() {
         val request = ClipEdit.Remove.request(EditorSnapshot.parse(stateJson()), selection, "remove-1")
         assertTrue(CommandReply.parse(reply(request), "remove-1").accepted)

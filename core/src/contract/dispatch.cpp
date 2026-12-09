@@ -1,4 +1,5 @@
 #include "nairoclip/core/contract/dispatch.h"
+#include "nairoclip/core/transition.h"
 
 #include <string>
 
@@ -16,6 +17,7 @@ const SupportedCommand kSupported[] = {
     {"clip.split"},
     {"clip.remove"},
     {"clip.filter"},
+    {"transition.set"},
 };
 
 constexpr std::size_t kSupportedCount = sizeof(kSupported) / sizeof(kSupported[0]);
@@ -155,6 +157,28 @@ CommandResult CommandDispatcher::apply(const CommandRequest& request) {
                                                "Filter requires an unlocked video track", "payload.trackId"));
         }
         editResult = editor_.setClipFilter(seq, trk, clp, filter, amount);
+    } else if (request.commandType == "transition.set") {
+        std::uint64_t toId = 0;
+        const auto& type = p.get("type");
+        const auto style = type.asInteger(-2);
+        const auto& duration = p.get("durationUs");
+        const auto durationUs = duration.asInteger(-1);
+        if (!readUint64(p, "toClipId", &toId) || !type.isInteger() || style < -1 ||
+            style > static_cast<int>(TransitionType::OldFilmScratch) || !duration.isInteger() ||
+            (style == -1 ? durationUs != 0 : durationUs <= 0)) {
+            editor_.setCorrelationId("");
+            return rejected(request, makeError(ErrorDomain::Timeline, "INVALID_ARGUMENT",
+                                               "Invalid transition clips, type or duration", "payload"));
+        }
+        Transition transition{};
+        transition.fromClip = clp;
+        transition.toClip = ClipId{toId};
+        if (style >= 0) {
+            transition.type = static_cast<TransitionType>(style);
+            transition.duration = Rational::make(durationUs, 1'000'000);
+            transition.name = transitionName(transition.type);
+        }
+        editResult = editor_.setAdjacentTransition(seq, trk, std::move(transition), style == -1);
     } else {
         // 明确拒绝未实现类型：不做"假装成功"，也不做模糊匹配（03 §6）。
         return rejected(request, makeError(ErrorDomain::Timeline, "UNSUPPORTED_COMMAND",

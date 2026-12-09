@@ -238,7 +238,46 @@ NC_TEST(ContractDispatch, SupportedTypeTable) {
     NC_CHECK(isSupportedCommandType("clip.remove"));
     NC_CHECK(isSupportedCommandType("clip.filter"));
     NC_CHECK(!isSupportedCommandType("clip.teleport"));
-    NC_CHECK_EQ(supportedCommandTypeCount(), std::size_t(4));
+    NC_CHECK(isSupportedCommandType("transition.set"));
+    NC_CHECK_EQ(supportedCommandTypeCount(), std::size_t(5));
+}
+
+NC_TEST(ContractDispatch, TransitionCanBeReplacedAndRemovedAtomically) {
+    Fixture f;
+    Clip c;
+    c.start = Rational::make(9, 4);
+    c.duration = Rational::make(2);
+    ClipId next;
+    NC_CHECK(f.editor.insertClip(f.seq, f.track, c, &next).isOk());
+    auto request = f.request("transition.set", "transition-add");
+    request.payload.set("toClipId", JsonValue::integer(static_cast<std::int64_t>(next.value)));
+    request.payload.set("type", JsonValue::integer(0));
+    request.payload.set("durationUs", JsonValue::integer(200000));
+    NC_CHECK(f.dispatcher.apply(request).status == CommandStatus::Accepted);
+    auto* track = f.project.findSequence(f.seq)->findTrack(f.track);
+    NC_CHECK_EQ(track->transitions.size(), std::size_t(1));
+    const auto id = track->transitions.front().id;
+    request.commandId = "transition-reject";
+    request.payload.set("type", JsonValue::integer(1));
+    request.payload.set("durationUs", JsonValue::integer(300000));
+    NC_CHECK(f.dispatcher.apply(request).status == CommandStatus::Rejected);
+    NC_CHECK(track->transitions.front().type == TransitionType::CrossDissolve);
+    request.commandId = "transition-replace";
+    request.payload.set("durationUs", JsonValue::integer(250000));
+    NC_CHECK(f.dispatcher.apply(request).status == CommandStatus::Accepted);
+    NC_CHECK(track->transitions.front().id == id);
+    NC_CHECK(track->transitions.front().type == TransitionType::FadeToBlack);
+    request.commandId = "transition-remove";
+    request.payload.set("type", JsonValue::integer(-1));
+    request.payload.set("durationUs", JsonValue::integer(0));
+    NC_CHECK(f.dispatcher.apply(request).status == CommandStatus::Accepted);
+    NC_CHECK(track->transitions.empty());
+    NC_CHECK(f.editor.undo().isOk());
+    NC_CHECK(track->transitions.front().type == TransitionType::FadeToBlack);
+    NC_CHECK(f.editor.undo().isOk());
+    NC_CHECK(track->transitions.front().type == TransitionType::CrossDissolve);
+    NC_CHECK(f.editor.redo().isOk());
+    NC_CHECK(track->transitions.front().id == id);
 }
 
 NC_TEST(ContractDispatch, ClipFilterRejectsInvalidStyleAndSupportsUndo) {

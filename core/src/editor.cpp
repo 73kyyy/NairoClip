@@ -720,6 +720,11 @@ Result TimelineEditor::addTransition(SequenceId sequenceId, TrackId trackId,
     return commit(std::make_unique<AddTransitionCommand>(sequenceId, trackId, std::move(transition)));
 }
 
+Result TimelineEditor::setAdjacentTransition(SequenceId sequenceId, TrackId trackId,
+                                             Transition transition, bool remove) {
+    return commit(std::make_unique<SetAdjacentTransitionCommand>(sequenceId, trackId, std::move(transition), remove));
+}
+
 Result TimelineEditor::removeTransition(SequenceId sequenceId, TrackId trackId,
                                         TransitionId transitionId) {
     return commit(std::make_unique<RemoveTransitionCommand>(sequenceId, trackId, transitionId));

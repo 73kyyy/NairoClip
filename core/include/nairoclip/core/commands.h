@@ -406,6 +406,21 @@ private:
     std::optional<Transition> removed_;
 };
 
+class SetAdjacentTransitionCommand : public Command {
+public:
+    SetAdjacentTransitionCommand(SequenceId sequenceId, TrackId trackId, Transition transition, bool remove);
+    Result apply(Project& project) override;
+    Result revert(Project& project) override;
+    std::string nameImpl() const override { return "设置转场"; }
+
+private:
+    SequenceId sequenceId_;
+    TrackId trackId_;
+    Transition transition_;
+    bool remove_;
+    std::optional<Transition> before_;
+};
+
 
 /// 插入/更新片段动画关键帧。
 class InsertKeyframeCommand : public Command {

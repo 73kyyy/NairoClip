@@ -27,20 +27,7 @@ class EditorWorkspaceTest {
         compose.waitForIdle()
     }
 
-    private fun screenshot(name: String) {
-        compose.waitForIdle()
-        val presented = CountDownLatch(1)
-        compose.runOnIdle {
-            val root = compose.activity.window.decorView
-            root.postOnAnimation { root.postOnAnimation { presented.countDown() } }
-        }
-        assertTrue("Screenshot frame was not presented", presented.await(3, TimeUnit.SECONDS))
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val output = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
-        val directory = output?.let { File(it) } ?: instrumentation.targetContext.getExternalFilesDir(null)
-        val file = File(directory, "$name.png")
-        file.outputStream().use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
+    private fun screenshot(name: String) = captureEditor(compose, name)
 
     @Test fun selectionSplitHistoryAndUnsavedExitReachTheRealViewModel() {
         ready()
@@ -146,4 +133,44 @@ class EditorWorkspaceTest {
         assertEquals(bounds, row.fetchSemanticsNode().boundsInRoot)
         compose.runOnIdle { assertEquals(listOf(ClipEdit.SetFilter(13, 100.0)), compose.activity.session.edits) }
     }
+}
+
+@RunWith(AndroidJUnit4::class)
+class EditorReferenceTest {
+    @get:Rule val compose = createAndroidComposeRule<EditorReferenceTestActivity>()
+
+    @Test fun capturesReferenceTimelineAndEditsItsTransition() {
+        compose.waitUntil { compose.activity.model.state.value.snapshot != null }
+        val marker = compose.onNodeWithContentDescription("片段间转场")
+        marker.assertIsDisplayed()
+        captureEditor(compose, "editor-reference-portrait")
+        marker.performClick()
+        compose.onNodeWithText("淡入黑场").performScrollTo().performClick()
+        compose.onNodeWithText("应用转场").performScrollTo().performClick()
+        compose.waitUntil {
+            compose.activity.model.state.value.snapshot?.tracks?.first()?.transitions?.singleOrNull()?.type == 1
+        }
+        compose.onNodeWithContentDescription("返回原转场列表").performClick()
+        compose.onNodeWithText("移除转场").performScrollTo().performClick()
+        compose.waitUntil {
+            compose.activity.model.state.value.snapshot?.tracks?.first()?.transitions?.isEmpty() == true
+        }
+    }
+}
+
+private fun captureEditor(
+    compose: androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, out EditorUiTestActivity>, name: String
+) {
+    compose.waitForIdle()
+    val presented = CountDownLatch(1)
+    compose.runOnIdle {
+        val root = compose.activity.window.decorView
+        root.postOnAnimation { root.postOnAnimation { presented.countDown() } }
+    }
+    assertTrue("Screenshot frame was not presented", presented.await(3, TimeUnit.SECONDS))
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val output = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+    val directory = output?.let { File(it) } ?: instrumentation.targetContext.getExternalFilesDir(null)
+    val file = File(directory, "$name.png")
+    file.outputStream().use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
 }

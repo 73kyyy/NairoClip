@@ -204,6 +204,11 @@ private fun EditorPreviewWithTools(model: EditorViewModel, state: EditorUiState,
                 EditorFilterOverlay(model, state, Modifier.align(Alignment.BottomCenter))
             }
         }
+        if (state.navigation.effectList == "transpreset") {
+            key(state.snapshot?.projectId, state.snapshot?.sequenceId, state.transitionTarget) {
+                EditorTransitionOverlay(model, state, Modifier.align(Alignment.BottomCenter))
+            }
+        }
     }
 }
 
@@ -231,11 +236,19 @@ private fun EditorToolbars(model: EditorViewModel, state: EditorUiState, height:
     val category = editorCategories.find { it.id == state.navigation.category }
     val clip = state.editableClip()
     val primaryScroll = rememberScrollState()
+    val transitionTarget = state.transitionTarget ?: state.selection?.let { selection ->
+        state.snapshot?.tracks?.find { it.id == selection.trackId }?.let { track ->
+            val index = track.clips.indexOfFirst { it.id == selection.clipId }
+            if (index >= 0) track.clips.getOrNull(index + 1)?.let {
+                TransitionTarget(track.id, selection.clipId, it.id).takeIf { target -> track.transitionLimit(target) > 0 }
+            } else null
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxWidth().height(height).background(Color(0xFF121413))) {
     val slot = (maxWidth * .136f).coerceIn(56.dp, 88.dp)
     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         if (category != null) EditorIconButton(when {
-            state.navigation.panel != null -> "返回滤镜列表"
+            state.navigation.panel != null -> "返回效果列表"
             state.navigation.effectList != null -> "返回二级工具栏"
             else -> "返回主工具栏"
         }, Icons.AutoMirrored.Outlined.ArrowBack, { model.back() })
@@ -251,6 +264,7 @@ private fun EditorToolbars(model: EditorViewModel, state: EditorUiState, height:
                         "filterall" -> !state.previewExpanded && clip?.filter != null && state.snapshot?.tracks?.any {
                             it.id == state.selection?.trackId && it.type == 0
                         } == true
+                        "transpreset" -> !state.previewExpanded && transitionTarget != null && !state.busy && !state.requiresRefresh
                         else -> false
                     }
                     ToolButton(item.label, item.icon, enabled, Modifier.widthIn(min = slot).height(height)) {
@@ -258,6 +272,7 @@ private fun EditorToolbars(model: EditorViewModel, state: EditorUiState, height:
                             "split" -> model.edit(ClipEdit.Split(state.playheadUs))
                             "delete" -> model.edit(ClipEdit.Remove)
                             "filterall" -> model.navigate { it.openEffectList("filterall") }
+                            "transpreset" -> transitionTarget?.let(model::openTransition)
                         }
                     }
                 }

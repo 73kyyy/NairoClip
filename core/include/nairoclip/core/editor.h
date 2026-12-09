@@ -255,6 +255,7 @@ public:
     // ---- 转场 ----
     /// 添加转场（自动校验；失败不入撤销栈）。
     Result addTransition(SequenceId sequenceId, TrackId trackId, Transition transition);
+    Result setAdjacentTransition(SequenceId sequenceId, TrackId trackId, Transition transition, bool remove);
     /// 删除转场。
     Result removeTransition(SequenceId sequenceId, TrackId trackId, TransitionId transitionId);
     // ---- 波纹编辑 ----

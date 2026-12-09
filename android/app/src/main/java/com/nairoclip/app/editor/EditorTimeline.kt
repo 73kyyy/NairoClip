@@ -3,6 +3,9 @@ package com.nairoclip.app.editor
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -33,8 +36,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import kotlin.math.ceil
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifier: Modifier) {
@@ -105,8 +110,9 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                 }
             } else LazyColumn(Modifier.fillMaxSize()) {
                 items(snapshot.tracks, key = { it.id }) { track ->
-                    Row(Modifier.fillMaxWidth().height(62.dp)) {
+                    Row(Modifier.fillMaxWidth().height(if (track.type == 1) 44.dp else 58.dp)) {
                         Column(Modifier.width(labelWidth).fillMaxHeight().padding(horizontal = 4.dp)) {
+                            if (state.selection?.trackId == track.id) {
                             Text(track.name, Modifier.padding(start = 4.dp, top = 4.dp), maxLines = 1,
                                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
                             Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
@@ -117,6 +123,7 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                                 TrackStatus(if (track.muted) "轨道已静音" else "轨道声音启用",
                                     if (track.muted) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp, Modifier.weight(1f))
                             }
+                            }
                         }
                         var draggingClip by remember(snapshot.projectId, snapshot.sequenceId, track.id) { mutableStateOf<EditorClip?>(null) }
                         var dragPx by remember(snapshot.projectId, snapshot.sequenceId, track.id) { mutableFloatStateOf(0f) }
@@ -126,7 +133,8 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                             val time = currentGeometry.time(x)
                             time >= it.startUs && time < it.startUs + it.durationUs
                         }
-                        Canvas(Modifier.weight(1f).fillMaxHeight()
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                        Canvas(Modifier.fillMaxSize()
                             .semantics {
                                 contentDescription = "${track.name}，${track.clips.size} 个片段"
                                 customActions = track.clips.map { clip ->
@@ -187,23 +195,59 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                                     if (right < 0 || left > size.width) return@forEach
                                     val visibleLeft = left.coerceAtLeast(-2f)
                                     val visibleRight = right.coerceAtMost(size.width + 2f)
-                                    val top = 8.dp.toPx()
-                                    val height = size.height - 16.dp.toPx()
+                                    val top = 2.dp.toPx()
+                                    val height = size.height - 4.dp.toPx()
                                     val selected = state.selection == ClipSelection(track.id, clip.id)
                                     val fill = if (track.type == 1) Color(0xFF232726) else Color(0xFF202223)
                                     val radius = CornerRadius(5.dp.toPx())
                                     val clipSize = Size((visibleRight - visibleLeft).coerceAtLeast(1f), height)
                                     drawRoundRect(fill.copy(alpha = if (clip.enabled) 1f else .4f), Offset(visibleLeft, top),
                                         clipSize, radius)
-                                    drawRoundRect(if (selected) Color(0xFFE9E9E9) else Color(0xFF777978),
+                                    drawRoundRect(if (selected) Color.White else Color(0xFFE1E4E3),
                                         Offset(visibleLeft, top), clipSize, radius,
-                                        style = Stroke(if (selected) 2.dp.toPx() else 1.dp.toPx()))
+                                        style = Stroke(if (selected) 2.2.dp.toPx() else 1.7.dp.toPx()))
                                     clipRect(visibleLeft.coerceAtLeast(0f), top, visibleRight.coerceAtLeast(0f), top + height) {
-                                        drawContext.canvas.nativeCanvas.drawText("#${clip.id} · ${clip.assetId}",
-                                            maxOf(left + 6.dp.toPx(), 6.dp.toPx()), top + 18.dp.toPx(), textPaint)
+                                        if (clip.waveform.isNotEmpty()) {
+                                            val middle = top + height * .55f
+                                            clip.waveform.forEachIndexed { index, peak ->
+                                                val x = left + (right - left) * (index + .5f) / clip.waveform.size
+                                                val amplitude = height * .16f * peak.coerceIn(0f, 1f)
+                                                drawLine(Color(0xFF6B777E), Offset(x, middle - amplitude),
+                                                    Offset(x, middle + amplitude), 1.dp.toPx())
+                                            }
+                                        }
+                                        snapshot.assetNames[clip.assetId]?.let { label ->
+                                            drawContext.canvas.nativeCanvas.drawText(label,
+                                                maxOf(left + 6.dp.toPx(), 6.dp.toPx()), top + 12.dp.toPx(), textPaint)
+                                        }
                                     }
                                 }
                             }
+                        }
+                        if (track.type == 0 && draggingClip == null) track.clips.zipWithNext().forEach { (from, to) ->
+                            val target = TransitionTarget(track.id, from.id, to.id)
+                            val fromEnd = from.startUs + from.durationUs
+                            val gap = to.startUs - fromEnd
+                            val applied = track.transitions.any { it.fromClipId == from.id && it.toClipId == to.id }
+                            if (track.transitionLimit(target) > 0L && (applied || gap <= 2_000_000L)) {
+                                val x = geometry.x(fromEnd + gap / 2)
+                                if (x in 0f..viewportWidth) {
+                                    val shape = RoundedCornerShape(6.dp)
+                                    Box(Modifier.align(Alignment.CenterStart)
+                                        .offset { IntOffset((x - 20.dp.toPx()).roundToInt(), 0) }
+                                        .size(40.dp)
+                                        .semantics { contentDescription = "片段间转场" }
+                                        .clickable(enabled = !state.busy && !state.requiresRefresh, role = Role.Button) {
+                                            model.openTransition(target)
+                                        }, contentAlignment = Alignment.Center) {
+                                        Box(Modifier.size(20.dp).background(if (applied) Color(0xFFCEFA4B) else Color(0xFFE1E4E3), shape)
+                                            .border(1.5.dp, Color(0xFF121413), shape), contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Outlined.CompareArrows, null, Modifier.size(12.dp), tint = Color(0xFF161810))
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         }
                     }
                 }

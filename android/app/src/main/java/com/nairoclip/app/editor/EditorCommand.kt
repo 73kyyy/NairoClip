@@ -8,6 +8,7 @@ sealed interface ClipEdit {
     data class Move(val startUs: Long) : ClipEdit
     data class Split(val atUs: Long) : ClipEdit
     data class SetFilter(val style: Int, val intensity: Double) : ClipEdit
+    data class SetTransition(val toClipId: Long, val type: Int, val durationUs: Long) : ClipEdit
     data object Remove : ClipEdit
 }
 
@@ -42,6 +43,14 @@ internal fun ClipEdit.request(snapshot: EditorSnapshot, selection: ClipSelection
             require(track.type == 0 && style in 0..13 && intensity in 0.0..100.0) { "Invalid clip filter" }
             payload.put("style", style).put("intensity", intensity)
             "clip.filter"
+        }
+        is ClipEdit.SetTransition -> {
+            val target = TransitionTarget(track.id, clip.id, toClipId)
+            val limit = track.transitionLimit(target)
+            val durationValid = if (type == -1) durationUs == 0L else durationUs in 1L..limit
+            require(limit > 0 && type in -1..33 && durationValid) { "Invalid clip transition" }
+            payload.put("toClipId", toClipId).put("type", type).put("durationUs", durationUs)
+            "transition.set"
         }
     }
     return JSONObject().put("schemaVersion", 1).put("commandId", id)
