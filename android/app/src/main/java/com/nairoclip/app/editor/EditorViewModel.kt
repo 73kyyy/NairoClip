@@ -62,6 +62,9 @@ class EditorViewModel(private val session: EditorSession) : ViewModel() {
         publish(session.refresh())
     }
 
+    internal suspend fun sourceTimes(snapshot: EditorSnapshot, track: Int, clip: Long, local: LongArray) =
+        session.sourceTimes(snapshot, track, clip, local)
+
     fun open(readDocument: suspend () -> String) = runOperation {
         publish(session.open(readDocument()), opened = true)
     }

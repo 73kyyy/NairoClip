@@ -25,6 +25,7 @@ def main():
     cli.add_argument("reference", type=Path)
     cli.add_argument("screenshot", type=Path)
     cli.add_argument("--diff", type=Path, help="write a visual pixel-difference map")
+    cli.add_argument("--detail", action="store_true", help="split the reference timeline into non-overlapping rows")
     args = cli.parse_args()
 
     if hashlib.sha256(args.reference.read_bytes()).hexdigest() != REFERENCE_SHA256:
@@ -42,6 +43,10 @@ def main():
     for name, top, bottom in REGIONS:
         count = mask.crop((0, top, width, bottom)).histogram()[255]
         print(f"{name}: {count:,} / {width * (bottom - top):,} pixels differ")
+    if args.detail:
+        for name, top, bottom in (("ruler", 1566, 1644), ("video", 1644, 1818),
+                                  ("audio", 1818, 1950), ("remaining tracks", 1950, 2310)):
+            print(f"  {name} [y={top}:{bottom}): {mask.crop((0, top, width, bottom)).histogram()[255]:,}")
     count = mask.histogram()[255]
     print(f"Total: {count:,} / {width * height:,} pixels differ; required: 0.")
     if args.diff:

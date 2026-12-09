@@ -49,6 +49,46 @@ NcEditor* makeVideoEditor(std::uint64_t* outAsset, std::uint64_t* outClip,
 
 }  // namespace
 
+NC_TEST(TimelineMedia, MapsTrimSpeedAndReverseWithoutChangingHistory) {
+    std::uint64_t clip = 0;
+    auto* ed = makeVideoEditor(nullptr, &clip);
+    NC_CHECK_EQ(nc_trim_clip_start(ed, 0, clip, 1000000), NC_OK);
+    NC_CHECK_EQ(nc_set_clip_speed(ed, 0, clip, 2, 1), NC_OK);
+    const int64_t local[] = {0, 500000, 1000000};
+    int64_t mapped[3] = {};
+    NC_CHECK_EQ(nc_clip_source_times(ed, 0, clip, local, 3, mapped), NC_OK);
+    NC_CHECK(mapped[0] == 1000000 && mapped[1] == 2000000 && mapped[2] == 3000000);
+    NC_CHECK_EQ(nc_reverse_clip(ed, 0, clip), NC_OK);
+    const auto revision = nc_contract_revision(ed);
+    NC_CHECK_EQ(nc_clip_source_times(ed, 0, clip, local, 3, mapped), NC_OK);
+    NC_CHECK(mapped[0] == 3000000 && mapped[1] == 2000000 && mapped[2] == 1000000);
+    const int64_t outside = 1000001;
+    NC_CHECK_EQ(nc_clip_source_times(ed, 0, clip, &outside, 1, mapped), NC_ERROR_OUT_OF_RANGE);
+    NC_CHECK_EQ(nc_contract_revision(ed), revision);
+    nc_editor_destroy(ed);
+}
+
+#ifdef NAIROCLIP_HAS_FFMPEG
+NC_TEST(TimelineMedia, DecodesRealLateStereoAndDistinctFrames) {
+    const char* dir = std::getenv("NC_TIMELINE_MEDIA_DIR");
+    if (!dir) return; // CI creates these files outside the app.
+    const auto audio = std::string(dir) + "/levels.wav";
+    const auto video = std::string(dir) + "/shots.y4m";
+    const int64_t forward[] = {121000000, 122000000, 123000000, 124000000};
+    const int64_t reverse[] = {124000000, 123000000, 122000000, 121000000};
+    float p[3] = {-1,-1,-1};
+    NC_CHECK_EQ(nc_media_peak_window(audio.c_str(), forward, 4, p), NC_OK);
+    NC_CHECK(p[0] == 0 && std::abs(p[1] - .125f) < .001f && std::abs(p[2] - .875f) < .001f);
+    NC_CHECK_EQ(nc_media_peak_window(audio.c_str(), reverse, 4, p), NC_OK);
+    NC_CHECK(std::abs(p[0] - .875f) < .001f && std::abs(p[1] - .125f) < .001f && p[2] == 0);
+    uint32_t a[64] = {}, b[64] = {};
+    NC_CHECK_EQ(nc_media_filmstrip_frame(video.c_str(), 250000, 8, 8, a), NC_OK);
+    NC_CHECK_EQ(nc_media_filmstrip_frame(video.c_str(), 1250000, 8, 8, b), NC_OK);
+    NC_CHECK((a[32] >> 24) == 255 && (a[32] & 255) < 20 && (b[32] & 255) > 230);
+    NC_CHECK(nc_media_filmstrip_frame("/no/such/file", 0, 8, 8, b) != NC_OK);
+}
+#endif
+
 // ---------------------------------------------------------------------------
 // 1. 速度曲线（文档「剪辑 → 变速 → 曲线」）
 // ---------------------------------------------------------------------------

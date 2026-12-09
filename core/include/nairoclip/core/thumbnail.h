@@ -47,5 +47,8 @@ std::vector<Thumbnail> generateThumbnails(MediaReader& reader, const std::string
 bool downscaleRgba(const std::uint8_t* src, int srcWidth, int srcHeight, int* dstWidth,
                    int* dstHeight, std::vector<std::uint8_t>& dst);
 
+/// Read one representative frame and center-crop into caller-owned packed ARGB.
+bool readFilmstripFrame(MediaReader& reader, Time position, int width, int height, uint32_t* argb);
+
 }  // namespace core
 }  // namespace nairoclip

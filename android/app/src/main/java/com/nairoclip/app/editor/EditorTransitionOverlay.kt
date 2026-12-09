@@ -4,9 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,7 +34,7 @@ internal fun EditorTransitionOverlay(model: EditorViewModel, state: EditorUiStat
     Card(modifier.padding(8.dp).widthIn(max = 360.dp).fillMaxWidth().heightIn(max = 240.dp), shape = RoundedCornerShape(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             EditorIconButton(if (style == null) "关闭转场列表" else "返回原转场列表",
-                Icons.AutoMirrored.Outlined.ArrowBack, { model.back() })
+                editorToolArtwork(if (style == null) "i-close" else "i-chevron"), { model.back() })
             Text(style?.let { transitionNames[it] } ?: "转场", style = MaterialTheme.typography.titleSmall)
         }
         if (style == null) {
@@ -49,7 +46,7 @@ internal fun EditorTransitionOverlay(model: EditorViewModel, state: EditorUiStat
                     TextButton(onClick = { model.navigate { it.openPanel(index.toString()) } },
                         modifier = Modifier.fillMaxWidth(), enabled = enabled) {
                         Text(name, Modifier.weight(1f))
-                        if (applied?.type == index) Icon(Icons.Outlined.Check, "当前转场", Modifier.size(18.dp))
+                        if (applied?.type == index) Icon(editorToolArtwork("i-check"), "当前转场", Modifier.size(18.dp))
                     }
                 }
             }

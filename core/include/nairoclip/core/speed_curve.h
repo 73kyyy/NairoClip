@@ -45,6 +45,8 @@ public:
     Time timelineDuration(const Time& sourceIn, const Time& sourceOut,
                           const Rational& fallback = Rational::make(1)) const;
 
+    Time sourceAfter(const Time& sourceIn, const Time& localTime, const Rational& fallback) const;
+
     bool invariantsHold() const;
 
     /// 速度合法范围常量。

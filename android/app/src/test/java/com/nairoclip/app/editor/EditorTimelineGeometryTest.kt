@@ -4,6 +4,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class EditorTimelineGeometryTest {
+    @Test fun mediaTilesAreClipLocalStableAcrossPanAndDenserAtHigherZoom() {
+        val track = EditorTrack(1, 0, "V", 0, false, false, false,
+            listOf(EditorClip(3, 4, 10_000, 1550, 1, 1, true)))
+        val paths = mapOf(4L to "/media.mp4")
+        fun tiles(start: Long, end: Long, step: Long) = visibleMediaTiles(track, paths, start, end, step)
+        val first = tiles(10_030, 11_400, 1000)
+        assertEquals(listOf(0L, 1000L), first.map { it.fromUs })
+        assertEquals(first, tiles(10_120, 11_440, 1000))
+        assertArrayEquals(longArrayOf(1275), first.last().sampleTimes(false))
+        val edges = first.last().sampleTimes(true)
+        assertEquals(33, edges.size)
+        assertEquals(1000L, edges.first())
+        assertEquals(1550L, edges.last())
+        assertEquals(3, tiles(10_030, 11_400, 500).size)
+        assertTrue(tiles(11_550, 12_000, 500).isEmpty())
+        assertTrue(visibleMediaTiles(track, emptyMap(), 0, 20_000, 500).isEmpty())
+    }
+
     @Test fun timeCoordinatesAndMoveUseTheSameMicrosecondScale() {
         val geometry = EditorTimelineGeometry(100f, 120f, 250)
         assertEquals(70f, geometry.x(2_000_000), .001f)

@@ -18,8 +18,6 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,6 +30,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -45,15 +44,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import kotlin.math.ceil
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 @Composable
 internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifier: Modifier) {
     val density = LocalDensity.current
-    val labelWidth = 100.dp
-    val labelPx = with(density) { labelWidth.toPx() }
     val scale = density.density
     val pps = state.pixelsPerSecond * scale
     val latest by rememberUpdatedState(state)
@@ -63,11 +63,16 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
     val sans = remember(assets) { Typeface.createFromAsset(assets, "assets/fonts/InstrumentSans-Regular.ttf") }
     val rulerPaint = remember(density, mono) { timelinePaint(mono, with(density) { 10.5.sp.toPx() }, 0xFFC8CECB.toInt()) }
     val badgePaint = remember(density, monoBold) { timelinePaint(monoBold, with(density) { 9.sp.toPx() }, 0xFF14171A.toInt()) }
-    val clipPaint = remember(density, sans) { timelinePaint(sans, with(density) { 8.sp.toPx() }, 0xFFEDF1EE.toInt()) }
+    val clipPaint = remember(density, sans) { timelinePaint(sans, with(density) { 7.85.sp.toPx() }, 0xFFEDF1EE.toInt()) }
     BoxWithConstraints(modifier.background(EditorDock)) {
+        val labelWidth = minOf(100.dp, maxWidth * .25f)
+        val labelPx = with(density) { labelWidth.toPx() }
         val viewportWidth = with(density) { (maxWidth - labelWidth).toPx() }.coerceAtLeast(1f)
         val origin = (with(density) { maxWidth.toPx() } / 2f - labelPx).coerceAtLeast(0f)
         val geometry = EditorTimelineGeometry(pps, origin, state.timelineScrollPx)
+        val cache = remember(model, state.snapshot?.generation, state.snapshot?.projectId, state.snapshot?.sequenceId,
+            state.snapshot?.revision, state.snapshot?.assetPaths) { TimelineMediaCache() }
+        val tileUs = (64_000_000.0 / state.pixelsPerSecond).roundToLong().coerceAtLeast(1)
         fun transform(centroid: Offset, pan: Offset, zoom: Float) {
             val current = latest
             val old = EditorTimelineGeometry(current.pixelsPerSecond * density.density, origin, current.timelineScrollPx)
@@ -127,6 +132,11 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                 }
             } else LazyColumn(Modifier.fillMaxSize()) {
                 items(snapshot.tracks, key = { it.id }) { track ->
+                    val tiles = remember(track, snapshot.assetPaths, viewportWidth, geometry, tileUs) {
+                        visibleMediaTiles(track, snapshot.assetPaths, geometry.time(0f), geometry.time(viewportWidth), tileUs)
+                    }
+                    val media = rememberTrackMedia(model, snapshot, track, tiles, cache)
+                    val byClip = remember(tiles) { tiles.groupBy { it.clipId } }
                     Row(Modifier.fillMaxWidth().height(if (track.type == 1) 44.dp else 58.dp)) {
                         Column(Modifier.width(labelWidth).fillMaxHeight().padding(horizontal = 4.dp)) {
                             if (state.selection?.trackId == track.id) {
@@ -134,11 +144,11 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
                             Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
                                 TrackStatus(if (track.hidden) "轨道已隐藏" else "轨道可见",
-                                    if (track.hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, Modifier.weight(1f))
+                                    editorToolArtwork(if (track.hidden) "i-eye-off" else "i-eye"), Modifier.weight(1f))
                                 TrackStatus(if (track.locked) "轨道已锁定" else "轨道未锁定",
-                                    if (track.locked) Icons.Outlined.Lock else Icons.Outlined.LockOpen, Modifier.weight(1f))
+                                    editorToolArtwork(if (track.locked) "i-lock" else "i-unlock"), Modifier.weight(1f))
                                 TrackStatus(if (track.muted) "轨道已静音" else "轨道声音启用",
-                                    if (track.muted) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp, Modifier.weight(1f))
+                                    editorToolArtwork(if (track.muted) "i-speaker-off" else "i-speaker"), Modifier.weight(1f))
                             }
                             }
                         }
@@ -224,34 +234,45 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                                     }
                                     clipPath(clipPath) {
                                         if (audio) {
-                                            drawRect(Brush.verticalGradient(listOf(Color(0xFF222625), Color(0xFF141716)), endY = height),
+                                            drawRect(Brush.verticalGradient(listOf(Color(0xFF212524), Color(0xFF141716)),
+                                                startY = stroke, endY = height - stroke),
                                                 Offset(visibleLeft, 0f), Size(bodyWidth, height), alpha = opacity)
                                         } else {
                                             drawRect(Color(0xFF1B1F20), Offset(visibleLeft, 0f), Size(bodyWidth, height), alpha = opacity)
                                         }
-                                        val handleWidth = minOf(7.dp.toPx(), bodyWidth / 2)
-                                        val handleColor = Color(0xFF767979).copy(alpha = opacity)
-                                        drawRect(handleColor, Offset(left, 0f), Size(handleWidth, height))
-                                        drawRect(handleColor, Offset(right - handleWidth, 0f), Size(handleWidth, height))
-                                        if (clip.waveform.isNotEmpty()) {
-                                            val middle = height * .52f
-                                            clip.waveform.forEachIndexed { index, peak ->
-                                                val x = left + (right - left) * (index + .5f) / clip.waveform.size
-                                                val amplitude = height * .138f * peak.coerceIn(0f, 1f)
-                                                drawLine(Color(0xFF5C626A), Offset(x, middle - amplitude),
-                                                    Offset(x, middle + amplitude), .82.dp.toPx())
+                                        for (tile in byClip[clip.id].orEmpty()) {
+                                            val x = geometry.x(start + tile.fromUs)
+                                            val endX = geometry.x(start + tile.toUs)
+                                            when (val content = media[tile]) {
+                                                is TileContent.Film -> clipRect(maxOf(x, visibleLeft), 0f, minOf(endX, visibleRight), height) {
+                                                    val tileWidth = (tileUs / 1e6 * pps).roundToInt().coerceAtLeast(1)
+                                                    drawImage(content.frame, dstOffset = IntOffset(x.roundToInt(), 0),
+                                                        dstSize = IntSize(tileWidth, height.roundToInt().coerceAtLeast(1)), alpha = opacity)
+                                                }
+                                                is TileContent.Wave -> drawWaveform(content.peaks, x, endX, height, opacity)
+                                                else -> Unit
                                             }
+                                        }
+                                        if (clip.waveform.isNotEmpty() && clip.assetId !in snapshot.assetPaths) {
+                                            drawWaveform(clip.waveform, left + stroke, right - stroke, height, opacity)
                                         }
                                         drawRoundRect(if (selected) Color.White else Color(0xFFEDEDED),
                                             Offset(visibleLeft + stroke / 2, stroke / 2),
                                             Size((bodyWidth - stroke).coerceAtLeast(0f), height - stroke),
                                             CornerRadius(radius - stroke / 2), style = Stroke(stroke))
+                                        val handleWidth = minOf(7.dp.toPx(), (right - left) / 2)
+                                        val handleSize = Size(handleWidth, height - 2 * stroke)
+                                        val handleColor = Color.White.copy(alpha = .4f * opacity)
+                                        drawRect(handleColor, Offset(left, stroke), handleSize)
+                                        drawRect(handleColor, Offset(right - handleWidth, stroke), handleSize)
                                     }
                                     snapshot.assetNames[clip.assetId]?.let { label ->
+                                        clipRect(visibleLeft, 0f, visibleRight, height) {
                                         val nameX = maxOf(left + (if (audio) 10.dp else 7.dp).toPx(), 6.dp.toPx())
                                         if (audio) drawRoundRect(Color(0xFF0E1010), Offset(nameX - 3.dp.toPx(), 4.dp.toPx()),
                                             Size(clipPaint.measureText(label) + 7.dp.toPx(), 12.dp.toPx()), CornerRadius(3.dp.toPx()))
                                         drawContext.canvas.nativeCanvas.drawText(label, nameX, 13.dp.toPx(), clipPaint)
+                                        }
                                     }
                                 }
                             }
@@ -292,10 +313,10 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                 val w = badgePaint.measureText(time) + 6.dp.toPx()
                 val badgeX = (x - w / 2).coerceIn(0f, (size.width - w).coerceAtLeast(0f))
                 val badgeY = 2.dp.toPx()
-                val badgeHeight = badgePaint.fontMetrics.run { descent - ascent } + 2.dp.toPx()
+                val badgeHeight = badgePaint.fontMetrics.run { descent - ascent } + 1.33.dp.toPx()
                 drawLine(Color.White, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
                 drawRoundRect(Color.White, Offset(badgeX, badgeY), Size(w, badgeHeight), CornerRadius(2.dp.toPx()))
-                drawContext.canvas.nativeCanvas.drawText(time, badgeX + 3.dp.toPx(), badgeY + 1.dp.toPx() - badgePaint.ascent(), badgePaint)
+                drawContext.canvas.nativeCanvas.drawText(time, badgeX + 3.dp.toPx(), badgeY - .33.dp.toPx() - badgePaint.ascent(), badgePaint)
             }
         }
     }
@@ -305,6 +326,25 @@ private fun timelinePaint(font: Typeface, sizePx: Float, argb: Int) = Paint(Pain
     typeface = font
     textSize = sizePx
     color = argb
+}
+
+private fun DrawScope.drawWaveform(peaks: List<Float>, left: Float, right: Float, height: Float, opacity: Float) {
+    val step = 2.dp.toPx()
+    val width = (right - left).coerceAtLeast(0f)
+    val count = (width / step).toInt()
+    if (count == 0) return
+    val first = floor(-left / step).toInt().coerceIn(0, count)
+    val end = ceil((size.width - left) / step).toInt().coerceIn(first, count)
+    val barWidth = 1.dp.toPx()
+    val mid = height * .512f
+    for (bar in first until end) {
+        val startSample = (bar.toLong() * peaks.size / count).toInt()
+        val endSample = (((bar.toLong() + 1) * peaks.size / count).toInt()).coerceAtLeast(startSample + 1)
+        val peak = (startSample until endSample).maxOf { peaks[it] }.coerceIn(0f, 1f)
+        val amplitude = height * .13f * peak
+        if (amplitude > 0f) drawRoundRect(Color(0xFF5C626A), Offset(left + bar * step, mid - amplitude),
+            Size(barWidth, amplitude * 2), CornerRadius(barWidth / 2), alpha = opacity)
+    }
 }
 
 /** Horizontal pan and pinch consume motion; vertical drags remain available to LazyColumn. */

@@ -5147,6 +5147,48 @@ int32_t nc_preview_cache_stats_ex(NcEditor* editor, int64_t* out_invalidated_by_
 
 // ---- 缩略图 ----
 
+int32_t nc_clip_source_times(const NcEditor* editor, int32_t track_index, uint64_t clip_id,
+                             const int64_t* local_us, int32_t count, int64_t* source_us) {
+    if (!editor || !local_us || !source_us || count < 1 || count > 65) return NC_ERROR_INVALID_ARGUMENT;
+    const auto* clip = findClipById(editor, track_index, clip_id);
+    if (!clip) return NC_ERROR_NOT_FOUND;
+    const auto* asset = editor->project.findAsset(clip->asset);
+    if (!asset || asset->offline) return NC_ERROR_NOT_FOUND;
+    for (int32_t i = 0; i < count; ++i) {
+        if (local_us[i] < 0 || local_us[i] > toMicroseconds(clip->duration)) return NC_ERROR_OUT_OF_RANGE;
+        const auto local = fromMicroseconds(local_us[i]);
+        source_us[i] = asset->isImage() ? 0 : toMicroseconds(clip->freeze || clip->reversed
+            ? clip->sourceTimeAt(local) : clip->speedCurve.sourceAfter(clip->sourceIn, local, clip->speed));
+    }
+    return NC_OK;
+}
+
+int32_t nc_media_peak_window(const char* path, const int64_t* source_us, int32_t edge_count, float* peaks) {
+    if (!path || path[0] != '/' || !source_us || !peaks || edge_count < 2 || edge_count > 65)
+        return NC_ERROR_INVALID_ARGUMENT;
+#ifdef NAIROCLIP_HAS_FFMPEG
+    FFmpegMediaReader reader;
+    if (!reader.open(path).isOk()) return NC_ERROR_NOT_FOUND;
+    return readPeakWindow(reader, {source_us, source_us + edge_count}, peaks) ? NC_OK : NC_ERROR_OUT_OF_RANGE;
+#else
+    return NC_ERROR_UNSUPPORTED;
+#endif
+}
+
+int32_t nc_media_filmstrip_frame(const char* path, int64_t source_us, int32_t width, int32_t height,
+                                 uint32_t* argb) {
+    if (!path || path[0] != '/' || source_us < 0 || width < 1 || height < 1 ||
+        width > 256 || height > 256 || !argb) return NC_ERROR_INVALID_ARGUMENT;
+#ifdef NAIROCLIP_HAS_FFMPEG
+    FFmpegMediaReader reader;
+    if (!reader.open(path).isOk()) return NC_ERROR_NOT_FOUND;
+    return readFilmstripFrame(reader, fromMicroseconds(source_us), width, height, argb)
+        ? NC_OK : NC_ERROR_OUT_OF_RANGE;
+#else
+    return NC_ERROR_UNSUPPORTED;
+#endif
+}
+
 int32_t nc_thumbnail_generate(NcEditor* editor, uint64_t asset_id, int32_t count,
                               int32_t max_width, int32_t max_height,
                               uint8_t** out_images, int64_t* out_times_us,

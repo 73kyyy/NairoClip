@@ -76,7 +76,7 @@ internal fun EditorPreview(model: EditorViewModel, state: EditorUiState, grid: B
             binding.release()
         }
     }
-    BoxWithConstraints(modifier.background(EditorStage).padding(bottom = 1.dp), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier.background(EditorStage).padding(start = .67.dp, bottom = .33.dp), contentAlignment = Alignment.Center) {
         val snapshot = state.snapshot
         val ratio = snapshot?.let { it.width.toFloat() / it.height } ?: (9f / 16f)
         val frameWidth = minOf((maxWidth - 16.dp).coerceAtLeast(0.dp), maxHeight * ratio)
@@ -110,8 +110,8 @@ internal fun EditorPreview(model: EditorViewModel, state: EditorUiState, grid: B
             if (state.previewExpanded) "收起预览" else "展开预览",
             if (state.previewExpanded) EditorArtwork.Collapse else EditorArtwork.Expand,
             onClick = model::expandPreview,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 2.5.dp, bottom = 1.dp),
-            iconSize = 20.dp,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 2.5.dp, bottom = 1.33.dp),
+            iconSize = 19.dp,
             tint = Color.White,
             disc = EditorStage
         )

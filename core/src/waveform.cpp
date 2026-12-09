@@ -6,6 +6,37 @@
 namespace nairoclip {
 namespace core {
 
+bool readPeakWindow(MediaReader& reader, const std::vector<int64_t>& edgesUs, float* peaks) {
+    if (!peaks || edgesUs.size() < 2) return false;
+    auto edges = edgesUs;
+    const bool reversed = edges.back() < edges.front();
+    if (reversed) std::reverse(edges.begin(), edges.end());
+    if (edges.front() < 0 || !std::is_sorted(edges.begin(), edges.end()) ||
+        edges.front() == edges.back() || !reader.seek(fromMicroseconds(edges.front())).isOk()) return false;
+    const auto count = edges.size() - 1;
+    std::fill_n(peaks, count, 0.f);
+    bool observed = false;
+    AudioBlock block;
+    while (reader.readAudioBlock(block)) {
+        if (block.channels <= 0 || block.sampleRate <= 0) return false;
+        const auto start = toMicroseconds(block.start);
+        if (start >= edges.back()) break;
+        std::size_t bucket = 0;
+        for (std::size_t frame = 0; frame < block.frameCount(); ++frame) {
+            const auto us = start + static_cast<int64_t>(frame * 1000000ULL / block.sampleRate);
+            if (us < edges.front()) continue;
+            while (bucket < count && us >= edges[bucket + 1]) ++bucket;
+            if (bucket == count) return observed;
+            auto& peak = peaks[reversed ? count - 1 - bucket : bucket];
+            for (int ch = 0; ch < block.channels; ++ch) {
+                peak = std::max(peak, std::abs(block.samples[frame * block.channels + ch]));
+            }
+            observed = true;
+        }
+    }
+    return observed;
+}
+
 float Waveform::peak() const {
     float p = 0.0f;
     for (const auto& b : buckets) {

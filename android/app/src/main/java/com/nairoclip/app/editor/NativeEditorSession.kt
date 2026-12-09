@@ -25,6 +25,10 @@ internal class NativeEditorEngine(cacheBudgetBytes: Int) : EditorTransport {
     }
 
     override fun state(): String = nativeState(handle)
+    override fun sourceTimes(track: Int, clip: Long, local: LongArray): LongArray = local.copyOf().also {
+        val code = nativeSourceTimes(handle, track, clip, it)
+        check(code == 0) { "Media timing failed (nc=$code)" }
+    }
     override fun applyCommand(request: String): String = nativeApplyCommand(handle, request)
     override fun open(document: String) {
         val error = nativeOpen(handle, document)
@@ -50,6 +54,7 @@ internal class NativeEditorEngine(cacheBudgetBytes: Int) : EditorTransport {
     private external fun nativeCreate(cacheBudgetBytes: Int): Long
     private external fun nativeDestroy(handle: Long)
     private external fun nativeState(handle: Long): String
+    private external fun nativeSourceTimes(handle: Long, track: Int, clip: Long, times: LongArray): Int
     private external fun nativeApplyCommand(handle: Long, request: String): String
     private external fun nativeOpen(handle: Long, document: String): String
     private external fun nativeSave(handle: Long): String?

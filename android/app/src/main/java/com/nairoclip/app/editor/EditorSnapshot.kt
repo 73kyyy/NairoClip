@@ -50,7 +50,9 @@ data class EditorSnapshot(
     val tracks: List<EditorTrack>,
     val canUndo: Boolean,
     val canRedo: Boolean,
-    val assetNames: Map<Long, String> = emptyMap()
+    val assetNames: Map<Long, String> = emptyMap(),
+    val assetPaths: Map<Long, String> = emptyMap(),
+    val generation: Long = 0
 ) {
     companion object {
         /** JNI state() returns an envelope, not the project object itself. */
@@ -139,6 +141,17 @@ data class EditorSnapshot(
                         repeat(assets.length()) { index ->
                             val asset = assets.getJSONObject(index)
                             if (asset.has("id") && asset.has("name")) put(asset.integer("id", 1), asset.text("name"))
+                        }
+                    }
+                },
+                assetPaths = buildMap {
+                    state.optJSONArray("assets")?.let { assets ->
+                        repeat(assets.length()) { index ->
+                            val asset = assets.getJSONObject(index)
+                            if (asset.has("path")) {
+                                val path = asset.text("path")
+                                if (path.startsWith('/')) put(asset.integer("id", 1), path)
+                            }
                         }
                     }
                 }

@@ -159,20 +159,7 @@ Time mapSourceTime(const RenderClip& clip, const Time& t) {
         const Time remain = total - localTime;
         return clip.sourceIn + Time{remain * clip.speed};
     }
-    if (clip.speedCurve.empty()) {
-        return clip.sourceIn + Time{localTime * clip.speed};
-    }
-    constexpr int kSteps = 64;
-    const double localSec = localTime.toDouble();
-    const double step = localSec / static_cast<double>(kSteps);
-    double sourceSec = clip.sourceIn.toDouble();
-    for (int i = 0; i < kSteps; ++i) {
-        const Time cursor = Rational::make(
-            static_cast<std::int64_t>(sourceSec * 1000000.0), 1000000);
-        const double speed = clip.speedCurve.speedAt(cursor, clip.speed);
-        sourceSec += speed * step;
-    }
-    return Rational::make(static_cast<std::int64_t>(sourceSec * 1000000.0 + 0.5), 1000000);
+    return clip.speedCurve.sourceAfter(clip.sourceIn, localTime, clip.speed);
 }
 
 }  // namespace

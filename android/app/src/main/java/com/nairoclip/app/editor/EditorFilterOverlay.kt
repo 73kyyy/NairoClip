@@ -3,9 +3,6 @@ package com.nairoclip.app.editor
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,7 +27,7 @@ internal fun EditorFilterOverlay(model: EditorViewModel, state: EditorUiState, m
         shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             EditorIconButton(if (style == null) "关闭滤镜列表" else "返回原滤镜列表",
-                Icons.AutoMirrored.Outlined.ArrowBack, { model.back() })
+                editorToolArtwork(if (style == null) "i-close" else "i-chevron"), { model.back() })
             Text(style?.let { filterNames[it] } ?: "滤镜库", style = MaterialTheme.typography.titleSmall)
         }
         if (style == null) {
@@ -39,7 +36,7 @@ internal fun EditorFilterOverlay(model: EditorViewModel, state: EditorUiState, m
                     TextButton(onClick = { model.navigate { it.openPanel(index.toString()) } },
                         modifier = Modifier.fillMaxWidth(), enabled = editable) {
                         Text(name, Modifier.weight(1f))
-                        if (filter.style == index) Icon(Icons.Outlined.Check, "当前滤镜", Modifier.size(18.dp))
+                        if (filter.style == index) Icon(editorToolArtwork("i-check"), "当前滤镜", Modifier.size(18.dp))
                     }
                 }
             }

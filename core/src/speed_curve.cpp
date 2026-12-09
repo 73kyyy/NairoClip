@@ -7,6 +7,18 @@
 namespace nairoclip {
 namespace core {
 
+Time SpeedCurve::sourceAfter(const Time& sourceIn, const Time& localTime, const Rational& fallback) const {
+    if (empty()) return sourceIn + localTime * fallback;
+    // Same fixed integration steps for timeline sampling and export.
+    constexpr int steps = 64;
+    const double step = localTime.toDouble() / steps;
+    double position = sourceIn.toDouble();
+    for (int i = 0; i < steps; ++i) {
+        position += speedAt(fromMicroseconds(static_cast<std::int64_t>(position * 1e6)), fallback) * step;
+    }
+    return fromMicroseconds(static_cast<std::int64_t>(position * 1e6 + 0.5));
+}
+
 namespace {
 
 /// 数值积分步数（固定步长，保证跨平台确定性）。

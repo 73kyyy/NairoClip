@@ -6,6 +6,32 @@
 namespace nairoclip {
 namespace core {
 
+bool readFilmstripFrame(MediaReader& reader, Time position, int width, int height, uint32_t* argb) {
+    if (!argb || width <= 0 || height <= 0 || position.isNegative()) return false;
+    const auto& info = reader.probe();
+    if (info.type == MediaType::Image) position = {};
+    else if (info.frameRate.isValid()) {
+        if (info.duration.isPositive()) position = std::min(position, std::max(Time{}, info.duration - fromMicroseconds(1)));
+        position = timeAtFrame(info.frameRate, frameAtTime(info.frameRate, position));
+    }
+    VideoFrame frame;
+    if ((!position.isZero() && !reader.seek(position).isOk()) || !reader.readVideoFrame(frame) ||
+        frame.width <= 0 || frame.height <= 0 || frame.stride < int64_t(frame.width) * 4 ||
+        frame.pixels.size() < size_t(frame.stride) * frame.height) return false;
+    const double scale = std::min(double(frame.width) / width, double(frame.height) / height);
+    const double x0 = (frame.width - width * scale) / 2, y0 = (frame.height - height * scale) / 2;
+    for (int y = 0; y < height; ++y) {
+        const auto sy = std::clamp(int(y0 + (y + .5) * scale), 0, frame.height - 1);
+        for (int x = 0; x < width; ++x) {
+            const auto sx = std::clamp(int(x0 + (x + .5) * scale), 0, frame.width - 1);
+            const auto* p = frame.pixels.data() + size_t(sy) * frame.stride + size_t(sx) * 4;
+            argb[size_t(y) * width + x] = (uint32_t(p[3]) << 24) | (uint32_t(p[0]) << 16) |
+                                          (uint32_t(p[1]) << 8) | p[2];
+        }
+    }
+    return true;
+}
+
 bool downscaleRgba(const std::uint8_t* src, int srcWidth, int srcHeight, int* dstWidth,
                    int* dstHeight, std::vector<std::uint8_t>& dst) {
     if (src == nullptr || srcWidth <= 0 || srcHeight <= 0 || dstWidth == nullptr ||

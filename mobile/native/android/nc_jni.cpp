@@ -2001,6 +2001,53 @@ Java_com_nairoclip_app_editor_NativeEditorEngine_nativeState(JNIEnv* env, jobjec
     return EditorString(env, ed == nullptr ? Err("Editor is closed") : BuildState(ed, true));
 }
 
+JNIEXPORT jint JNICALL
+Java_com_nairoclip_app_editor_NativeEditorEngine_nativeSourceTimes(
+    JNIEnv* env, jobject, jlong handle, jint track, jlong clip, jlongArray times) {
+    const int n = times ? env->GetArrayLength(times) : 0;
+    if (n < 1 || n > 65) return NC_ERROR_INVALID_ARGUMENT;
+    jlong local[65];
+    env->GetLongArrayRegion(times, 0, n, local);
+    if (env->ExceptionCheck()) return NC_ERROR_INVALID_ARGUMENT;
+    int64_t mapped[65];
+    for (int i = 0; i < n; ++i) mapped[i] = local[i];
+    const int rc = nc_clip_source_times(reinterpret_cast<NcEditor*>(handle), track, clip, mapped, n, mapped);
+    if (rc == NC_OK) {
+        for (int i = 0; i < n; ++i) local[i] = mapped[i];
+        env->SetLongArrayRegion(times, 0, n, local);
+    }
+    return rc;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_nairoclip_app_editor_TimelineMediaDecoder_nativePeaks(
+    JNIEnv* env, jobject, jstring path, jlongArray times, jfloatArray output) {
+    const int n = times ? env->GetArrayLength(times) : 0;
+    if (n < 2 || n > 65 || !output || env->GetArrayLength(output) != n - 1) return NC_ERROR_INVALID_ARGUMENT;
+    jlong raw[65];
+    env->GetLongArrayRegion(times, 0, n, raw);
+    if (env->ExceptionCheck()) return NC_ERROR_INVALID_ARGUMENT;
+    const auto file = EditorUtf8(env, path);
+    int64_t edges[65];
+    for (int i = 0; i < n; ++i) edges[i] = raw[i];
+    float peaks[64];
+    const int rc = nc_media_peak_window(file.c_str(), edges, n, peaks);
+    if (rc == NC_OK) env->SetFloatArrayRegion(output, 0, n - 1, peaks);
+    return rc;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_nairoclip_app_editor_TimelineMediaDecoder_nativeFrame(
+    JNIEnv* env, jobject, jstring path, jlong time, jint w, jint h, jintArray output) {
+    if (w < 1 || w > 256 || h < 1 || h > 256 || !output || env->GetArrayLength(output) != w*h)
+        return NC_ERROR_INVALID_ARGUMENT;
+    const auto file = EditorUtf8(env, path);
+    std::vector<uint32_t> argb(static_cast<size_t>(w*h));
+    const int rc = nc_media_filmstrip_frame(file.c_str(), time, w, h, argb.data());
+    if (rc == NC_OK) env->SetIntArrayRegion(output, 0, w*h, reinterpret_cast<const jint*>(argb.data()));
+    return rc;
+}
+
 JNIEXPORT jstring JNICALL
 Java_com_nairoclip_app_editor_NativeEditorEngine_nativeApplyCommand(
     JNIEnv* env, jobject, jlong handle, jstring request) {

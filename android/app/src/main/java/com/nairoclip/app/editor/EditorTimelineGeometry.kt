@@ -23,3 +23,30 @@ data class EditorTimelineGeometry(val pixelsPerSecond: Float, val originPx: Floa
             .coerceIn(0.0, Int.MAX_VALUE.toDouble()).roundToInt()
     }
 }
+
+internal data class MediaTile(val clipId: Long, val assetId: Long, val fromUs: Long, val toUs: Long) {
+    fun sampleTimes(audio: Boolean): LongArray {
+        val span = toUs - fromUs
+        if (!audio) return longArrayOf(fromUs + span / 2)
+        val bars = span.coerceAtMost(32).toInt()
+        return LongArray(bars + 1) { fromUs + span / bars * it + (span % bars) * it / bars }
+    }
+}
+
+internal fun visibleMediaTiles(track: EditorTrack, paths: Map<Long, String>, firstUs: Long, endUs: Long,
+                              tileUs: Long): List<MediaTile> = buildList {
+    require(tileUs > 0)
+    if (track.type !in 0..1 || endUs <= firstUs) return@buildList
+    for (clip in track.clips) {
+        if (clip.assetId !in paths) continue
+        val from = (firstUs - clip.startUs).coerceAtLeast(0)
+        val to = minOf(endUs - clip.startUs, clip.durationUs)
+        if (from >= to) continue
+        var start = from / tileUs * tileUs
+        while (start < to) {
+            val end = start + minOf(tileUs, clip.durationUs - start)
+            add(MediaTile(clip.id, clip.assetId, start, end))
+            start = end
+        }
+    }
+}

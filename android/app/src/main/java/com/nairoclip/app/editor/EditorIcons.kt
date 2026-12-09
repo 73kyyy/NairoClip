@@ -1,7 +1,5 @@
 package com.nairoclip.app.editor
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
@@ -44,9 +42,7 @@ internal object EditorArtwork {
     val Transition = line("Transition", "M3.4 8.4h5.2l-1.9-1.9M20.6 15.6h-5.2l1.9 1.9" +
         "M9 6.6h6a1.6 1.6 0 0 1 1.6 1.6v7.6a1.6 1.6 0 0 1-1.6 1.6H9a1.6 1.6 0 0 1-1.6-1.6V8.2A1.6 1.6 0 0 1 9 6.6z")
     val Filter = line("Filter", "M14 9a5 5 0 1 1-10 0 5 5 0 1 1 10 0z M20 15a5 5 0 1 1-10 0 5 5 0 1 1 10 0z")
-    val Back = line("Back", "M19.2 12H4.8m6.2-6.2L4.8 12l6.2 6.2")
-
-    private fun line(name: String, outline: String, width: Float = 1.5f) =
+    fun line(name: String, outline: String, width: Float = 1.5f) =
         vector(name, outline, width = width)
 
     private fun vector(name: String, outline: String? = null, solid: String? = null, width: Float = 1.5f): ImageVector {
@@ -61,42 +57,4 @@ internal object EditorArtwork {
             }
         }.build()
     }
-}
-
-internal fun primaryEditorIcon(category: EditorCategory): ImageVector = when (category.id) {
-    "clip" -> EditorArtwork.Clip
-    "tmpl" -> EditorArtwork.Template
-    "audio" -> EditorArtwork.Audio
-    "text" -> EditorArtwork.Text
-    "pip" -> EditorArtwork.PictureInPicture
-    "fx" -> EditorArtwork.Effects
-    else -> editorIcon(category.icon)
-}
-
-internal fun editorIcon(name: String): ImageVector = when (name) {
-    "cut" -> EditorArtwork.Scissors
-    "speed" -> Icons.Outlined.Speed
-    "audio" -> Icons.Outlined.VolumeUp
-    "delete" -> EditorArtwork.Delete
-    "copy" -> Icons.Outlined.ContentCopy
-    "undo" -> EditorArtwork.Undo
-    "image" -> EditorArtwork.Image
-    "layers" -> Icons.Outlined.Layers
-    "eye" -> Icons.Outlined.Visibility
-    "movie" -> Icons.Outlined.Movie
-    "spark" -> EditorArtwork.Effects
-    "mic" -> Icons.Outlined.MicNone
-    "adjust" -> Icons.Outlined.Tune
-    "text" -> EditorArtwork.Text
-    "move" -> Icons.Outlined.OpenWith
-    "expand" -> EditorArtwork.Expand
-    "mask" -> Icons.Outlined.Contrast
-    "person" -> Icons.Outlined.PersonOutline
-    "transition" -> EditorArtwork.Transition
-    "key" -> Icons.Outlined.Key
-    "filter" -> EditorArtwork.Filter
-    "ratio" -> Icons.Outlined.AspectRatio
-    "color" -> Icons.Outlined.Palette
-    "add" -> EditorArtwork.Add
-    else -> Icons.Outlined.MoreHoriz
 }

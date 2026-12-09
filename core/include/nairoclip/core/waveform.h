@@ -43,6 +43,9 @@ struct Waveform {
 /// - 返回：波形（起始 = 首块 start；时长 = 末块结尾 - 首块 start）。
 Waveform buildWaveform(const std::vector<AudioBlock>& blocks, int bucketCount);
 
+/// Source-time bucket edges may descend for reversed audio. Caller owns the output.
+bool readPeakWindow(MediaReader& reader, const std::vector<int64_t>& edgesUs, float* peaks);
+
 /// 简单静音检测：给定阈值，返回各块是否静音（|峰值| < threshold）。
 /// 用于自动剪辑中的静音段跳过（后续功能）与导入素材检测。
 std::vector<bool> detectSilence(const std::vector<AudioBlock>& blocks, float threshold = 0.01f);

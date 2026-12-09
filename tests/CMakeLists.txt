@@ -307,6 +307,8 @@ add_executable(nairoclip_capi_only_tests
     test_main.cpp
     test_capi.cpp
 )
+add_executable(nairoclip_timeline_media_tests test_main.cpp test_capi_media.cpp)
+target_link_libraries(nairoclip_timeline_media_tests PRIVATE nairoclip_core)
 target_link_libraries(nairoclip_capi_only_tests PRIVATE nairoclip_core)
 if(MSVC)
     target_compile_options(nairoclip_capi_only_tests PRIVATE /W4 /utf-8)

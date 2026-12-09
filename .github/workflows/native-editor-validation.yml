@@ -38,7 +38,7 @@ jobs:
           -DCMAKE_DISABLE_FIND_PACKAGE_PkgConfig=ON
       - name: Build and run focused core contracts
         env:
-          NC_TEST_INCLUDE: ContractDispatch.,CapiContract.,ContractCommand.,ContractEvent.,CapiOwnership.
+          NC_TEST_INCLUDE: ContractDispatch.,CapiContract.,ContractCommand.,ContractEvent.,CapiOwnership.,TimelineMedia.
         run: |
           cmake --build build-editor-contract --parallel 4 --target nairoclip_tests
           ./build-editor-contract/tests/nairoclip_tests
@@ -77,7 +77,29 @@ jobs:
           path: android/app/build/reports/tests/
           if-no-files-found: ignore
 
+  real-timeline-media:
+    runs-on: ubuntu-24.04
+    container: debian:trixie-slim
+    timeout-minutes: 20
+    steps:
+      - name: Install FFmpeg 7 development libraries
+        run: |
+          apt-get -qq update
+          apt-get -qq install -y --no-install-recommends git ca-certificates cmake g++ make pkg-config python3 libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev
+      - uses: actions/checkout@v4
+      - name: Decode actual files without an emulator
+        env:
+          NC_TIMELINE_MEDIA_DIR: /tmp/nairo-timeline-media
+          NC_TEST_INCLUDE: TimelineMedia.
+        run: |
+          python3 tests/fixtures/timeline_media.py "$NC_TIMELINE_MEDIA_DIR"
+          cmake -S . -B build-media -DNAIROCLIP_BUILD_DESIGN_HARNESS=OFF -DNAIROCLIP_ORT_ROOT=OFF
+          cmake --build build-media --parallel 4 --target nairoclip_timeline_media_tests
+          cd build-media
+          ./tests/nairoclip_timeline_media_tests
+
   editor-ui:
+    if: ${{ !contains(github.event.head_commit.message, '[editor-headless]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:

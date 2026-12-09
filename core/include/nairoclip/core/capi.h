@@ -551,6 +551,15 @@ int32_t nc_thumbnail_generate(NcEditor* editor, uint64_t asset_id, int32_t count
 /// 返回 NC_OK 或错误码。
 int32_t nc_thumbnail_size(const NcEditor* editor, int32_t* out_width, int32_t* out_height);
 
+/// Map clip-local microseconds to source microseconds. Called on the editor owner thread.
+/// 1..65 positions; caller owns both arrays. Clip end is valid as a bucket boundary.
+int32_t nc_clip_source_times(const NcEditor* editor, int32_t track_index, uint64_t clip_id,
+                             const int64_t* local_us, int32_t count, int64_t* source_us);
+/// Independent file readers (no editor handle); caller owns output. Local files only.
+int32_t nc_media_peak_window(const char* path, const int64_t* source_us, int32_t edge_count, float* peaks);
+int32_t nc_media_filmstrip_frame(const char* path, int64_t source_us, int32_t width, int32_t height,
+                                 uint32_t* argb);
+
 // ---- 音频波形（文档 Part 2-B「音频轨波形」）----
 
 /// 为素材生成音频波形（真实解码 + 桶化 min/max/RMS）。
