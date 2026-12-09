@@ -48,7 +48,8 @@ internal fun EditorIconButton(
     tint: Color = LocalContentColor.current, iconSize: Dp = 22.dp,
     disc: Color? = null, discSize: Dp = 36.dp, discOutline: Color? = null, glyph: String? = null
 ) {
-    TooltipBox(modifier = modifier, positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+    Box(modifier, contentAlignment = Alignment.Center) {
+    TooltipBox(positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
         tooltip = { PlainTooltip { Text(label) } }, state = rememberTooltipState()) {
         IconButton(onClick, Modifier.size(48.dp), enabled = enabled) {
             Box(Modifier.size(discSize).then(if (disc != null) Modifier.background(disc, CircleShape) else Modifier)
@@ -60,6 +61,7 @@ internal fun EditorIconButton(
                     color = foreground, style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
         }
+    }
     }
 }
 
@@ -84,7 +86,7 @@ fun EditorWorkspace(model: EditorViewModel, state: EditorUiState, onOpen: () -> 
         Surface(Modifier.fillMaxSize()) {
             BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 val landscape = maxWidth > maxHeight * 1.3f
-                val headerHeight = if (landscape) 40.dp else (maxHeight * HeaderFraction).coerceAtLeast(40.dp)
+                val headerHeight = if (landscape) 40.dp else (maxHeight * HeaderFraction).coerceAtLeast(36.dp)
                 val shortcutsHeight = if (landscape) 48.dp else (maxHeight * ShortcutFraction).coerceAtLeast(40.dp)
                 val transportHeight = if (landscape) 48.dp else (maxHeight * TransportFraction).coerceAtLeast(48.dp)
                 val toolHeight = if (landscape) 64.dp else (maxHeight * ToolFraction).coerceAtLeast(76.dp)

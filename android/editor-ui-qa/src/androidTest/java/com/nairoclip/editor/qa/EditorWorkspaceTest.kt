@@ -15,6 +15,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class EditorWorkspaceTest {
@@ -27,6 +29,12 @@ class EditorWorkspaceTest {
 
     private fun screenshot(name: String) {
         compose.waitForIdle()
+        val presented = CountDownLatch(1)
+        compose.runOnIdle {
+            val root = compose.activity.window.decorView
+            root.postOnAnimation { root.postOnAnimation { presented.countDown() } }
+        }
+        assertTrue("Screenshot frame was not presented", presented.await(3, TimeUnit.SECONDS))
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val output = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
         val directory = output?.let { File(it) } ?: instrumentation.targetContext.getExternalFilesDir(null)
@@ -57,6 +65,7 @@ class EditorWorkspaceTest {
 
     @Test fun categoryBackExpandAndAdaptiveLayoutsKeepControlsReachable() {
         ready()
+        screenshot("editor-portrait")
         val expand = compose.onNodeWithContentDescription("展开预览").fetchSemanticsNode().boundsInRoot
         val project = compose.onNodeWithContentDescription("工程操作").fetchSemanticsNode().boundsInRoot
         val grid = compose.onNodeWithContentDescription("显示网格").fetchSemanticsNode().boundsInRoot
@@ -67,7 +76,6 @@ class EditorWorkspaceTest {
         assertTrue(project.bottom < expand.top && expand.bottom <= grid.top)
         assertTrue(split < play && play < delete)
         assertEquals(play - split, delete - play, 2f)
-        screenshot("editor-portrait")
         compose.onNodeWithText("剪辑").performClick()
         compose.onNodeWithText("变速").assertIsNotEnabled()
         compose.onNodeWithContentDescription("返回主工具栏").performClick()

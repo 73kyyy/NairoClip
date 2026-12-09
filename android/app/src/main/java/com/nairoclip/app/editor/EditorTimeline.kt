@@ -83,12 +83,13 @@ internal fun EditorTimeline(model: EditorViewModel, state: EditorUiState, modifi
                         else -> 10L
                     }
                     val first = geometry.time(0f) / 1_000_000 / stepSeconds * stepSeconds
-                    val count = ceil(size.width / (stepSeconds * pps)).toInt() + 2
+                    val count = ceil(size.width / pps).toInt() + stepSeconds.toInt() + 1
                     repeat(count) { index ->
-                        val seconds = first + index * stepSeconds
+                        val seconds = first + index
                         val x = geometry.x(seconds * 1_000_000)
-                        drawLine(Color(0xFF777777), Offset(x, size.height - 3.dp.toPx()), Offset(x, size.height))
-                        if (seconds > 0) {
+                        val major = seconds % stepSeconds == 0L
+                        drawLine(Color(0xFF777777), Offset(x, size.height - if (major) 4.dp.toPx() else 2.dp.toPx()), Offset(x, size.height))
+                        if (seconds > 0 && major) {
                             val label = "${seconds}s"
                             drawContext.canvas.nativeCanvas.drawText(label, x - textPaint.measureText(label) / 2,
                                 size.height - 10.dp.toPx(), textPaint)
