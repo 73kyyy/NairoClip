@@ -217,6 +217,8 @@ private suspend fun PointerInputScope.timelineGestures(onTransform: (Offset, Off
         do {
             val event = awaitPointerEvent()
             if (event.changes.any { it.isConsumed }) break
+            if (event.changes.none { it.pressed }) break
+            if (event.changes.none { it.pressed && it.previousPressed }) continue
             val pan = event.calculatePan()
             val zoom = event.calculateZoom()
             accumulated += pan

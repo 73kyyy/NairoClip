@@ -114,5 +114,6 @@ jobs:
           path: |
             android/editor-ui-qa/build/reports/androidTests/
             android/editor-ui-qa/build/outputs/androidTest-results/
+            android/editor-ui-qa/build/outputs/connected_android_test_additional_output/
             editor-ui-evidence/
           if-no-files-found: warn

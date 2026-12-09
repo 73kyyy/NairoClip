@@ -27,7 +27,9 @@ class EditorWorkspaceTest {
     private fun screenshot(name: String) {
         compose.waitForIdle()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val file = File(instrumentation.targetContext.getExternalFilesDir(null), "$name.png")
+        val output = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
+        val directory = output?.let { File(it) } ?: instrumentation.targetContext.getExternalFilesDir(null)
+        val file = File(directory, "$name.png")
         file.outputStream().use { instrumentation.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
@@ -41,8 +43,9 @@ class EditorWorkspaceTest {
         compose.onNodeWithContentDescription("时间刻度，当前 00:00").performSemanticsAction(SemanticsActions.SetProgress) { it(2_000_000f) }
         compose.onNodeWithContentDescription("分割").assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(listOf(ClipEdit.Split(2_000_000)), compose.activity.session.edits) }
-        compose.onNodeWithContentDescription("撤销").assertIsEnabled().performClick()
-        compose.onNodeWithContentDescription("重做").assertIsEnabled()
+        compose.onNodeWithContentDescription("撤销").performScrollTo().assertIsDisplayed().assertIsEnabled().performClick()
+        compose.waitUntil { compose.activity.model.state.value.snapshot?.canRedo == true }
+        compose.onNodeWithContentDescription("重做").performScrollTo().assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithContentDescription("返回").performClick()
         compose.onNodeWithText("工程尚未保存").assertIsDisplayed()
         compose.onNodeWithText("留在工程").performClick()
