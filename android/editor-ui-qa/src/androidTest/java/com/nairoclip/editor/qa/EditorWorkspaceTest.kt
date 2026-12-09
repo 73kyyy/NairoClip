@@ -119,7 +119,7 @@ class EditorWorkspaceTest {
         }
         compose.onNodeWithContentDescription("返回原滤镜列表").performClick()
         compose.onNodeWithText("负片").assertIsDisplayed()
-        androidx.test.espresso.Espresso.pressBack()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("滤镜库").assertIsDisplayed()
         compose.onNodeWithContentDescription("返回主工具栏").performClick()
         compose.onNodeWithText("滤镜").assertIsDisplayed()
